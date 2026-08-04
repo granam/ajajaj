@@ -90,17 +90,19 @@ make bash    # shell inside the app container
 make down    # stop it
 ```
 
-Then open **<http://localhost:19080/health>**, the one route that exists so far:
+Two routes exist so far:
+
+- **<http://localhost:19080/>** — the API entrypoint, which will become the discovery document.
+- **<http://localhost:19080/health>** — liveness.
 
 ```json
-{"status":"ok","application":"ajajaj","environment":"dev","php":"8.4.24",
- "symfony":"8.1.2","worker_mode":true,
- "directories":{"build_dir":"/app/build/dev","cache_dir":"/app/var/cache/dev","split":true}}
+{"api":"ajajaj","version":"1","media_type":"application/vnd.ajajaj.v1+json",
+ "supported_versions":["application/vnd.ajajaj.v1+json"],"resources":{}}
 ```
 
-It reports only what it can observe from inside the process. Backing services are deliberately not
-probed: a health check that claims a dependency is up without asking it is worse than none, and
-asking properly needs clients that are not installed yet.
+`/health` reports only what it can observe from inside the process. Backing services are
+deliberately not probed: a health check that claims a dependency is up without asking it is worse
+than none, and asking properly needs clients that are not installed yet.
 
 `make init` is idempotent: it seeds `.envrc` and `compose.override.yaml` from their `.dist`
 templates and waits for every service to report healthy.
@@ -243,6 +245,38 @@ Two names are deliberate. **`sf`, not `console`** — `bin/console` is Symfony's
 run *inside* the container; a host wrapper of the same name would shadow it once `bin/` is on
 `PATH`. **`docker-bash`, not `bash`** — direnv would otherwise resolve `bash` to the wrapper and
 recurse.
+
+## URL layout and versioning
+
+**No `/api` prefix.** The whole application is the API — there is no other surface to
+disambiguate from — so a prefix would repeat itself on every route and buy nothing. Resources sit
+at the root: `/products`, `/orders`.
+
+**Version travels in the `Accept` header**, not the path:
+
+```bash
+curl -H 'Accept: application/vnd.ajajaj.v1+json' http://localhost:19080/
+```
+
+Resource URLs therefore stay stable across versions: `/products` is still `/products` when v2
+ships, and a client that pins a version does so explicitly. Omitting the header, or sending plain
+`application/json`, gets the current default.
+
+Asking for a version that does not exist is a **406**, never a silent downgrade — a client that
+requested v3 must not receive v1 output and misread it as v3. Responses set `Vary: Accept` so a
+cache never serves a v1 body to a client that asked for v2.
+
+**`/health` is deliberately outside all of this.** Its consumers are infrastructure — the Docker
+healthcheck, Kubernetes probes, load balancers — which cannot negotiate a media type and must not
+break when the API version changes. It is unversioned, unauthenticated, and answers plain
+`application/json`.
+
+**Errors are JSON**, following RFC 9457 problem details, with `Content-Type:
+application/problem+json`. Symfony renders HTML errors by default, which is the wrong answer here:
+a client parsing JSON would get a parse error instead of the status that tells it what went wrong,
+exactly when something is already broken. Debug builds add the exception class and file; production
+omits both, and reduces non-HTTP 5xx messages to a generic line so that paths, SQL and DSN
+credentials cannot leak through an error body.
 
 ## Plugin architecture
 

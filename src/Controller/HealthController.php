@@ -10,9 +10,15 @@ use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * First route in the application, and for now the only one. It exists to prove the
- * stack end to end — worker mode, the compiled container, the build/cache split —
- * rather than to be a template for real endpoints.
+ * Liveness endpoint, and for now the only route. It exists to prove the stack end to
+ * end — worker mode, the compiled container, the build/cache split — rather than to
+ * be a template for real endpoints.
+ *
+ * Deliberately NOT part of the versioned API surface. Its consumers are infrastructure
+ * — the Docker healthcheck, Kubernetes probes, load balancers — not API clients. They
+ * cannot negotiate a media type and must not break when the API version changes, so
+ * this route ignores version negotiation entirely and always answers plain
+ * application/json.
  *
  * It reports only what it can actually observe from inside the process. Backing
  * services are deliberately not probed here: a health check that claims a dependency
