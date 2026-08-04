@@ -83,16 +83,20 @@ RUN set -eux; \
 	fi; \
 	sync;
 
-# var/ is the one part of the image that is NOT immutable: Symfony writes logs,
-# filesystem cache pools, sessions and any proxy missed at warm time. Declaring it
-# a volume keeps those runtime writes out of the container's writable layer, so
-# what opcache has compiled from /app cannot be edited underneath it.
+# var/ is the part of the image that is NOT immutable: Symfony writes logs, sessions
+# and — per its own kernel reference — cache_dir itself, which "must be writable at
+# runtime". framework-bundle puts the filesystem cache pools at
+# %kernel.cache_dir%/pools/{system,app}, i.e. inside var/cache/prod alongside the
+# compiled container. So a warmed var/cache/prod is NOT read-only by default.
 #
-# This is what makes opcache.validate_timestamps=0 safe: PHP sources are baked and
-# read-only in practice, while the mutable data lives outside them. It does NOT mean
-# var/cache/prod may be written after boot — a warm cache that changes under a
-# resident worker is a stale-class bug, which is why the cache is built here and the
-# entrypoint never rebuilds it.
+# Declaring the volume keeps those runtime writes off the container's writable layer.
+# What makes opcache.validate_timestamps=0 safe is narrower: the PHP *sources* under
+# /app are baked at build time and never rewritten.
+#
+# The clean split is kernel.build_dir (read-only, compiled container, baked into the
+# image) vs kernel.cache_dir (writable, cache pools, on this volume). getBuildDir()
+# returns getCacheDir() unless the kernel overrides it, so that override has to be
+# written when the Symfony skeleton is installed — see README.
 VOLUME /app/var
 
 

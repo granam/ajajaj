@@ -131,17 +131,36 @@ buffer. Assertions are compiled out with `zend.assertions=-1`, which removes the
 rather than skipping them at runtime — a compile-time setting, so it must be right before anything
 is cached.
 
-`validate_timestamps=0` is safe here because the **PHP sources** are baked and never rewritten,
-not because the whole container is read-only. It is not: Symfony writes to `var/` at runtime —
-logs, filesystem cache pools, sessions, any proxy missed at warm time. `/app/var` is therefore
-declared a `VOLUME`, keeping those writes out of the container's writable layer and away from the
-files opcache has compiled.
+`validate_timestamps=0` is safe because the **PHP sources** are baked and never rewritten, not
+because the container is read-only. It is not: Symfony writes to `var/` at runtime, and that
+includes part of `var/cache` itself. `/app/var` is therefore declared a `VOLUME`, keeping runtime
+writes out of the container's writable layer.
 
-That split is the actual invariant, and it is worth stating precisely: **everything opcache caches
-is immutable; everything mutable lives in `var/` and is never opcached.** It also means
-`var/cache/prod` must be complete at build time. A warm cache that grows under a resident worker
-is a stale-class bug waiting to happen, which is why the cache is built in the image and the
-entrypoint never rebuilds it.
+### `cache_dir` vs `build_dir` — the split we have to make explicitly
+
+Symfony's kernel reference is unambiguous about the two directories:
+
+- **`kernel.cache_dir`** — "Your application can write data to this path at runtime." It **must be
+  writable**.
+- **`kernel.build_dir`** — read-only at runtime; it exists "to separate read-only cache (i.e. the
+  compiled container) from read-write cache (i.e. cache pools)", and the docs name the Docker
+  container as the case for it.
+
+**By default `getBuildDir()` returns `getCacheDir()`** — the two are the same directory unless the
+kernel overrides it (verified in `Kernel.php`, Symfony 7.4). And framework-bundle places the
+filesystem cache pools at `%kernel.cache_dir%/pools/system` and `%kernel.cache_dir%/pools/app` —
+*inside* the directory the compiled container is warmed into.
+
+So out of the box, `var/cache/prod` holds both the immutable compiled container and mutable cache
+pools, and it **is** written to at runtime. Anything that assumes a fully immutable warm cache is
+wrong by default.
+
+When the Symfony skeleton lands, the kernel should therefore override `getBuildDir()` to point
+somewhere baked into the image (`APP_BUILD_DIR` sets it), leaving `cache_dir` on the writable
+volume. Then the invariant we actually want holds: **the compiled container is immutable and
+opcached; the cache pools are mutable and never opcached.** Until that override exists, this is a
+known gap rather than a solved problem — worth doing at skeleton time, because retrofitting a
+cache-dir split after code depends on the layout is unpleasant.
 
 Worker mode is the reason the core must be written a particular way: **anything holding
 per-request state in a static, or in a service that outlives the request, leaks into the next
