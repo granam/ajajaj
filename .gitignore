@@ -1,1 +1,12 @@
+/.env
+/.env.local
+/.env.*.local
+/.envrc
+/compose.override.yaml
 /var/
+/vendor/
+/node_modules/
+/public/bundles/
+/public/build/
+/.phpunit.cache
+/phpunit.xml

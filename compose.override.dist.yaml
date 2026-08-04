@@ -1,0 +1,32 @@
+# Host ports only — this file is copied to the gitignored compose.override.yaml,
+# so each developer can remap without touching a tracked file.
+#
+# Defaults sit in the 19xxx range because this workstation already runs several
+# other project stacks; the obvious ports (5432, 6379, 8080, 9200) are taken.
+# Override any of them via the environment when they clash anyway.
+services:
+    app:
+        ports:
+            - "${APP_HOST_MAPPING_PORT:-19080}:80" # http://localhost:19080
+        environment:
+            APP_ENV: dev
+            APP_DEBUG: 1
+            XDEBUG_MODE: "off" # set to "debug" to step through requests
+            XDEBUG_TRIGGER: "yes"
+            PHP_IDE_CONFIG: "serverName=ajajaj"
+
+    postgres:
+        ports:
+            - "${POSTGRES_HOST_MAPPING_PORT:-19432}:5432"
+
+    valkey:
+        ports:
+            - "${VALKEY_HOST_MAPPING_PORT:-19379}:6379"
+
+    elasticsearch:
+        ports:
+            - "${ELASTICSEARCH_HOST_MAPPING_PORT:-19200}:9200"
+
+    mailpit:
+        ports:
+            - "${MAILPIT_HOST_MAPPING_PORT:-19025}:8025" # http://localhost:19025

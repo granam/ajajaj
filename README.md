@@ -79,6 +79,48 @@ Open:
   reversible and can be made late, on evidence. It must not be made by accident — no core code
   may assume a particular frontend.
 
+## Running it
+
+Requires Docker. [direnv](https://direnv.net/) is optional but recommended — it puts
+`bin-docker/` on `PATH`, so `console`, `composer` and `php` transparently run inside the container.
+
+```bash
+make run     # start the whole stack, print the URLs
+make bash    # shell inside the app container
+make down    # stop it
+```
+
+`make init` is idempotent: it seeds `.envrc` and `compose.override.yaml` from their `.dist`
+templates and waits for every service to report healthy.
+
+| Service       | Container      | Default host port | Why                                 |
+|---------------|----------------|-------------------|-------------------------------------|
+| FrankenPHP    | `app`          | 19080             | the API                             |
+| PostgreSQL 18 | `postgres`     | 19432             | primary datastore                   |
+| Valkey 8      | `valkey`       | 19379             | cache, sessions, queues             |
+| Elasticsearch | `elasticsearch`| 19200             | catalogue search and faceting       |
+| Mailpit       | `mailpit`      | 19025             | catches outgoing mail in dev        |
+
+Host ports live **only** in `compose.override.yaml`, which is gitignored and copied from
+`compose.override.dist.yaml`. Every port is overridable by environment variable
+(`APP_HOST_MAPPING_PORT`, `POSTGRES_HOST_MAPPING_PORT`, …). The defaults are in the 19xxx range
+on purpose: a developer workstation here typically already runs several other project stacks, and
+the obvious ports (5432, 6379, 8080, 9200) are usually taken. Nothing in the tracked compose file
+binds a host port, so two stacks never fight over one.
+
+### Container layout
+
+`Dockerfile` is multi-stage. `frankenphp_dev` mounts the source and runs with `--watch` and Xdebug
+available (`XDEBUG_MODE` defaults to `off`; set it to `debug` to step through requests).
+`frankenphp_prod` copies the source in, installs vendors without dev dependencies, dumps a
+classmap-authoritative autoloader, and — the point of choosing FrankenPHP — runs in **worker
+mode**: the Symfony kernel boots once and stays resident, instead of being rebuilt per request.
+Anything holding per-request state in a static or a long-lived service will leak across requests
+under worker mode; that is a constraint on how the core is written, not a detail of deployment.
+
+`bin-docker/*` wrappers `exec` into the running container when the stack is up and fall back to a
+throwaway `run` when it is not, so the same command works either way.
+
 ## Plugin architecture
 
 Plugins must be **activatable on the fly** — enabled or disabled on a running shop without a
@@ -117,7 +159,27 @@ Until that audit is done, no scope is committed here.
 
 ## Status
 
-Nothing is built. The repository is empty by design: this README is the intent, written before
-the first line of code so that the intent is the thing we argue with, not the code.
+**Infrastructure only.** The stack above is real and verified — the image builds, FrankenPHP
+serves, and the app container reaches PostgreSQL, Valkey and Elasticsearch. There is no Symfony
+application yet: no `composer.json`, no `src/`, no migrations, no tests. `make run` brings up a
+working environment with nothing deployed into it.
 
-Next: audit the shop and its Shoptet admin, and turn it into the tiered feature list.
+Consequently the Makefile is currently thin. The targets that a Symfony project needs —
+`composer install` and migrations in `init`, plus `ecs` / `phpstan` / `phpunit` under `static`
+and `test` — are deliberately absent rather than stubbed out, and get added with the code they
+would run. `make static` only validates `composer.json` today.
+
+Next, in order:
+
+1. **Audit the shop and its Shoptet admin** and turn it into the tiered feature list. The
+   storefront is readable from outside; the admin is not, and the unglamorous half of a migration
+   lives there — invoicing, accounting handover, Heureka/Zboží/Google feeds, e-mail templates,
+   exports, package tracking. This is the gating task: it decides scope.
+2. **Install the Symfony skeleton** into the running stack and grow the Makefile with it.
+3. **Design the plugin mechanism**, which the runtime-activation requirement makes the hardest and
+   least reversible decision in the project. It wants a spike before it wants a commitment.
+
+For pulling data out of the current shop, the Shoptet REST API has two traps, verified against
+the API: historical purchase prices are not recoverable (only the current one is stored), and
+quantity discounts appear as a `priceRatio` coefficient rather than a discount line. Both matter
+for any migration or reconciliation.
