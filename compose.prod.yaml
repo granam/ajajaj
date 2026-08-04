@@ -1,0 +1,75 @@
+# Production stack. Deployed to the server by .github/workflows/deploy.yml; the app
+# image is pulled from GHCR by digest-bearing tag, never built here.
+#
+# Only the app publishes a port, and only on loopback: Caddy already owns 80/443 on
+# this host and reverse-proxies to it. Postgres and Valkey stay on the internal
+# network with no host port at all.
+
+services:
+    app:
+        # Written into .env by deploy.sh, so every plain `docker compose ...` on the
+        # server resolves it too — logs and ps must work without the deploy variables.
+        image: ${AJAJAJ_IMAGE:-ghcr.io/granam/ajajaj:latest}
+        restart: unless-stopped
+        environment:
+            SERVER_NAME: ':80'
+            APP_ENV: prod
+            APP_DEBUG: '0'
+            APP_SECRET: ${APP_SECRET:?missing in .env}
+            DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?serverVersion=18&charset=utf8
+            VALKEY_URL: redis://valkey:6379
+        ports:
+            # 127.0.0.1 only — not reachable from outside except through Caddy.
+            - "127.0.0.1:${APP_HOST_PORT:-19080}:80"
+        depends_on:
+            postgres:
+                condition: service_healthy
+            valkey:
+                condition: service_started
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+            interval: 15s
+            timeout: 5s
+            retries: 5
+            start_period: 40s
+        logging: &logging
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+
+    postgres:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${POSTGRES_DB}
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h /var/run/postgresql"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+        volumes:
+            # /var/lib/postgresql, NOT .../data — Postgres 18 keeps its cluster in a
+            # major-version subdirectory so that `pg_upgrade --link` can run without
+            # crossing a mount boundary. Mounting the old path makes 18 refuse to start.
+            - postgres-data:/var/lib/postgresql
+        logging: *logging
+
+    valkey:
+        image: valkey/valkey:8-alpine
+        restart: unless-stopped
+        # Bounded so a runaway cache cannot starve the host, which has no swap.
+        command: valkey-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save ""
+        volumes:
+            - valkey-data:/data
+        logging: *logging
+
+# Elasticsearch is deliberately absent for now: its 512 MB heap is a large share of
+# this host, and nothing queries it yet. It joins when the catalogue does — at which
+# point the memory budget needs revisiting rather than assuming it fits.
+
+volumes:
+    postgres-data: ~
+    valkey-data: ~
