@@ -125,21 +125,38 @@ image against the dev stack's backing services so it can be exercised locally.
 
 **`frankenphp_prod`** bakes everything in: vendors installed without dev dependencies, a
 classmap-authoritative autoloader, cache warmed at build time, and **worker mode** — the Symfony
-kernel boots once and stays resident instead of being rebuilt per request. Because the image is
-immutable, opcache is turned up hard: `validate_timestamps=0` (nothing can change under a running
-container, so there is nothing to revalidate), a 512 MB pool, 65 407 file slots and a 64 MB
-interned-strings buffer.
+kernel boots once and stays resident instead of being rebuilt per request. Opcache is turned up
+hard: `validate_timestamps=0`, a 512 MB pool, 65 407 file slots and a 64 MB interned-strings
+buffer. Assertions are compiled out with `zend.assertions=-1`, which removes them from the opcodes
+rather than skipping them at runtime — a compile-time setting, so it must be right before anything
+is cached.
+
+`validate_timestamps=0` is safe here because the **PHP sources** are baked and never rewritten,
+not because the whole container is read-only. It is not: Symfony writes to `var/` at runtime —
+logs, filesystem cache pools, sessions, any proxy missed at warm time. `/app/var` is therefore
+declared a `VOLUME`, keeping those writes out of the container's writable layer and away from the
+files opcache has compiled.
+
+That split is the actual invariant, and it is worth stating precisely: **everything opcache caches
+is immutable; everything mutable lives in `var/` and is never opcached.** It also means
+`var/cache/prod` must be complete at build time. A warm cache that grows under a resident worker
+is a stale-class bug waiting to happen, which is why the cache is built in the image and the
+entrypoint never rebuilds it.
 
 Worker mode is the reason the core must be written a particular way: **anything holding
 per-request state in a static, or in a service that outlives the request, leaks into the next
 request.** That is a constraint on the code, not a detail of deployment.
 
 **`frankenphp_dev`** adds Xdebug (`XDEBUG_MODE` defaults to `off`; set `debug` to step through
-requests) and switches the inherited production settings back off — `validate_timestamps=1`, no
-preloading, no worker mode — because all three would otherwise serve a stale copy of a file you
-just edited. The mechanism is ini load order: `30-app.dev.ini` sorts after `20-app.prod.ini`, so
-the dev image reads both and the later one wins. The dev image still contains the baked-in source
-from the prod stage; the bind mount simply shadows it.
+requests), re-enables assertions (`zend.assertions=1`, `assert.exception=1`) so a broken invariant
+is loud where that is useful, and switches the inherited production settings back off —
+`validate_timestamps=1`, no preloading, no worker mode — because all three would otherwise serve a
+stale copy of a file you just edited. The mechanism is ini load order: `30-app.dev.ini` sorts after
+`20-app.prod.ini`, so the dev image reads both and the later one wins. The dev image still contains
+the baked-in source from the prod stage; the bind mount simply shadows it.
+
+`.dockerignore` matters more than it looks: Docker does not read `.gitignore`, so without it every
+build copies `.git` and whatever scratch files are sitting in `var/` straight into the image.
 
 Two settings are deliberately *not* in the prod ini file, because both are startup-fatal when the
 thing they name does not exist yet:

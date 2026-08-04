@@ -1,0 +1,32 @@
+# Docker does not consult .gitignore, so anything excluded from the image must be
+# listed here too — without this, var/ scratch files and .git land in the image.
+**/.git
+**/.gitignore
+**/.gitattributes
+**/.github
+
+**/.env
+**/.env.local
+**/.env.*.local
+**/.envrc
+
+**/var/
+**/vendor/
+**/node_modules/
+**/public/bundles/
+**/public/build/
+
+**/compose.yaml
+**/compose.*.yaml
+**/Dockerfile
+**/.dockerignore
+**/Makefile
+
+**/.editorconfig
+**/.idea
+**/.vscode
+**/*.md
+
+**/.phpunit.cache
+**/phpunit.xml
+**/tests/

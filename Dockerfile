@@ -83,6 +83,18 @@ RUN set -eux; \
 	fi; \
 	sync;
 
+# var/ is the one part of the image that is NOT immutable: Symfony writes logs,
+# filesystem cache pools, sessions and any proxy missed at warm time. Declaring it
+# a volume keeps those runtime writes out of the container's writable layer, so
+# what opcache has compiled from /app cannot be edited underneath it.
+#
+# This is what makes opcache.validate_timestamps=0 safe: PHP sources are baked and
+# read-only in practice, while the mutable data lives outside them. It does NOT mean
+# var/cache/prod may be written after boot — a warm cache that changes under a
+# resident worker is a stale-class bug, which is why the cache is built here and the
+# entrypoint never rebuilds it.
+VOLUME /app/var
+
 
 FROM frankenphp_prod AS frankenphp_dev
 
@@ -109,6 +121,8 @@ RUN set -eux; \
 # switched back on for development.
 COPY --link frankenphp/conf.d/30-app.dev.ini $PHP_INI_DIR/app.conf.d/
 
-VOLUME /app/var/
+# VOLUME /app/var is inherited from the prod stage. It is not repeated — and not
+# wanted locally, where var/ arrives through the bind mount so that logs and the
+# profiler cache stay readable from the host.
 
 CMD [ "frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--watch" ]
