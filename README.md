@@ -136,7 +136,7 @@ because the container is read-only. It is not: Symfony writes to `var/` at runti
 includes part of `var/cache` itself. `/app/var` is therefore declared a `VOLUME`, keeping runtime
 writes out of the container's writable layer.
 
-### `cache_dir` vs `build_dir` — the split we have to make explicitly
+### `cache_dir` vs `build_dir`
 
 Symfony's kernel reference is unambiguous about the two directories:
 
@@ -146,21 +146,34 @@ Symfony's kernel reference is unambiguous about the two directories:
   compiled container) from read-write cache (i.e. cache pools)", and the docs name the Docker
   container as the case for it.
 
-**By default `getBuildDir()` returns `getCacheDir()`** — the two are the same directory unless the
-kernel overrides it (verified in `Kernel.php`, Symfony 7.4). And framework-bundle places the
-filesystem cache pools at `%kernel.cache_dir%/pools/system` and `%kernel.cache_dir%/pools/app` —
-*inside* the directory the compiled container is warmed into.
+**By default `getBuildDir()` returns `getCacheDir()`** — the same directory unless the kernel
+overrides it. And framework-bundle places the filesystem cache pools at
+`%kernel.cache_dir%/pools/system` and `/pools/app`, *inside* the directory the compiled container
+is warmed into. So out of the box `var/cache/prod` holds both the immutable compiled container and
+mutable pools, and it **is** written at runtime.
 
-So out of the box, `var/cache/prod` holds both the immutable compiled container and mutable cache
-pools, and it **is** written to at runtime. Anything that assumes a fully immutable warm cache is
-wrong by default.
+`App\Kernel::getBuildDir()` therefore overrides it, reading `APP_BUILD_DIR`:
 
-When the Symfony skeleton lands, the kernel should therefore override `getBuildDir()` to point
-somewhere baked into the image (`APP_BUILD_DIR` sets it), leaving `cache_dir` on the writable
-volume. Then the invariant we actually want holds: **the compiled container is immutable and
-opcached; the cache pools are mutable and never opcached.** Until that override exists, this is a
-known gap rather than a solved problem — worth doing at skeleton time, because retrofitting a
-cache-dir split after code depends on the layout is unpleasant.
+| | path | mutability | opcached |
+|---|---|---|---|
+| `build_dir` | `/app/build/prod` | baked at build time, read-only | yes |
+| `cache_dir` | `/app/var/cache/prod` | written at runtime, on a volume | no |
+
+The override returns Symfony's default when `APP_BUILD_DIR` is unset, so a plain checkout behaves
+normally; only the image sets it. Verified in a running production container: `split=YES`,
+`build/prod` unchanged after serving traffic.
+
+### Preloading
+
+`opcache.preload` is set by the entrypoint at boot rather than in the ini file, because an
+unresolvable preload path is a **startup fatal** and the container preload only exists after
+`cache:warmup`.
+
+It points at the generated `App_KernelProdContainer.preload.php` directly, **not** at Symfony's
+`config/preload.php` wrapper. That wrapper early-returns for the `cli`/`phpdbg`/`embed` SAPIs, and
+FrankenPHP's preloading pass counts as one of them — so going through it preloads **1 script**,
+while pointing at the container preload loads **416 (~4.9 MB)**. Measured, not assumed; the failure
+is silent, which is what makes it worth writing down.
 
 Worker mode is the reason the core must be written a particular way: **anything holding
 per-request state in a static, or in a service that outlives the request, leaks into the next
@@ -227,15 +240,16 @@ Until that audit is done, no scope is committed here.
 
 ## Status
 
-**Infrastructure only.** The stack above is real and verified — the image builds, FrankenPHP
-serves, and the app container reaches PostgreSQL, Valkey and Elasticsearch. There is no Symfony
-application yet: no `composer.json`, no `src/`, no migrations, no tests. `make run` brings up a
-working environment with nothing deployed into it.
+**Infrastructure plus a bare Symfony skeleton.** The stack is real and verified: both images build,
+the production image serves in worker mode with preloading, and the app reaches PostgreSQL, Valkey
+and Elasticsearch. Symfony 8.1 is installed but empty — no routes, no entities, no migrations, no
+tests. A request returns 404 from the router, which is the correct answer for a skeleton.
 
-Consequently the Makefile is currently thin. The targets that a Symfony project needs —
-`composer install` and migrations in `init`, plus `ecs` / `phpstan` / `phpunit` under `static`
-and `test` — are deliberately absent rather than stubbed out, and get added with the code they
-would run. `make static` only validates `composer.json` today.
+Worker mode needs no runtime package: **Symfony has supported FrankenPHP worker mode natively
+since 7.4**, and `runtime/frankenphp-symfony` has no Symfony 8 release, so it must not be added.
+
+The Makefile is still thin. `ecs` / `phpstan` / `phpunit` and the migration targets are
+deliberately absent rather than stubbed, and get added with the code they would run.
 
 Next, in order:
 
@@ -243,8 +257,7 @@ Next, in order:
    storefront is readable from outside; the admin is not, and the unglamorous half of a migration
    lives there — invoicing, accounting handover, Heureka/Zboží/Google feeds, e-mail templates,
    exports, package tracking. This is the gating task: it decides scope.
-2. **Install the Symfony skeleton** into the running stack and grow the Makefile with it.
-3. **Design the plugin mechanism**, which the runtime-activation requirement makes the hardest and
+2. **Design the plugin mechanism**, which the runtime-activation requirement makes the hardest and
    least reversible decision in the project. It wants a spike before it wants a commitment.
 
 For pulling data out of the current shop, the Shoptet REST API has two traps, verified against

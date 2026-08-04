@@ -1,9 +1,10 @@
-/.env
 /.env.local
+/.env.local.php
 /.env.*.local
 /.envrc
 /compose.override.yaml
 /var/
+/build/
 /vendor/
 /node_modules/
 /public/bundles/

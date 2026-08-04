@@ -5,12 +5,17 @@
 **/.gitattributes
 **/.github
 
-**/.env
+# .env itself MUST reach the image — it holds the committed non-secret defaults and
+# composer dump-env fails without it. Only the local, uncommitted overrides stay out.
 **/.env.local
+**/.env.local.php
 **/.env.*.local
 **/.envrc
 
 **/var/
+# Warmed inside the image by cache:warmup; a stray local build/ would be copied over
+# it and shadow the artefacts actually compiled for this image.
+**/build/
 **/vendor/
 **/node_modules/
 **/public/bundles/

@@ -42,6 +42,11 @@ ENV APP_ENV=prod
 # Worker mode: boot the Symfony kernel once and keep it resident between requests.
 ENV FRANKENPHP_CONFIG="import worker.Caddyfile"
 
+# Read-only build artefacts (the compiled container) live outside /app/var, which is
+# a volume. Kernel::getBuildDir() reads this; unset, Symfony puts them in cache_dir
+# and the compiled container ends up on the writable volume with the cache pools.
+ENV APP_BUILD_DIR=/app/build
+
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 ###> recipes ###
@@ -64,39 +69,36 @@ CMD [ "frankenphp", "run", "--config", "/etc/caddy/Caddyfile" ]
 # not invalidate the (slow) dependency-install layer.
 COPY --link composer.* symfony.* ./
 RUN set -eux; \
-	if [ -f composer.json ]; then \
-		composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress; \
-	fi
+	composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress
 
 COPY --link . ./
 
-# Baked into the image, never at boot: a container that has to build its own cache
-# starts slow, and a replica that fails to build it starts broken.
+# Warmed here, never at boot: a container that has to build its own cache starts
+# slow, and a replica that fails to build it starts broken. cache:warmup writes the
+# compiled container into APP_BUILD_DIR, leaving var/ for what changes at runtime.
 RUN set -eux; \
 	rm -Rf frankenphp/; \
-	mkdir -p var/cache var/log; \
-	if [ -f composer.json ]; then \
-		composer dump-autoload --classmap-authoritative --no-dev; \
-		composer dump-env prod; \
-		composer run-script --no-dev post-install-cmd; \
-		chmod +x bin/console; \
-	fi; \
+	mkdir -p var/cache var/log "$APP_BUILD_DIR"; \
+	composer dump-autoload --classmap-authoritative --no-dev; \
+	composer dump-env prod; \
+	composer run-script --no-dev post-install-cmd; \
+	bin/console cache:warmup; \
+	chmod +x bin/console; \
 	sync;
 
-# var/ is the part of the image that is NOT immutable: Symfony writes logs, sessions
-# and — per its own kernel reference — cache_dir itself, which "must be writable at
-# runtime". framework-bundle puts the filesystem cache pools at
-# %kernel.cache_dir%/pools/{system,app}, i.e. inside var/cache/prod alongside the
-# compiled container. So a warmed var/cache/prod is NOT read-only by default.
+# The two halves of Symfony's cache, deliberately kept apart:
 #
-# Declaring the volume keeps those runtime writes off the container's writable layer.
-# What makes opcache.validate_timestamps=0 safe is narrower: the PHP *sources* under
-# /app are baked at build time and never rewritten.
+#   /app/build  read-only  compiled container, warmed above, opcached, in the image
+#   /app/var    writable   cache pools, logs, sessions — a volume, never opcached
 #
-# The clean split is kernel.build_dir (read-only, compiled container, baked into the
-# image) vs kernel.cache_dir (writable, cache pools, on this volume). getBuildDir()
-# returns getCacheDir() unless the kernel overrides it, so that override has to be
-# written when the Symfony skeleton is installed — see README.
+# Symfony's kernel reference is explicit that cache_dir "must be writable at runtime",
+# and framework-bundle puts the filesystem pools at %kernel.cache_dir%/pools/{system,app}.
+# With the default getBuildDir() (which just returns getCacheDir()) the compiled
+# container would sit in that same writable directory. Kernel::getBuildDir() reads
+# APP_BUILD_DIR to split them.
+#
+# That split is what keeps opcache.validate_timestamps=0 honest: everything opcache
+# caches is genuinely immutable, and everything mutable lives on the volume below.
 VOLUME /app/var
 
 

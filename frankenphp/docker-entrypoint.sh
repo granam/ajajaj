@@ -36,11 +36,17 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 	fi
 
 	# Preloading pins the framework into shared memory for the process lifetime — the
-	# single biggest win available in worker mode. It is enabled here rather than in
-	# the ini file because an unresolvable opcache.preload path is a startup fatal
-	# error, and config/preload.php exists only after Symfony has been installed.
-	if [ "$APP_ENV" = 'prod' ] && [ -f config/preload.php ]; then
-		echo 'opcache.preload=/app/config/preload.php' > "$PHP_INI_DIR/app.conf.d/90-preload.ini"
+	# single biggest win available in worker mode. Enabled here rather than in the ini
+	# file because an unresolvable opcache.preload path is a startup fatal error, and
+	# the container preload only exists after cache:warmup has run.
+	#
+	# Points at the generated container preload, NOT Symfony's config/preload.php
+	# wrapper: that wrapper returns early for the cli/phpdbg/embed SAPIs, and the
+	# preloading pass counts as one of them under FrankenPHP. Going through it loads
+	# 1 script; going direct loads 416 (~5 MB) — measured, not assumed.
+	CONTAINER_PRELOAD="${APP_BUILD_DIR:-/app/var/cache}/$APP_ENV/App_KernelProdContainer.preload.php"
+	if [ "$APP_ENV" = 'prod' ] && [ -f "$CONTAINER_PRELOAD" ]; then
+		echo "opcache.preload=$CONTAINER_PRELOAD" > "$PHP_INI_DIR/app.conf.d/90-preload.ini"
 	fi
 
 	if [ -d var ]; then
