@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -18,6 +18,25 @@ init:
 	[ -e .env ] || touch .env
 	docker compose up -d --wait
 	@make var
+
+build:
+	docker build --target frankenphp_dev -t ajajaj-app:dev .
+
+build-prod:
+	docker build --target frankenphp_prod -t ajajaj-app:prod .
+
+# Runs the production image against the dev stack's backing services. The image is
+# self-contained, so nothing is mounted — what runs here is what would run deployed.
+run-prod: build-prod
+	docker compose up -d --wait postgres valkey elasticsearch mailpit
+	docker run --rm -it \
+		--network ajajaj_default \
+		-p "$${PROD_HOST_MAPPING_PORT:-19081}:80" \
+		-e SERVER_NAME=:80 \
+		-e DATABASE_URL="postgresql://ajajaj:ajajaj@postgres:5432/ajajaj?serverVersion=18&charset=utf8" \
+		-e VALKEY_URL=redis://valkey:6379 \
+		-e ELASTICSEARCH_URL=http://elasticsearch:9200 \
+		ajajaj-app:prod
 
 up:
 	docker compose up -d --wait

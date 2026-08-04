@@ -108,15 +108,47 @@ on purpose: a developer workstation here typically already runs several other pr
 the obvious ports (5432, 6379, 8080, 9200) are usually taken. Nothing in the tracked compose file
 binds a host port, so two stacks never fight over one.
 
-### Container layout
+### Container layout: production is the base, development extends it
 
-`Dockerfile` is multi-stage. `frankenphp_dev` mounts the source and runs with `--watch` and Xdebug
-available (`XDEBUG_MODE` defaults to `off`; set it to `debug` to step through requests).
-`frankenphp_prod` copies the source in, installs vendors without dev dependencies, dumps a
-classmap-authoritative autoloader, and — the point of choosing FrankenPHP — runs in **worker
-mode**: the Symfony kernel boots once and stays resident, instead of being rebuilt per request.
-Anything holding per-request state in a static or a long-lived service will leak across requests
-under worker mode; that is a constraint on how the core is written, not a detail of deployment.
+```
+dunglas/frankenphp  →  frankenphp_prod  →  frankenphp_dev
+```
+
+Deployment is a built image, so **production is the base stage and development is derived from
+it**. Every layer a production request touches is therefore also exercised in development; the
+dev image differs only by what it *adds*, never by what it replaces. The usual arrangement — a
+shared base with dev and prod as siblings — lets the two drift apart in exactly the layers that
+are hardest to test.
+
+`make build` builds dev, `make build-prod` builds prod, and `make run-prod` runs the production
+image against the dev stack's backing services so it can be exercised locally.
+
+**`frankenphp_prod`** bakes everything in: vendors installed without dev dependencies, a
+classmap-authoritative autoloader, cache warmed at build time, and **worker mode** — the Symfony
+kernel boots once and stays resident instead of being rebuilt per request. Because the image is
+immutable, opcache is turned up hard: `validate_timestamps=0` (nothing can change under a running
+container, so there is nothing to revalidate), a 512 MB pool, 65 407 file slots and a 64 MB
+interned-strings buffer.
+
+Worker mode is the reason the core must be written a particular way: **anything holding
+per-request state in a static, or in a service that outlives the request, leaks into the next
+request.** That is a constraint on the code, not a detail of deployment.
+
+**`frankenphp_dev`** adds Xdebug (`XDEBUG_MODE` defaults to `off`; set `debug` to step through
+requests) and switches the inherited production settings back off — `validate_timestamps=1`, no
+preloading, no worker mode — because all three would otherwise serve a stale copy of a file you
+just edited. The mechanism is ini load order: `30-app.dev.ini` sorts after `20-app.prod.ini`, so
+the dev image reads both and the later one wins. The dev image still contains the baked-in source
+from the prod stage; the bind mount simply shadows it.
+
+Two settings are deliberately *not* in the prod ini file, because both are startup-fatal when the
+thing they name does not exist yet:
+
+- **`opcache.preload`** is written by the entrypoint at boot, only when `config/preload.php` is
+  actually present. An unresolvable preload path kills the container on start.
+- **`composer install` and migrations** never run at prod startup. A container that builds itself
+  starts slow and a replica that fails to build starts broken — and N replicas racing on the same
+  migration is worse. Schema changes belong in an explicit deploy step.
 
 `bin-docker/*` wrappers `exec` into the running container when the stack is up and fall back to a
 throwaway `run` when it is not, so the same command works either way.
