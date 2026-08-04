@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+# Runs Symfony's console inside the container: `sf debug:router`, `sf cache:clear`.
+#
+# Deliberately NOT named "console": bin/console is Symfony's own PHP entry point,
+# executed *inside* the container. A host wrapper of the same name in the same
+# directory would shadow it once bin/ is on PATH.
+
+set -euo pipefail
+IFS=$'\n\t'
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+source "${DIR}/_docker.sh"
+
+docker_compose_exec_or_run php bin/console "$@"

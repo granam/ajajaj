@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+# Opens a shell inside the app container.
+#
+# Cannot be named just "bash": with bin/ on PATH via direnv, direnv itself would
+# resolve "bash" to this script and recurse.
+
+set -euo pipefail
+IFS=$'\n\t'
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+source "${DIR}/_docker.sh"
+
+docker_compose_exec_or_run bash "$@"

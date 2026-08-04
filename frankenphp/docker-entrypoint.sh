@@ -18,7 +18,12 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 	# Migrations run only where a console exists to run them. Deliberately skipped
 	# in prod: schema changes belong in an explicit deploy step, not in the startup
 	# of every replica, where N containers would race on the same migration.
-	if [ "$APP_ENV" != 'prod' ] && [ -f bin/console ] && [ -n "${DATABASE_URL:-}" ]; then
+	# Gated on the dbal command actually existing: without Doctrine installed there is
+	# nothing to probe with, and the loop would burn its full timeout on every boot
+	# before failing — which looks like an unreachable database rather than a missing
+	# package.
+	if [ "$APP_ENV" != 'prod' ] && [ -f bin/console ] && [ -n "${DATABASE_URL:-}" ] \
+		&& php bin/console list dbal --format=txt > /dev/null 2>&1; then
 		echo 'Waiting for database to be ready...'
 		ATTEMPTS_LEFT_TO_REACH_DATABASE=60
 		until [ $ATTEMPTS_LEFT_TO_REACH_DATABASE -eq 0 ] || DATABASE_ERROR=$(php bin/console dbal:run-sql -q "SELECT 1" 2>&1); do
@@ -49,7 +54,9 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 		echo "opcache.preload=$CONTAINER_PRELOAD" > "$PHP_INI_DIR/app.conf.d/90-preload.ini"
 	fi
 
-	if [ -d var ]; then
+	# Only root can set these, and only root needs to: the dev image runs as the host
+	# user and already owns everything it writes through the bind mount.
+	if [ -d var ] && [ "$(id -u)" = '0' ]; then
 		setfacl -R -m u:www-data:rwX -m u:"$(whoami)":rwX var || true
 		setfacl -dR -m u:www-data:rwX -m u:"$(whoami)":rwX var || true
 	fi

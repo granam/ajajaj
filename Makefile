@@ -8,19 +8,38 @@ run: init
 	ELASTIC=$$(docker compose port elasticsearch 9200 2>/dev/null | cut -d: -f2); \
 	echo "API http://localhost:$${PORT} · Mailpit http://localhost:$${MAILPIT} · Elasticsearch http://localhost:$${ELASTIC}"
 
+# Passed to the dev image build so the container writes files as the host user rather
+# than root. direnv exports the same values; these defaults keep the Makefile working
+# without it. Never 0 — running the dev container as root is what creates the
+# undeletable root-owned var/cache this exists to prevent.
+USER_ID ?= $(shell id -u)
+GROUP_ID ?= $(shell id -g)
+export USER_ID
+export GROUP_ID
+
+# DOCKER_BUILDKIT=0: BuildKit re-resolves base-image metadata against Docker Hub even
+# when every layer is cached locally, so a flaky connection breaks an otherwise
+# offline build. The legacy builder uses what is already there. Override with
+# DOCKER_BUILDKIT=1 when a genuinely fresh pull is wanted.
+DOCKER_BUILDKIT ?= 0
+export DOCKER_BUILDKIT
+
 init:
 	which docker > /dev/null || (echo "Please install docker binary" && exit 1)
-	if command -v direnv > /dev/null 2>&1; then \
-		[ -e .envrc ] || cp .envrc.dist .envrc; \
+	[ -e .envrc ] || cp .envrc.dist .envrc
+	@if command -v direnv > /dev/null 2>&1; then \
 		direnv allow; \
+	else \
+		echo "direnv not installed — 'sf', 'composer' and 'php' will need the ./bin/ prefix."; \
+		echo "See https://direnv.net/ ; then run 'direnv allow'."; \
 	fi
 	[ -e compose.override.yaml ] || cp compose.override.dist.yaml compose.override.yaml
-	[ -e .env ] || touch .env
+	@docker image inspect ajajaj-app:dev > /dev/null 2>&1 || make build
 	docker compose up -d --wait
 	@make var
 
 build:
-	docker build --target frankenphp_dev -t ajajaj-app:dev .
+	docker build --target frankenphp_dev --build-arg USER_ID=$(USER_ID) --build-arg GROUP_ID=$(GROUP_ID) -t ajajaj-app:dev .
 
 build-prod:
 	docker build --target frankenphp_prod -t ajajaj-app:prod .
@@ -50,15 +69,16 @@ restart:
 logs:
 	docker compose logs -f
 
-# Wipes caches and tmp while preserving logs. The retry handles files left
-# root-owned by a container run, which make the first removal fail.
+# Wipes caches while preserving logs. Runs on the host, not in a container: the dev
+# image runs as the host user, so these files are ours to delete. If this ever fails
+# with "Permission denied", something wrote as root — fix that rather than adding
+# sudo or chmod 0777 here, both of which only hide it.
 var:
-	docker compose run --rm --user=root --entrypoint=sh app -c 'rm -fr var/cache var/tmp || (sleep 0.3 && rm -fr var/cache var/tmp)'
-	mkdir -p var/log
-	chmod -R 0777 var
+	rm -fr var/cache var/tmp
+	mkdir -p var/log var/cache
 
 bash:
-	./bin-docker/docker-bash
+	./bin/docker-bash
 
 static: static-only
 
@@ -67,7 +87,7 @@ static-only:
 	@make say-ok
 
 composer-lint:
-	./bin-docker/composer validate --no-check-lock
+	./bin/composer validate --no-check-lock
 
 say-ok:
 	@echo "✅ OK ✅"

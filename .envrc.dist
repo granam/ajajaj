@@ -1,1 +1,19 @@
-export PATH="$PWD/bin-docker:$PATH"
+# direnv configuration — copy to .envrc (the Makefile does this for you) and run
+# `direnv allow`. Everything here is host-specific, which is why .envrc is gitignored
+# and only this template is tracked.
+
+# Docker wrappers: `console`, `composer`, `php`, `bash` then run inside the container
+# without a ./bin/ prefix.
+export PATH="$PWD/bin:$PATH"
+
+# Build the dev image with the current user's UID/GID so files created through the
+# bind mount (var/cache, var/log, composer output) are owned by you rather than root.
+export USER_ID="$(id -u)"
+export GROUP_ID="$(id -g)"
+
+# Host port mappings — override any that clash with another project's stack.
+# export APP_HOST_MAPPING_PORT=19080
+# export POSTGRES_HOST_MAPPING_PORT=19432
+# export VALKEY_HOST_MAPPING_PORT=19379
+# export ELASTICSEARCH_HOST_MAPPING_PORT=19200
+# export MAILPIT_HOST_MAPPING_PORT=19025

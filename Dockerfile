@@ -1,4 +1,7 @@
-#syntax=docker/dockerfile:1
+# No "#syntax=docker/dockerfile:1" directive on purpose: it makes BuildKit fetch the
+# frontend image from Docker Hub on every build, so a flaky network breaks builds even
+# when every layer is cached locally. Nothing here needs a newer frontend than the one
+# built into BuildKit.
 
 # Production is the base image; development extends it. Every stage a request is
 # served from in production is therefore also exercised in development — the dev
@@ -56,7 +59,11 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 # is overridden by the dev stage's 30-app.dev.ini further down.
 COPY --link frankenphp/conf.d/10-app.ini $PHP_INI_DIR/app.conf.d/
 COPY --link frankenphp/conf.d/20-app.prod.ini $PHP_INI_DIR/app.conf.d/
-COPY --link --chmod=755 frankenphp/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+# chmod applied as a RUN rather than via COPY --chmod, which requires BuildKit; this
+# keeps the image buildable with the legacy builder too (DOCKER_BUILDKIT=0), the
+# fallback when BuildKit cannot reach Docker Hub to resolve base-image metadata.
+COPY --link frankenphp/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+RUN chmod 755 /usr/local/bin/docker-entrypoint
 COPY --link frankenphp/Caddyfile /etc/caddy/Caddyfile
 COPY --link frankenphp/worker.Caddyfile /etc/caddy/worker.Caddyfile
 
@@ -122,6 +129,37 @@ RUN set -eux; \
 	install-php-extensions \
 		xdebug \
 	;
+
+# Development runs as a user whose UID/GID match the host's, so files written through
+# the bind mount (var/cache, var/log, anything composer or bin/console creates) belong
+# to the developer instead of root. Without this, every container write lands as
+# root-owned and cannot be deleted from the host without sudo.
+#
+# Production keeps running as root: it has no bind mount, so nothing it writes ever
+# reaches the host filesystem.
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+RUN set -eux; \
+	if [ "$GROUP_ID" != "0" ]; then \
+		if getent group "$GROUP_ID" > /dev/null; then \
+			groupmod -n app "$(getent group "$GROUP_ID" | cut -d: -f1)"; \
+		else \
+			groupadd -g "$GROUP_ID" app; \
+		fi; \
+	fi; \
+	if [ "$USER_ID" != "0" ]; then \
+		if getent passwd "$USER_ID" > /dev/null; then \
+			usermod -l app -d /home/app -m "$(getent passwd "$USER_ID" | cut -d: -f1)"; \
+		else \
+			useradd -u "$USER_ID" -g "$GROUP_ID" -m -s /bin/bash app; \
+		fi; \
+	fi; \
+	mkdir -p /home/app/.composer /app/var /app/build; \
+	chown -R "$USER_ID:$GROUP_ID" /home/app /app/var /app/build
+
+ENV COMPOSER_HOME=/home/app/.composer
+
+USER $USER_ID:$GROUP_ID
 
 # Sorts after 20-app.prod.ini, so opcache.validate_timestamps and friends are
 # switched back on for development.

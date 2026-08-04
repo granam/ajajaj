@@ -81,14 +81,26 @@ Open:
 
 ## Running it
 
-Requires Docker. [direnv](https://direnv.net/) is optional but recommended — it puts
-`bin-docker/` on `PATH`, so `console`, `composer` and `php` transparently run inside the container.
+Requires Docker. [direnv](https://direnv.net/) is optional but recommended — it puts `bin/` on
+`PATH` and exports your UID/GID, so the wrappers below work without a `./bin/` prefix.
 
 ```bash
 make run     # start the whole stack, print the URLs
 make bash    # shell inside the app container
 make down    # stop it
 ```
+
+Then open **<http://localhost:19080/health>**, the one route that exists so far:
+
+```json
+{"status":"ok","application":"ajajaj","environment":"dev","php":"8.4.24",
+ "symfony":"8.1.2","worker_mode":true,
+ "directories":{"build_dir":"/app/build/dev","cache_dir":"/app/var/cache/dev","split":true}}
+```
+
+It reports only what it can observe from inside the process. Backing services are deliberately not
+probed: a health check that claims a dependency is up without asking it is worse than none, and
+asking properly needs clients that are not installed yet.
 
 `make init` is idempotent: it seeds `.envrc` and `compose.override.yaml` from their `.dist`
 templates and waits for every service to report healthy.
@@ -199,8 +211,38 @@ thing they name does not exist yet:
   starts slow and a replica that fails to build starts broken — and N replicas racing on the same
   migration is worse. Schema changes belong in an explicit deploy step.
 
-`bin-docker/*` wrappers `exec` into the running container when the stack is up and fall back to a
-throwaway `run` when it is not, so the same command works either way.
+### Running as you, not as root
+
+Containers writing through a bind mount as root leave `var/cache` and `var/log` owned by root on
+the host — undeletable without `sudo`, and a constant low-grade nuisance. The dev image therefore
+creates a user whose UID/GID match the host's (`--build-arg USER_ID/GROUP_ID`, supplied by the
+Makefile and by `.envrc`) and runs as it. Production stays root: it has no bind mount, so nothing
+it writes ever reaches the host.
+
+The build arg alone is not enough, because it is fixed when the image is built. The `bin/`
+wrappers also pass `--user "$(id -u):$(id -g)"` at call time, so they are correct even if the
+image was built by someone else or on another machine.
+
+If a root-owned file ever does appear under `var/`, something bypassed this — fix that rather than
+reaching for `sudo` or `chmod 0777`, both of which only hide it.
+
+### `bin/`
+
+A single directory, per this project's preference — no separate `bin-docker/`. The wrappers `exec`
+into the running container when the stack is up and fall back to a throwaway `run` when it is not,
+so the same command works either way.
+
+| Command | Does |
+|---|---|
+| `sf <cmd>` | Symfony console inside the container (`sf debug:router`) |
+| `composer <cmd>` | Composer inside the container — the host needs no PHP |
+| `php <cmd>` | PHP inside the container |
+| `docker-bash` | A shell inside the container |
+
+Two names are deliberate. **`sf`, not `console`** — `bin/console` is Symfony's own PHP entry point,
+run *inside* the container; a host wrapper of the same name would shadow it once `bin/` is on
+`PATH`. **`docker-bash`, not `bash`** — direnv would otherwise resolve `bash` to the wrapper and
+recurse.
 
 ## Plugin architecture
 

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
+
+# Runs PHP inside the container: `php -v`, `php -r '...'`.
+
 set -euo pipefail
 IFS=$'\n\t'
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
-source "${DIR}/_tty.sh"
+source "${DIR}/_docker.sh"
 
 docker_compose_exec_or_run php "$@"
