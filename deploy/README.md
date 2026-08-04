@@ -1,6 +1,6 @@
 # Deployment
 
-Production runs on **jaroslavtyc.com** (`37.205.15.46`), a Debian 11 LXC container that also hosts
+Production runs on **jaroslavtyc.com** (`37.205.15.46`), served at **ajajaj.drdplus.info**, a Debian 11 LXC container that also hosts
 several unrelated sites behind an existing Caddy.
 
 ## Layout
@@ -58,45 +58,42 @@ ssh jaroslavtyc.com 'bash /tmp/setup-server.sh'   # creates /srv/ajajaj/.env wit
 `setup-server.sh` refuses to overwrite an existing `.env`: regenerating `POSTGRES_PASSWORD` would
 orphan the database that still expects the old one.
 
-## Public access — BLOCKED, needs a DNS decision
+## Public access
 
-The stack is deployed and healthy, reachable on the server at `127.0.0.1:19080`. It is **not yet
-reachable from the internet**, and deliberately so:
+**Live at <https://ajajaj.drdplus.info/health>** — HTTP/2, Let's Encrypt certificate, HSTS, and a
+301 from HTTP.
 
-```
-*.jaroslavtyc.com  ->  81.2.196.19   (a different server)
-*.drdplus.info     ->  37.205.15.46  (this server)
-```
+The domain is `ajajaj.drdplus.info` rather than `ajajaj.jaroslavtyc.com` because only
+`drdplus.info` resolved to this server (`37.205.15.46`) when it was set up. `jaroslavtyc.com` is
+being repointed here; once its 1800s TTL has expired and it resolves to `37.205.15.46`, moving is
+one new site block plus one import line — nothing in the app is domain-aware.
 
-`ajajaj.jaroslavtyc.com` resolves to a machine we did not deploy to — a wildcard record, since
-`anything-random.jaroslavtyc.com` resolves the same way. The live Caddyfile has
-`import Caddyfile.jaroslavtyc.com` commented out, consistent with that domain having moved away.
+Traffic path: Caddy (:443, host) → `proxy transparent` → `127.0.0.1:19080` → app container. The
+app publishes on loopback only and is not reachable from outside except through Caddy.
 
-Caddy v1 obtains certificates at startup, so pointing a site block at a domain that resolves
-elsewhere means a failed ACME challenge — and on v1 that can take down the reload for *every* site
-on the host. `deploy/Caddyfile.ajajaj.jaroslavtyc.com` is therefore installed on the server but
-**not imported**, and Caddy has not been reloaded.
+### Two Caddy traps on this host
 
-To finish, one of:
-
-- **Point a record at `37.205.15.46`** — an A record for `ajajaj.jaroslavtyc.com` overriding the
-  wildcard, or use a `drdplus.info` subdomain, which already points here.
-- **Deploy to `81.2.196.19` instead**, if that is the intended production host.
-
-Then import the block and reload:
+**Validate as `www-data`, not as root.** The unit runs Caddy as `www-data`, so its certificate
+store is `/home/www-data/.caddy`. Running `caddy -validate` as root reads root's empty store and
+therefore tries to obtain *fresh* certificates for every site — which burns Let's Encrypt failed
+authorizations and can trip the rate limit (5 per hour per identifier) for the whole domain:
 
 ```bash
-ssh jaroslavtyc.com
-echo 'import Caddyfile.ajajaj.<domain>' >> /etc/caddy/Caddyfile
-caddy -validate -conf /etc/caddy/Caddyfile   # v1 flag syntax
-systemctl reload caddy
+cd /etc/caddy   # imports are relative
+sudo -u www-data HOME=/home/www-data /usr/local/bin/caddy -validate -conf /etc/caddy/Caddyfile
 ```
 
-A backup of the pre-change Caddyfile is at `/etc/caddy/Caddyfile.bak.before-ajajaj`.
+The trailing `Listen: listen tcp :80: bind: address already in use` is expected — the running
+Caddy holds the port. Certificate lines above it are what matters.
+
+**`systemctl reload caddy` does not work** — the unit defines no reload, so it must be
+`systemctl restart caddy`. That briefly drops every site on the host, so validate first.
+
+Backups of the Caddyfile from before each change are at `/etc/caddy/Caddyfile.bak.*`.
 
 ## Known gaps
 
-- **No Elasticsearch in production.** Its 512 MB heap is a large share of a 4 GB host with no swap,
+- **No OpenSearch in production.** Its 512 MB heap is a large share of a 4 GB host with no swap,
   and nothing queries it yet. It joins when the catalogue does; the memory budget needs rechecking
   then, not assuming.
 - **No database backups.** Before real data exists this costs nothing; the moment it does, it is

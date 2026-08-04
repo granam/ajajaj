@@ -5,8 +5,8 @@ MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." me
 run: init
 	@PORT=$$(docker compose port app 80 2>/dev/null | cut -d: -f2); \
 	MAILPIT=$$(docker compose port mailpit 8025 2>/dev/null | cut -d: -f2); \
-	ELASTIC=$$(docker compose port elasticsearch 9200 2>/dev/null | cut -d: -f2); \
-	echo "API http://localhost:$${PORT} · Mailpit http://localhost:$${MAILPIT} · Elasticsearch http://localhost:$${ELASTIC}"
+	OPENSEARCH=$$(docker compose port opensearch 9200 2>/dev/null | cut -d: -f2); \
+	echo "API http://localhost:$${PORT} · Mailpit http://localhost:$${MAILPIT} · OpenSearch http://localhost:$${OPENSEARCH}"
 
 # Passed to the dev image build so the container writes files as the host user rather
 # than root. direnv exports the same values; these defaults keep the Makefile working
@@ -47,14 +47,14 @@ build-prod:
 # Runs the production image against the dev stack's backing services. The image is
 # self-contained, so nothing is mounted — what runs here is what would run deployed.
 run-prod: build-prod
-	docker compose up -d --wait postgres valkey elasticsearch mailpit
+	docker compose up -d --wait postgres valkey opensearch mailpit
 	docker run --rm -it \
 		--network ajajaj_default \
 		-p "$${PROD_HOST_MAPPING_PORT:-19081}:80" \
 		-e SERVER_NAME=:80 \
 		-e DATABASE_URL="postgresql://ajajaj:ajajaj@postgres:5432/ajajaj?serverVersion=18&charset=utf8" \
 		-e VALKEY_URL=redis://valkey:6379 \
-		-e ELASTICSEARCH_URL=http://elasticsearch:9200 \
+		-e OPENSEARCH_URL=http://opensearch:9200 \
 		ajajaj-app:prod
 
 up:

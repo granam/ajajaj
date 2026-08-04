@@ -23,9 +23,9 @@ services:
         ports:
             - "${VALKEY_HOST_MAPPING_PORT:-19379}:6379"
 
-    elasticsearch:
+    opensearch:
         ports:
-            - "${ELASTICSEARCH_HOST_MAPPING_PORT:-19200}:9200"
+            - "${OPENSEARCH_HOST_MAPPING_PORT:-19200}:9200"
 
     mailpit:
         ports:

@@ -66,9 +66,9 @@ services:
             - valkey-data:/data
         logging: *logging
 
-# Elasticsearch is deliberately absent for now: its 512 MB heap is a large share of
-# this host, and nothing queries it yet. It joins when the catalogue does — at which
-# point the memory budget needs revisiting rather than assuming it fits.
+# OpenSearch is deliberately absent for now: its 512 MB heap is a large share of this
+# host, and nothing queries it yet. It joins when the catalogue does — at which point
+# the memory budget needs revisiting rather than assuming it fits.
 
 volumes:
     postgres-data: ~

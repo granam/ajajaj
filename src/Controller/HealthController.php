@@ -23,7 +23,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * It reports only what it can actually observe from inside the process. Backing
  * services are deliberately not probed here: a health check that claims a dependency
  * is up without asking it is worse than no check at all, and asking properly needs
- * clients (Doctrine, Valkey, Elasticsearch) that are not installed yet.
+ * clients (Doctrine, Valkey, OpenSearch) that are not installed yet.
  */
 #[AsController]
 final class HealthController

@@ -21,7 +21,7 @@ services:
             SERVER_NAME: ${SERVER_NAME:-:80}
             DATABASE_URL: postgresql://${POSTGRES_USER:-ajajaj}:${POSTGRES_PASSWORD:-ajajaj}@postgres:5432/${POSTGRES_DB:-ajajaj}?serverVersion=${POSTGRES_VERSION:-18}&charset=utf8
             VALKEY_URL: redis://valkey:6379
-            ELASTICSEARCH_URL: http://elasticsearch:9200
+            OPENSEARCH_URL: http://opensearch:9200
             MAILER_DSN: smtp://mailpit:1025
         volumes:
             - .:/app:cached
@@ -34,7 +34,7 @@ services:
                 condition: service_healthy
             valkey:
                 condition: service_started
-            elasticsearch:
+            opensearch:
                 condition: service_started
             mailpit:
                 condition: service_started
@@ -66,20 +66,26 @@ services:
         volumes:
             - valkey-data:/data
 
-    elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    # OpenSearch rather than Elasticsearch: Apache-2.0 throughout, where Elastic
+    # relicensed to SSPL/ELv2 in 2021. For a core meant to be reused — and eventually
+    # deployed by other people — a licence that restricts offering it as a service is
+    # a constraint we would inherit permanently and cannot undo later.
+    opensearch:
+        image: opensearchproject/opensearch:2.19.1
         restart: unless-stopped
         environment:
             discovery.type: single-node
-            xpack.security.enabled: "false"
-            ES_JAVA_OPTS: -Xms512m -Xmx512m
+            # Security plugin off for local dev only — production terminates TLS at the
+            # proxy and never exposes this port outside the compose network.
+            DISABLE_SECURITY_PLUGIN: "true"
+            OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
         healthcheck:
             test: [ "CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1" ]
             interval: 10s
             timeout: 5s
             retries: 20
         volumes:
-            - elasticsearch-data:/usr/share/elasticsearch/data
+            - opensearch-data:/usr/share/opensearch/data
 
     mailpit:
         image: axllent/mailpit:latest
@@ -88,4 +94,4 @@ services:
 volumes:
     postgres-data: ~
     valkey-data: ~
-    elasticsearch-data: ~
+    opensearch-data: ~

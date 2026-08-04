@@ -69,8 +69,11 @@ Decided:
 - **PostgreSQL** as the primary datastore.
 - **FrankenPHP** as the runtime (worker mode; long-lived processes, not per-request boot).
 - **Valkey** for cache, sessions and queues — preferred over Redis for licensing.
-- **Elasticsearch** for catalogue search and faceted filtering. Given the ingredient/skin-type
-  faceting above, search is a first-class subsystem, not a bolt-on over SQL `LIKE`.
+- **OpenSearch** for catalogue search and faceted filtering. Given the ingredient/skin-type
+  faceting above, search is a first-class subsystem, not a bolt-on over SQL `LIKE`. OpenSearch
+  rather than Elasticsearch because it is Apache-2.0 throughout, where Elastic relicensed to
+  SSPL/ELv2 in 2021 — for a core intended to be reused, and eventually deployed by other people, a
+  licence restricting offering it as a service is a constraint we would inherit permanently.
 - **Docker** for development and deployment.
 
 Open:
@@ -95,6 +98,8 @@ Two routes exist so far:
 - **<http://localhost:19080/>** — the API entrypoint, which will become the discovery document.
 - **<http://localhost:19080/health>** — liveness.
 
+Both are also deployed: **<https://ajajaj.drdplus.info/>** — see [deploy/README.md](deploy/README.md).
+
 ```json
 {"api":"ajajaj","version":"1","media_type":"application/vnd.ajajaj.v1+json",
  "supported_versions":["application/vnd.ajajaj.v1+json"],"resources":{}}
@@ -112,7 +117,7 @@ templates and waits for every service to report healthy.
 | FrankenPHP    | `app`          | 19080             | the API                             |
 | PostgreSQL 18 | `postgres`     | 19432             | primary datastore                   |
 | Valkey 8      | `valkey`       | 19379             | cache, sessions, queues             |
-| Elasticsearch | `elasticsearch`| 19200             | catalogue search and faceting       |
+| OpenSearch    | `opensearch`   | 19200             | catalogue search and faceting       |
 | Mailpit       | `mailpit`      | 19025             | catches outgoing mail in dev        |
 
 Host ports live **only** in `compose.override.yaml`, which is gitignored and copied from
@@ -318,7 +323,7 @@ Until that audit is done, no scope is committed here.
 
 **Infrastructure plus a bare Symfony skeleton.** The stack is real and verified: both images build,
 the production image serves in worker mode with preloading, and the app reaches PostgreSQL, Valkey
-and Elasticsearch. Symfony 8.1 is installed but empty — no routes, no entities, no migrations, no
+and OpenSearch. Symfony 8.1 is installed but empty — no routes, no entities, no migrations, no
 tests. A request returns 404 from the router, which is the correct answer for a skeleton.
 
 Worker mode needs no runtime package: **Symfony has supported FrankenPHP worker mode natively
