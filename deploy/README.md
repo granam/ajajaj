@@ -39,14 +39,41 @@ IMAGE=ghcr.io/granam/ajajaj:<sha> bash /srv/ajajaj/deploy.sh
 
 ## Required GitHub secrets
 
-| Secret | What |
+| Secret | Value |
 |---|---|
-| `DEPLOY_HOST` | `jaroslavtyc.com` |
-| `DEPLOY_USER` | SSH user (currently `root`) |
-| `DEPLOY_SSH_KEY` | Private key whose public half is in the server's `authorized_keys` |
-| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan jaroslavtyc.com` — pins the host key so a MITM cannot impersonate the server |
+| `DEPLOY_HOST` | `drdplus.info` — **not** `jaroslavtyc.com`, see below |
+| `DEPLOY_USER` | `root` |
+| `DEPLOY_SSH_KEY` | Private half of a key dedicated to deploys, whole file including the `BEGIN`/`END` lines |
+| `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -t ed25519,rsa drdplus.info` — pins the host key so a MITM cannot impersonate the server |
 
 `GITHUB_TOKEN` is provided automatically and is what authenticates the GHCR pull.
+
+**`DEPLOY_HOST` is `drdplus.info`.** A local `~/.ssh/config` here rewrites `jaroslavtyc.com` to
+`drdplus.info`, so `ssh jaroslavtyc.com` works from this workstation and would fail from a GitHub
+runner: the name still resolves to `81.2.196.19`, a different machine. The secret must carry a name
+that resolves correctly with no local config — which today means `drdplus.info`. Revisit once
+`jaroslavtyc.com` finishes repointing.
+
+**Use a dedicated key, not a personal one.** It sits in GitHub's secret store and grants root on
+the server, so it should authorise exactly one thing and be revocable without disturbing anything
+else:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'github-actions-deploy@ajajaj' -f ./ajajaj_deploy
+ssh-copy-id -i ./ajajaj_deploy.pub root@drdplus.info
+gh secret set DEPLOY_SSH_KEY --repo granam/ajajaj < ./ajajaj_deploy
+```
+
+Verify the scanned host keys against the server's own before trusting them — otherwise the pin
+records whatever answered, which defeats the point:
+
+```bash
+ssh root@drdplus.info 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
+ssh-keyscan -t ed25519 drdplus.info | ssh-keygen -lf -    # fingerprints must match
+```
+
+Root over SSH from CI is more privilege than a deploy needs. A `deploy` user in the `docker` group,
+owning `/srv/ajajaj`, would be the better shape once this settles.
 
 ## First-time server setup
 
