@@ -76,9 +76,15 @@ persistence layer change without breaking every plugin.
 results, the payload. They do not add stages, reorder them, or skip them. Extensibility lives in
 what flows through, not in the shape of the flow.
 
-**No leaking Doctrine into Resolve or Render.** Build is the only stage that names a query builder.
-If a plugin has to construct DQL to add an API filter, the abstraction has failed and every plugin
-becomes coupled to the schema.
+**No Doctrine anywhere in the pipeline — not even in Build.** The original rule here was "Build is
+the only stage that names a query builder"; reading Sylius showed that is still too loose. Its
+`ProductRepositoryInterface` declares `createListQueryBuilder(): QueryBuilder`, so the interface
+imports Doctrine and can only ever be backed by Doctrine — which is why its Elasticsearch plugin had
+to *replace* the layer instead of implementing it.
+
+Build listeners mutate a storage-agnostic `Criteria` object naming **fields, not columns**.
+Translating that into DQL or OpenSearch DSL happens inside the data source, behind the seam. See
+[data-sources.md](data-sources.md).
 
 **Ordering is relative, not numeric.** Listeners declare `after:` / `before:` against named
 listeners and the order is derived by topological sort at compile time — see
