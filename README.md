@@ -317,7 +317,13 @@ That list does not exist yet and this README does not invent it. It will be asse
    do it" for "how it is done". Reviewing others — Shopware, Sylius' peers, Saleor, commercetools,
    Medusa, Spree — is how we find the requirements our own experience does not contain.
 
-Until that audit is done, no scope is committed here.
+Those three sources now exist in [docs/](docs/), and
+**[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md)** synthesises them into the module
+decomposition, the tiered feature list and a phased build order.
+
+Read that document with its caveat intact: the **Shoptet admin has not been audited**, so the
+have-to tier is a lower bound and will grow. The module boundaries and phase ordering are a
+proposal to argue with, not a settled scope.
 
 ## Status
 
