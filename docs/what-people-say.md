@@ -10,6 +10,20 @@ Three audiences, deliberately kept apart because they want incompatible things:
 - **Merchants** — who run a shop on it every day.
 - **Shoppers** — who never know which core they are using, and whose behaviour is measurable.
 
+## The shopper axis needs reframing to stay honest
+
+Shoppers cannot name the core behind a shop, and usability research tests **sites, not platforms**.
+So "what do shoppers think of Vendure" has no answer, and asking for one produces confident
+invention.
+
+The answerable version: **does each core's default storefront support the behaviours research says
+shoppers need, or must every shop build them itself?** A capability the core ships is one every shop
+on it gets. One the core omits is one most shops will get wrong — the measured failure rates (14–15%
+of sites forbidding multi-select facets, 34% breaking the back button, 62% hiding guest checkout)
+are largely a record of what cores left to their users.
+
+That version is checkable against the source we already have cloned, rather than against opinion.
+
 ## Why this is worth doing separately
 
 The code study tells us what a design *is*. It cannot tell us that a design is widely regretted, that
