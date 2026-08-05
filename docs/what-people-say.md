@@ -243,12 +243,17 @@ switch to Sylius" would mean as a fallback.
 
 ### Two corrections to the first pass
 
-**Saleor's dashboard extensibility is no longer accurate as reported.** The maintainer quote — "no
-way to affect the UI of the Dashboard without forking it" — is **outdated**. There are now 40+
-extension mount points and homepage widgets (3.23). The real constraint is different and more
-interesting: **apps render in iframes labelled "Apps: …" by design**, because "apps can never
-impersonate native Saleor UI". You can extend; you cannot white-label. That is a deliberate boundary,
-and worth considering for our own admin — it trades seamlessness for honesty about provenance.
+**Saleor's dashboard quote was misread twice, and the correction matters.** "No way to affect the UI
+of the Dashboard without forking it" was reported here first as a maintainer's admission of a gap. It
+is neither a lament nor current: it is **the vendor's own rationale in the extension docs** for why
+the Apps system exists — app extensions let you contribute UI *"without maintaining a custom
+dashboard application fork."* [vendor-acknowledged]
+
+The constraint is real but narrower than "you must fork": there are 40+ extension mount points and
+homepage widgets (3.23), and **apps render in iframes labelled "Apps: …" by design**, because apps
+"can never impersonate native Saleor UI". You can extend; you cannot white-label. That is a
+deliberate boundary worth considering for our own admin — it trades seamlessness for honesty about
+provenance.
 
 **Medusa's variant problem is ~6× worse than reported.** The first pass cited 3,000 variants → ~4
 minutes. The issue tracker shows degradation starting at **500+ variants → ~5s with an API-wide
@@ -358,6 +363,73 @@ From a merchant thread on multi-store inventory sync [single source, but specifi
 Two mechanisms worth extracting: **bulk/CSV mutations travel a different code path than order-driven
 ones**, and integrations that model only the order path corrupt data silently. And **blank ≠ zero** —
 a partial-update semantic that has to be explicit or it is wrong by default.
+
+## The admin audit: what every core gets wrong
+
+A dedicated pass over each core's admin, verified in source where cloned.
+
+### Every core has a blank-column data-loss class
+
+The strongest finding, because it is **universal** rather than comparative. Omitting a column from an
+import silently blanks the value rather than leaving it alone, everywhere.
+
+Shopware's is **vendor-acknowledged and unfixed**: an open epic concedes *"JSON fields (e.g., price
+fields) and their extensions cannot be partially updated — a limitation inherited from the DAL"*, and
+the underlying issue — omitting a column blanks the value — was **reopened in July 2026** as still
+relevant. Fixing it is gated behind a DAL change and a major version.
+
+This is the mechanism behind the merchant quote already recorded above: an import with a blank
+inventory column pushing zeros, ending in *"having to email a customer to apologize and cancel their
+order because the stock didn't actually exist."*
+
+**Nobody has solved it, so we cannot copy a solution — we have to decide the semantics ourselves.**
+`unset` and `null` must be distinguishable in the write API from the first version, because every
+core that conflated them is now stuck behind a major release.
+
+### The vendors tell you to build your own admin
+
+Both headless cores state the boundary explicitly:
+
+- **Saleor** has *no import mutation at all*, and `exportProducts` is **deprecated**. The vendor's
+  position is that bulk data management belongs outside the Dashboard — a maintainer's response to a
+  bulk-editing request was *"Is this a good candidate for an app?"* A `productBulkUpdate` mutation was
+  proposed specifically to enable inline grid editing and **never shipped**.
+- **Medusa** documents the line directly: *"You can't customize the admin dashboard's layout, design,
+  or the content of the existing pages (aside from injecting widgets)"* [vendor-acknowledged]. And
+  its injection zones are **deprecated as of v2.17.2**, so zone names are not stable across minor
+  releases.
+
+Medusa does ship a real bulk **stock** editor — a DataGrid with copy/paste and drag-fill (Jan 2025) —
+so it is better than "no bulk editing". What it lacks is multi-select on the product list, requested
+since 2023, with a complete community pull request closed unmerged and without comment.
+
+**This directly validates the API-first plan, and sharpens what it must deliver.** If a core's bulk
+operations are only in its admin UI, then anyone needing more must rebuild the admin. Our answer has
+to be that **bulk mutation is an API capability first**, so an admin — ours or someone else's — is a
+client of it rather than the only place it exists.
+
+### Admin extensibility, per core
+
+- **Vendure** has the best extension story, but with real migration risk: its Angular admin UI's
+  stated cutoff (July 2026) has passed while `admin-ui` still ships undeprecated in 3.7.2 with no v4,
+  and the extension APIs are a rewrite rather than a port.
+- **Spree 5** replaced Deface with a table registry offering `add_bulk_action` and `add_column` —
+  close to the right shape for us. But old admin customisations do not survive the upgrade, and while
+  bulk status and category exist, **bulk price and stock do not**.
+- **WooCommerce's own epic** (opened April 2026, still open) concedes verbatim *"Slow workflows for
+  editing product data"* and *"Inefficient bulk operations."*
+
+### What the core must provide now
+
+Our admin is "should-have" and does not exist. Three things must nonetheless be settled in the API
+now, because each is a schema or contract decision rather than a UI one:
+
+1. **Partial-update semantics** — `unset` ≠ `null` ≠ `clear`, distinguishable in the payload. Every
+   core that got this wrong is stuck.
+2. **An append-only stock ledger** rather than a mutable quantity. The documented failure is a
+   warehouse adjustment orphaning a delta because integrations model only the order-driven path; a
+   ledger makes both paths the same path.
+3. **Bulk mutation as an API capability**, with the same events and validation as single-item writes.
 
 ## Czech-specific gaps
 

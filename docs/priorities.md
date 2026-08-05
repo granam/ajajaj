@@ -66,16 +66,26 @@ platform in **clicks × daily repetitions** — *"I'm doing this 24-25 times PER
 bulk editing: *"bez exportů importů v excelu při hromadných úpravách"*. WooCommerce's own 2026 epic
 concedes "inefficient bulk operations" push merchants to external tools.
 
-Two mechanisms this forces into the write path from the start, both cheap now and expensive later:
+Three mechanisms this forces into the write path from the start, all cheap now and expensive later:
 
 - **Bulk mutations travel a different code path than single-item ones**, and integrations that model
   only the order-driven path corrupt data silently. Whatever emits events on a single update must
   emit them for a bulk update too, or the notification stream lies.
-- **Partial-update semantics must be explicit: blank ≠ zero, unset ≠ clear.** The documented failure
-  is an import with a blank inventory column pushing zeros, ending in *"having to email a customer to
-  apologize and cancel their order because the stock didn't actually exist"*.
+- **Partial-update semantics must be explicit: `unset` ≠ `null` ≠ `clear`.** The admin audit found
+  this is a **universal** failure — every core surveyed silently blanks a value when its column is
+  omitted from an import. Shopware's is vendor-acknowledged, unfixed, and gated behind a major
+  version. Nobody has solved it, so there is no solution to copy; we decide the semantics ourselves
+  or inherit the same bug.
+- **Bulk mutation is an API capability, not an admin feature.** Saleor has no import mutation at all
+  and has deprecated product export; Medusa documents that its dashboard pages cannot be customised
+  beyond widget injection. Both effectively tell an operator with real bulk needs to build their own
+  admin. If our bulk operations live only in a UI, we reproduce that.
 
-This does not add a P0 feature so much as constrain how P0 item 5 is written.
+**And one addition to P0 item 3, because it is a schema decision:** stock should be an **append-only
+ledger**, not a mutable quantity. The documented corruption — a warehouse adjustment orphaning a
+delta because integrations model only order-driven changes — stops being possible when both paths are
+the same path. It also makes stock history answerable, which the Shoptet audit shows the incumbent
+cannot do for purchase prices.
 
 ### Operational API conventions, from Shoptet
 
