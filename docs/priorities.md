@@ -53,10 +53,29 @@ Without these there is nothing, or what exists cannot be built on.
 | 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below |
 | 3 | **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
 | 4 | **Product read API** — list and detail | The minimum that makes the shop *knowable* |
-| 5 | **Product write API / import** | A product nobody can create is not a product |
+| 5 | **Product write API / import** | A product nobody can create is not a product. **Bulk mutation is part of this, not a later addition** — see below |
 
 At the end of P0 a customer can learn what the shop sells and phone to order it. By the standard
 chosen above, that is a shop.
+
+### Bulk mutation is a core seam, not admin polish
+
+The strongest merchant evidence in [what-people-say.md](what-people-say.md). Merchants measure a
+platform in **clicks × daily repetitions** — *"I'm doing this 24-25 times PER DAY"* — and the best
+"fast admin" quote found in ~1700 Czech reviews is from someone who **left Shoptet** precisely over
+bulk editing: *"bez exportů importů v excelu při hromadných úpravách"*. WooCommerce's own 2026 epic
+concedes "inefficient bulk operations" push merchants to external tools.
+
+Two mechanisms this forces into the write path from the start, both cheap now and expensive later:
+
+- **Bulk mutations travel a different code path than single-item ones**, and integrations that model
+  only the order-driven path corrupt data silently. Whatever emits events on a single update must
+  emit them for a bulk update too, or the notification stream lies.
+- **Partial-update semantics must be explicit: blank ≠ zero, unset ≠ clear.** The documented failure
+  is an import with a blank inventory column pushing zeros, ending in *"having to email a customer to
+  apologize and cancel their order because the stock didn't actually exist"*.
+
+This does not add a P0 feature so much as constrain how P0 item 5 is written.
 
 ### Operational API conventions, from Shoptet
 
@@ -164,6 +183,13 @@ combinations, per-variant media. A P0 product has exactly one variant nobody eve
 **Still worth settling cheaply:** whether the shop's articles actually have shades or sizes. It no
 longer changes the entity shape, but it does decide whether variant *selection* is P1 or P3. One
 browse of a few product detail pages, no credentials needed.
+
+**Confirmed by evidence, not reordered:** putting faceted browsing ahead of text search is right.
+Baymard's own apparel study found **only 10% of participants used search, and only after browsing
+failed** — the widely-quoted "30–50% use search" figure is vendor-sourced
+([what-people-say.md](what-people-say.md)). Two things do move up within search when it arrives:
+**symptom queries** ("dry skin", "redness" — our own facet vocabulary, 37% of sites fail them) and
+**non-product queries** (shipping, returns — 66% fail, the worst measured and the cheapest to fix).
 
 ## A challenge to "internal plugins only"
 

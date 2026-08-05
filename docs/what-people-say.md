@@ -188,3 +188,155 @@ not calling `proceed()`.
 News thread drew *zero* comments) — absence of evidence, not evidence of dislike. Spree 4.x → 5.0 has
 no first-hand upgrade account. Saleor's presumed Django N+1 problem could not be substantiated.
 Vendure's architectural praise is mostly self-sourced.
+
+---
+
+# Merchants
+
+**Coverage limits, stated first.** Reddit was unreachable here too. Shoptet's ideas board is dead,
+Heureka has no Shoptet platform page, and the Facebook "Shoptet poradna" group — where current Czech
+sentiment actually lives — is unindexed. Czech "Shoptet recenze" search space is roughly 90%
+affiliate SEO, discarded. Two sources carried real merchant voice: **webtrh.cz** and
+**vybrat-eshop.cz** (individual reviews are genuine; the aggregate score is marketing). And **"why we
+left X for Y" is almost entirely migration-agency SEO** — the question flagged as most valuable is
+the thinnest-evidenced, and the research withheld agency anecdotes rather than launder them.
+
+## Shoptet's closure is business-model-load-bearing, on the record
+
+A Shoptet Customer Care Consultant, replying publicly to a 3.0/5 review (vybrat-eshop.cz, 2022):
+
+> *"Ohledně API zatím změny nechystáme, protože to bychom se bavili o zásadní změně celkového
+> business modelu… Bez tohoto modelu bychom takové množství funkcí zákazníkům nabízet nemohli."*
+
+No API changes planned, because that would mean changing the whole business model. **Withholding the
+API *is* the add-on marketplace.** [single source, but vendor on record, verified verbatim]
+
+This is worth knowing for the migration conversation: the limitation the shop experiences is not an
+oversight awaiting a roadmap item.
+
+## Add-on stacking is what makes merchants leave
+
+Five independent Czech reviewers, 2022–2025 [multiple independent sources]. One migrating to Shopify
+in 2025: *"Co by mělo být standardem, je v Shoptetu zpoplatněné přes externí doplňky – ročně tisíce
+korun navíc jen za elementární funkce (**filtrace**, vlastní štítky…)"*.
+
+**Filtering is a paid add-on on Shoptet.** That is our P0 and their upsell. Others in the same
+cluster: *"bez některých doplňků není možné e-shop ani smysluplně používat"*, and *"Až po zaplacení
+ostré verze se dozvíte, jaké základní funkce jsou nad rámec potřeba uhradit."*
+
+Shopify shows the identical pattern from the other side: *"an app that would just add a few options
+to sort collections and it was $299 a month"*, and *"Now apps want to be your partner like in
+'Goodfellas.' They want a percentage of your business."*
+
+**The durable differentiator is not a feature list but which operations sit in the core.** Every
+vendor's "everything included" claim in this corpus was rebutted by merchants within a few years.
+
+## Merchants measure cost in clicks × daily repetitions
+
+The strongest-evidenced merchant finding [multiple independent sources], and it is not about
+features:
+
+> *"This change increased the required clicks by 50%"* · *"I'm doing this 24-25 times PER DAY"* ·
+> *"The issue usually isn't one extra click by itself. It's how quickly small workflow changes start
+> stacking"*
+
+The best "fast admin" quote found in ~1700 Czech reviews is about a **competitor**, and it is
+precisely about bulk editing — a merchant who left Shoptet for Upgates: *"Uživatelsky jednoduché **bez
+exportů importů v excelu při hromadných úpravách** jednoduše na kliknutí."*
+
+**Bulk editing is where every platform bleeds.** WooCommerce's own epic (Apr 2026) concedes
+*"Inefficient bulk operations"* and *"Slow workflows for editing product data"* that *"often lead
+merchants to rely on plugins or external tools"*.
+
+## The inventory finding that is really an architecture finding
+
+From a merchant thread on multi-store inventory sync [single source, but specific and mechanism-level]:
+
+> *"apps assume inventory only changes via orders/transfers, then a warehouse person 'adjusts' a count
+> and the delta orphans"* · *"If someone accidentally leaves an inventory column blank… the sync app
+> immediately pushes that blank or zero state"* · *"Having to email a customer to apologize and cancel
+> their order because the stock didn't actually exist completely ruins brand trust."*
+
+Two mechanisms worth extracting: **bulk/CSV mutations travel a different code path than order-driven
+ones**, and integrations that model only the order path corrupt data silently. And **blank ≠ zero** —
+a partial-update semantic that has to be explicit or it is wrong by default.
+
+## Czech-specific gaps
+
+From a *satisfied* seven-year Shoptet user (4.8/5), which is why it is credible: weak stock
+management and **no product bundles**. Elsewhere: no automatic imports on lower tariffs, an
+8192-character cap on the HTML editor forcing code to FTP, custom JS only via a banner hack, and
+undocumented breaking API changes stranding a POS sync twice in two years — *"nemá kolega
+aktualizované stavy na webu a bohužel prodává již prodané!!!"*
+
+Also directly relevant to our B2B blocker: *"Custom pricing for certain customers is a nightmare on
+shopify"*, and BigCommerce gates B2B price lists to its higher tiers. **Group pricing is a genuine
+competitive gap across platforms**, not just this shop's requirement.
+
+---
+
+# Shoppers
+
+Baymard figures are benchmarked research (21,000+ manually reviewed UX parameters, 170+ sites). One
+caveat the research flagged: Baymard's `/blog/` is benchmarked, `/learn/` is marketing without sample
+sizes — the two must not be cited interchangeably.
+
+## Over-categorization: 75% of sites get this wrong, and it is our exact problem
+
+[research, methodology] Categories silo products; users cannot compare across silos, must reapply
+filters in each, and conclude products do not exist. **54% of sites wrongly implement attributes as
+categories.**
+
+Baymard's rule: **filters when products share attributes; categories when volumes are large and
+attributes differ.**
+
+This is the ingredient/skin-type situation exactly, and it says something stronger than our current
+design does. Our model (`core-code-study.md`) lets a term be both a category and a facet — good. But
+this finding says the *result set* must be one canonical list, with the category page as an entry
+path that pre-applies a facet, **not a parallel branch of the catalogue**. Same list, same URL space,
+same filters available. See the change below.
+
+## Filtering expectations
+
+- **Multi-select semantics:** OR within a facet, AND between facets is what users expect natively.
+  14–15% of sites forbid multi-select, and where prevented *"participants abandoned filtering efforts
+  entirely"*. 45% of test subjects combined multiple values within one facet. **This is exactly the
+  disjunctive-facet counting requirement** from `core-code-study.md`, arrived at from the user side.
+- **Jargon labels: 62% of sites do not explain industry-specific filters.** INCI names —
+  "Niacinamide", "Tocopherol" — are precisely this failure mode, and our catalogue is full of them.
+- **Thematic filters:** 20% of sites lack them; where present, **over 50% utilisation**. "For
+  sensitive skin" is a thematic filter, and the shop already has that axis.
+- **Filters for all displayed list-item info:** 38% fail — and it was 42% in 2015. Barely improved in
+  a decade, because **the blocker is product-data harmonisation, not UI.** That makes facet quality a
+  catalogue-model problem, which is where our plan already puts it.
+- 34% break the browser back button on filter change.
+
+**Hit counts: the research could not verify a benchmarked Baymard finding.** The often-quoted
+"highest-impact improvement" line appears only on a marketing page. Recorded as sensible but weakly
+evidenced — our justification for live counts rests on the incumbent shop demonstrably having them,
+not on this. The firm engineering consequence stands independently: **counts must be recomputed
+against currently-applied filters**, because a count leading to a zero-result page is worse than no
+count.
+
+## Search
+
+**56% of sites fail users' search needs.** By query type: **Symptom 37% fail** ("dry skin",
+"redness" — our facet vocabulary), Feature 39%, Use Case 43%, and **Non-Product 66%** — shipping and
+returns questions, the worst category measured and cheap to get right.
+
+**Search vs browse, and this one supports our ordering:** the ubiquitous "30–50% use search" figure
+is vendor-sourced. Baymard's own apparel study found **only 10%** of participants used search, and
+only after browsing failed. **Faceted browsing before search is the right priority.**
+
+## Checkout, for when we get there
+
+The famous **70.22% abandonment** figure is a simple average of 50 studies spanning 2006–2025, several
+by cart-recovery vendors. Quote it as a long-running average, never as a current rate.
+
+Reasons, excluding those merely browsing: extra costs 40%, slow delivery 20%, card distrust 19%,
+**forced account creation 18%**, checkout too long 17%. Average checkout has 23.48 form elements
+against a recommended 12–14; **62% fail to make guest checkout prominent**.
+
+For speed, the defensible citations are Deloitte 2020 (0.1s faster → +8.4% conversion) and Portent
+2022 (−2.11% conversion per added second). The famous Akamai and Google figures are nearly a decade
+old and vendor-interested.

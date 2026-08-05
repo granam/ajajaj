@@ -137,6 +137,21 @@ is a pointer, not identity — two rows to maintain.
   moved away from the thing we are moving toward, which is a datapoint to understand rather than
   ignore.
 
+### One canonical list, not a parallel branch
+
+Baymard's over-categorization research ([what-people-say.md](what-people-say.md)) sharpens this
+requirement beyond "a term can play both roles". **75% of sites get this wrong**, and 54% wrongly
+implement attributes as categories — with the measured consequence that users cannot compare across
+silos, must reapply filters in each, and conclude products do not exist.
+
+So the constraint is stronger than the data model alone implies: **`/kolagen` and
+`/pletove-kremy?ingredient=kolagen` must resolve to the same canonical result set**, over the same
+index, with the same facets available. The category page is an *entry path that pre-applies a facet*,
+never a separate catalogue branch with its own listing logic.
+
+That is a design rule for the Resolve stage, not just for the schema — and it is much cheaper to hold
+from the first endpoint than to reconcile once two listing paths exist.
+
 ### Verdict
 
 Take **Vendure's shape with Shopware's flag vocabulary**:
@@ -145,6 +160,10 @@ Take **Vendure's shape with Shopware's flag vocabulary**:
    `visible_on_detail` and `drives_variants` booleans. Do **not** model property/option/facet as
    separate entities — the distinction is behavioural, and every core that made it structural cannot
    express our requirement.
+   **A term's display label must be separate from its canonical value from day one.** 62% of sites
+   fail to explain industry-specific filter jargon, and our catalogue is full of INCI names —
+   "Niacinamide", "Tocopherol". Retrofitting a label onto a value already used as a key, in a
+   translation table, across an index, is exactly the painful kind of change.
 2. **A separate category tree** owning URL, slug, breadcrumb and SEO copy, with an optional
    **`jsonb` filter column** so a category can be *defined as* `term = collagen`. URL and SEO on the
    category, checkbox on the term, one source of truth for membership.
