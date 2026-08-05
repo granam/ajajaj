@@ -145,9 +145,11 @@ rule from `listener-ordering.md`, extended to every seam.
 
 ## Admin extensibility is P0, not a nice-to-have
 
-The sharpest single failure mode found: a Saleor collaborator on record that *"we have no way to
-affect the UI of the Dashboard without forking it"* — forking a repository to add a column to the
-order table.
+> **Corrected below.** This section originally cited a Saleor quote as a maintainer's admission of a
+> gap. It is the vendor's *rationale* for the Apps system, not a lament, and Saleor's dashboard is
+> more extensible than reported here — see "Two corrections to the first pass". The conclusion that
+> admin extensibility must exist from version one survives; the evidence for it is now Medusa and
+> Shopware rather than Saleor.
 
 We have no admin at all yet (`priorities.md` puts it in should-have). That is fine, but **whatever we
 build must be extensible without forking from its first version**, because this is precisely the
@@ -400,8 +402,28 @@ Both headless cores state the boundary explicitly:
   releases.
 
 Medusa does ship a real bulk **stock** editor — a DataGrid with copy/paste and drag-fill (Jan 2025) —
-so it is better than "no bulk editing". What it lacks is multi-select on the product list, requested
-since 2023, with a complete community pull request closed unmerged and without comment.
+so "no bulk editing" would be an overstatement, and so would "v2 dropped v1's bulk editor": v1's was
+price-list-scoped, its v2 successor exists, and **neither version ever had a general product bulk
+editor**.
+
+What Medusa lacks is **multi-select anywhere in the product list** — no bulk category assignment, no
+bulk status change, no bulk delete. Verified in source: the product list table defines per-row actions
+only, with no row-selection state. A maintainer welcomed a PR for it in **April 2023** (*"already on
+our radar… I'd be happy to accept a PR"*); a complete community PR arrived June 2026 and was **closed
+unmerged with zero human comments**, and an accompanying RFC got zero replies. Three years, and a
+search for open bulk-titled issues returns nothing — absent, not backlogged.
+
+That matters more because of what sits next to it: **Medusa's CSV export is corrupt above 50
+products** — an open bug, team-confirmed, where later batches infer their own field lists, making
+exports *"non-importable without manual repair"*. Export→edit→import is the only bulk path available
+given the missing multi-select, and it is broken.
+
+Their import does get partial updates right for scalars — an omitted column is skipped and the
+existing value preserved. But the relational fields did not: a 2025 bug erased **all categories and
+all tags** on reimport, because an empty array was read as a deletion. Fixed for four fields; the
+research flagged that variant prices and options still initialise their arrays unconditionally, the
+same shape as the bug that erased tags — **a hypothesis from source reading, not a reported bug**,
+and worth knowing before we design our own importer.
 
 **This directly validates the API-first plan, and sharpens what it must deliver.** If a core's bulk
 operations are only in its admin UI, then anyone needing more must rebuild the admin. Our answer has
@@ -410,12 +432,57 @@ client of it rather than the only place it exists.
 
 ### Admin extensibility, per core
 
-- **Vendure** has the best extension story, but with real migration risk: its Angular admin UI's
-  stated cutoff (July 2026) has passed while `admin-ui` still ships undeprecated in 3.7.2 with no v4,
-  and the extension APIs are a rewrite rather than a port.
-- **Spree 5** replaced Deface with a table registry offering `add_bulk_action` and `add_column` —
-  close to the right shape for us. But old admin customisations do not survive the upgrade, and while
-  bulk status and category exist, **bulk price and stock do not**.
+- **Vendure** has the best extension story, but with real migration risk. The vendor statement is
+  explicit and worth quoting rather than paraphrasing: *"The Angular Admin UI will not be maintained
+  after July 2026… For new projects, use the React Admin Dashboard instead."* [vendor-acknowledged]
+
+  Note what that is and is not. It is **a date, not a removal version** — no v4 release, milestone or
+  roadmap issue exists, `@vendure/admin-ui` still builds and publishes at 3.7.2 with no npm
+  deprecation flag, and 3.7.2 shipped on 2026-08-03, *after* the stated cutoff. So "maintenance mode
+  with an end date" is supported; "dropped in v4" is not, and I should not have implied it. Both UIs
+  are designed to run side by side, which is the recommended migration path.
+
+  **Nothing carries over as code.** Custom form inputs, list columns, detail pages, navigation and
+  bulk actions are each a rewrite from Angular components to React — and 3.6.0 additionally broke
+  *existing* dashboard extensions by migrating Radix UI to Base UI, shipping a codemod to repair
+  them. Vendure's own recommended migration route is AI-assisted, at 20–30 minutes per plugin.
+
+  The performance finding is the non-obvious one: admin product search degraded to **5–10 seconds**
+  because **each custom field on `Product` adds a SQL JOIN**. The scaling axis is *number of custom
+  fields*, not row count — directly relevant to our two-tier extensibility decision in
+  `core-code-study.md`, and an argument for the `jsonb` tier over real columns for anything not
+  filtered.
+
+  Also worth knowing before we design import: **Vendure's CSV importer is create-only** — no upsert,
+  no idempotency, so re-importing duplicates products — and **no product CSV export ships at all**.
+  Source-verified, and the documentation states neither way.
+- **Spree 5** replaced Deface with a registry of partial injection points, navigation entries and
+  table bulk actions — close to the right shape for us, and code-verified at v5.6.1. Two caveats.
+  Old admin customisations **do not survive the upgrade** (the vendor says so; the previous admin
+  package is deleted, not migrated). And its registry orders entries by **numeric `position:`** —
+  precisely the pattern `listener-ordering.md` rejects. The closest existing implementation of the
+  shape we want still reaches for magic numbers.
+
+  Its bulk operations are narrower than the marketing implies: **status yes, category yes, price no,
+  stock no** — absence verified in source. A genuine spreadsheet editor with copy/paste and fill-down
+  exists but is wired into exactly one view, price-list editing. Easy to overstate from the release
+  notes alone.
+- **Shopware draws the sharpest line between two extension tiers**, and it is the most directly
+  useful model found for our own admin. Apps get a **sanctioned SDK and an iframe**; plugins may
+  *additionally* ship arbitrary Twig and JS overrides. The vendor states it plainly: for apps,
+  *"all js files you provide in the `Resources/administration` namespace will be ignored"*
+  [vendor-acknowledged] — discarded, not sandboxed.
+
+  The asymmetry is not in the SDK, which is identical for both. It is that plugins have a second,
+  unsanctioned channel — and **that channel is where the breakage lives**. Three vendor-acknowledged
+  failures: plugins silently clobbering each other's Twig blocks (last loaded wins); a *legal minor
+  version bump* in Twig making *"every admin render 500"*, with a documented failure class whose
+  symptom is *"silent disappearance… no error at all"*; and a planned migration to native Vue blocks
+  that will break existing Twig overrides outright.
+
+  For us that is an argument to have **only the sanctioned tier**. The lesson from the storefront
+  audit applies again: a channel that permits arbitrary override will be used for arbitrary override,
+  and then cannot be changed.
 - **WooCommerce's own epic** (opened April 2026, still open) concedes verbatim *"Slow workflows for
   editing product data"* and *"Inefficient bulk operations."*
 
