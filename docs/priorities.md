@@ -51,7 +51,7 @@ Without these there is nothing, or what exists cannot be built on.
 |---|---|---|
 | 1 | **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
 | 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts |
-| 3 | **Product entity** — name, code, price, availability, description | The atom |
+| 3 | **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
 | 4 | **Product read API** — list and detail | The minimum that makes the shop *knowable* |
 | 5 | **Product write API / import** | A product nobody can create is not a product |
 
@@ -66,7 +66,7 @@ The shop works without these, but visibly poorly.
 |---|---|---|
 | 6 | **Media** — images, gallery | Cosmetics do not sell without photos; but the shop is *functional* without them |
 | 7 | **Stock** — quantity, availability states | P0 has a boolean; real selling needs a number |
-| 8 | **Variants** — per-variant price and stock | **Unverified** (see below); needed as soon as one article has shades |
+| 8 | **Variants** — *the entity*, not the UI | **Moved to P0** — see below |
 | 9 | **Flat listing + simple filter** | At ~50 products a list stops being usable before facets are due |
 | 10 | **Admin authentication** | Someone must be allowed to write products, and not everyone |
 
@@ -132,12 +132,26 @@ so those extension points exist and are designable from the first endpoint.
 **Also deferred with it:** any notion of stock *reservation*. P1 stock is a number that a human
 decrements. That is correct for phone orders and wrong the moment checkout exists.
 
-## Open questions that could reorder this
+## Reordered by the source study
 
-1. **Variants are unverified.** The README asserts them and Shoptet supports up to 512 per product,
-   but **no product detail page was ever audited** (`shoptet-audit.md`). If the shop's articles
-   have shades or sizes, variants move from P1 to P0 — the product entity's shape depends on it.
-   *Cheap to settle: open a few product pages. No credentials needed.*
+**Variants moved P1 → P0** on the evidence in [core-code-study.md](core-code-study.md). Five of the
+seven cores read put price and stock on the **variant**, not the product; Vendure and Medusa hold no
+money on the product at all.
+
+The reason is not that the shop demonstrably needs variants — that is *still* unverified. It is
+that the product/variant split decides **which table price and stock live in**. Adding a variant
+entity later means moving those columns, which is the expensive kind of migration, and every read
+path and API response written before then assumed the old shape.
+
+So P0 includes the variant *entity*, with an implicit default variant created alongside every
+product. What stays out of P0 is everything variants imply for the *interface* — selectors, option
+combinations, per-variant media. A P0 product has exactly one variant nobody ever sees.
+
+**Still worth settling cheaply:** whether the shop's articles actually have shades or sizes. It no
+longer changes the entity shape, but it does decide whether variant *selection* is P1 or P3. One
+browse of a few product detail pages, no credentials needed.
+
+## Open questions that could reorder this
 2. **The admin audit has not run.** P3 item 25 is a placeholder for unknown scope. It will grow.
 3. **The plugin mechanism is unresolved.** Not in the tiers above because it is orthogonal — but it
    is the least reversible decision in the project, and every P0 item is written either with it or
