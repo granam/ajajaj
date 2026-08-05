@@ -80,9 +80,12 @@ what flows through, not in the shape of the flow.
 If a plugin has to construct DQL to add an API filter, the abstraction has failed and every plugin
 becomes coupled to the schema.
 
-**Ordering must be explicit.** Listener priority has to be declared and inspectable, or behaviour
-depends on registration order — which under internal-plugins-only means it depends on nothing
-visible at all. This is where WooCommerce's hook system becomes unpredictable (`core-survey.md`).
+**Ordering is relative, not numeric.** Listeners declare `after:` / `before:` against named
+listeners and the order is derived by topological sort at compile time — see
+[listener-ordering.md](listener-ordering.md). Symfony's `priority: 15` encodes an ordering as a
+coordinate: the number means nothing alone, collisions are silent, and the actual intent ("after
+the visibility filter") is discarded. Unordered listeners are how WooCommerce's hook system becomes
+unpredictable (`core-survey.md`); *arbitrarily* ordered ones are only better at hiding it.
 
 **Worker mode makes listener state dangerous.** The README's worker-mode constraint applies with
 full force: the kernel is resident, so a listener holding per-request state in a property or a
