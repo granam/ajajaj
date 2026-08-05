@@ -544,6 +544,32 @@ the shop.
   For us that is an argument to have **only the sanctioned tier**. The lesson from the storefront
   audit applies again: a channel that permits arbitrary override will be used for arbitrary override,
   and then cannot be changed.
+
+### Two vendors converged on the same bargain, independently
+
+Saleor and Shopware arrived at the same two-tier split without copying each other: **a sandboxed
+declarative tier** (iframed apps, fixed mount points, manifest-declared capabilities) and **a
+privileged in-process tier** (plugins with template and component override). Saleor's docs frame the
+sandbox as extending *"without maintaining a custom dashboard application fork"*; Shopware's say
+plainly that apps *"can't extend the Shopware Administration by means of freely overriding and
+extending Administration components"*, and that an app's admin JavaScript is **ignored**.
+
+**Neither tier lets an app add a list column or a form field.** Escaping the mount points means
+writing in-process code in both.
+
+That convergence cuts two ways for us, and both readings deserve stating:
+
+- **For internal-plugins-with-full-access:** every mature core that tried a restricted extension
+  model ended up unable to reach the datagrid, which is where operators actually work. Restriction
+  bought upgrade-safety and cost reach.
+- **Against it:** the reason both vendors built the sandbox is that the privileged tier is where the
+  breakage lives — Shopware's own bug tracker shows Twig overrides silently clobbering each other and
+  a legal minor version bump 500-ing every admin render.
+
+The synthesis, and it is the one already reached from the developer research: **have one tier, and
+make it sanctioned but genuinely capable.** The failure in both cores is not that they sandboxed —
+it is that the sandbox could not express what operators needed, so a second, unsafe tier had to
+exist. A sanctioned tier that *can* add a column removes the reason for the escape hatch.
 - **WooCommerce's own epic** (opened April 2026, still open) concedes verbatim *"Slow workflows for
   editing product data"* and *"Inefficient bulk operations."*
 

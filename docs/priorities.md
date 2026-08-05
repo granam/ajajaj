@@ -225,6 +225,16 @@ consequence is not to abandon internal-plugins-only, but to **build the narrow t
 permissive and constraining later — because the retrofit is what none of those three cores could do
 cheaply.
 
+The admin research sharpens this into a rule that resolves the apparent contradiction. Saleor and
+Shopware independently built **two tiers**: a sandboxed declarative one and a privileged in-process
+one. Neither sandbox can add a column to a list or a field to a form — so anyone needing that drops
+to the privileged tier, which is exactly where their documented breakage lives.
+
+**The failure was not sandboxing. It was that the sandbox could not express what operators needed**,
+which forced a second unsafe tier to exist alongside it. So: **one tier, sanctioned but genuinely
+capable.** A seam that can add a column removes the reason to reach around it — and "can a plugin get
+a new field into a list response" becomes a design test we can apply now, long before an admin exists.
+
 ## Decisions the source study forced early
 
 Two things turn out to be cheaper to decide now than to change later, both from
