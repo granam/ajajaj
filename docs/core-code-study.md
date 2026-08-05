@@ -180,6 +180,106 @@ that is Axis 4's job.
 
 ---
 
+# Axis 2 — events and hooks
+
+The pass most directly aimed at our own design ([pipeline-hooks.md](pipeline-hooks.md),
+[listener-ordering.md](listener-ordering.md)). It confirmed the shape and found three gaps.
+
+## Confirmed
+
+**The two-mechanism split is real, and WooCommerce shows why it survives.** `apply_filters` returns
+a value; `do_action` returns nothing. Woo's own code has 2242 of the former and 827 of the latter,
+and a grep for `return do_action` finds **zero** violations. The split holds not because it is
+documented but because **PHP makes the wrong thing unrepresentable** — `do_action` has no return
+value to abuse. That is the lesson to copy: enforce structurally, not by convention.
+
+**Our four stages already exist in Shopware, in the same order.** Its product-listing route runs
+`prepare()` → dispatch a criteria event → `load()` → `process()` + a result event. Resolve, Build,
+Fetch, Render, arrived at independently.
+
+**Typed criteria for the Build stage is the right call.** Shopware hands plugins a `Criteria` object
+with `addFilter()`, `addSorting()`, `addAssociation('categories.media.thumbnails')` — intent over a
+field graph, compiled to SQL by the framework. The contrast is instructive: **Sylius hands plugins a
+real `QueryBuilder`**, so extensions need DQL knowledge; **WooCommerce bottoms out in SQL string
+concatenation**, with its own code carrying a `phpcs:ignore ...InterpolatedNotPrepared` suppression.
+Our rule that no Doctrine leaks outside Build is what keeps us in the first camp.
+
+## Our ordering design exists in Vendure — and its implementation has a bug
+
+Vendure implements `before`/`after` relative ordering with ids, which confirms the idea is
+reachable. But its resolver is a **recursive insert, not a topological sort**, and:
+
+- **Cycle detection only checks the direct reciprocal pair.** A three-node cycle — A after B, B
+  after C, C after A — is *not detected* and recurses until the stack overflows.
+- **Unknown targets are silently ignored.** A typo in `after:` degrades to arbitrary order with no
+  error.
+- Ordering is recomputed on every registration, making it O(n²) and dependent on registration order.
+
+**Our compile-time topological sort is strictly better than the only existing implementation** — as
+long as we add what Vendure lacks: full cycle detection, and **failing the build on an unknown
+target** rather than ignoring it. Both were already specified in `listener-ordering.md`; this
+confirms they are the load-bearing parts, not polish.
+
+Meanwhile the best argument *for* relative ordering came from Shopware's numeric one — a listing
+processor tagged `priority: 1000` with the comment *"priority needs to be higher than of all other
+processors to make custom filters passed in compressed criteria to work"*. A magic number encoding a
+real dependency, in a comment, where nothing can check it.
+
+Saleor is the low-water mark: **no ordering mechanism at all**, plugins run in settings-file order —
+in a chain where every plugin can mutate the value.
+
+## Three gaps in our design
+
+**1. No error stage.** Shopware's newest abstraction unifies interception and notification into
+`.pre` / `.post` / **`.error`** phases, where an error listener may supply a fallback result and
+swallow the exception. Our four stages have no failure hook. When Fetch throws, a plugin cannot
+substitute a cached or degraded result. Either add a stage or decide explicitly that pipeline
+failures are unrecoverable — but it should be a decision, not an omission.
+
+**2. No short-circuit.** Shopware lets a `.pre` listener set a result and stop propagation, skipping
+the core operation entirely. Legitimate uses are obvious: a cache hit, or sourcing a product from an
+external PIM. Our Build stage as specified cannot skip Fetch.
+
+**3. Compile-time ordering conflicts with per-tenant listeners.** Shopware's plugins are
+per-sales-channel; Saleor's are per-channel and configured in the database. If our listener set is
+fixed at container-compile time, a listener cannot be enabled for one tenant without a rebuild. This
+collides directly with the unresolved runtime-activation question in `core-survey.md`, and is worth
+deciding before the plugin spike rather than during it.
+
+## What we had not considered at all
+
+**Transaction boundaries.** Do blocking listeners run inside the database transaction? Inside means
+a slow listener holds locks; outside means it cannot see uncommitted data. Neither is free and the
+answer may differ per stage. Notification events in particular must fire **after commit** — or we
+webhook an order that then gets rolled back. Vendure documents a related failure: a subscriber
+holding an `EntityManager` across a completing transaction throws `QueryRunnerAlreadyReleased`.
+
+**Latency budget.** Vendure logs a warning when any blocking handler exceeds 100 ms. With mutation
+allowed inline at four stages, one slow listener degrades every request. Per-listener timing and a
+slow-listener warning are cheap now and hard to retrofit.
+
+**`kernel.reset` is a service contract, not an afterthought.** Shopware tags ~50 services with
+`kernel.reset`, **including decorators**, because it assumes long-running workers. Our worker-mode
+constraint means stateful pipeline listeners need the same treatment. The counter-example is
+WooCommerce's `WC_Query::$chosen_attributes` — a `static` lazily memoised from `$_GET`, which under a
+worker would leak across requests exactly as the survey warned.
+
+**Enforcement must be structural.** "Notification listeners must not mutate" as a *rule* will be
+violated on day one. Two cores enforce it properly: Woo through a return-less API, and **Spree by
+serialising the payload** and reconstructing it in the subscriber — so mutation is structurally
+impossible. Our notification listeners should receive an immutable or serialised DTO, never the live
+entity.
+
+**Shopware's webhook dispatcher is the pattern for the notification bus:** it *decorates* the real
+dispatcher, calls the inner dispatch first, then hands a whitelisted subset to webhooks. External
+consumers physically cannot mutate, because they run after the inner dispatch returns — and only
+explicitly hookable events are exposed at all.
+
+**Not checked:** Medusa's event-bus dispatch internals, and whether Sylius uses numeric priority for
+its API query extensions.
+
+---
+
 # Axis 3 — pagination and list APIs
 
 ## Offset is the default everywhere; only Saleor does keyset

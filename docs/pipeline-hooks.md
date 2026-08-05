@@ -112,6 +112,43 @@ Also unsettled: whether write operations (product create/update) get the same fo
 different shape. They plausibly want validate/persist/react rather than resolve/build/fetch/render.
 Not decided here — P0 is read-heavy and the write pipeline can follow the shape of real use.
 
+## Gaps found by reading other cores
+
+From [core-code-study.md](core-code-study.md). The four stages and the two-mechanism split survived
+the comparison; these did not come up until real implementations were read.
+
+**There is no error stage, and there should be.** Shopware's newest extension abstraction has three
+phases — `.pre`, `.post` and **`.error`** — where an error listener may supply a fallback result and
+swallow the exception. Our pipeline has no failure hook, so when Fetch throws, a plugin cannot serve
+a cached or degraded result. Either add the stage or record explicitly that pipeline failures are
+unrecoverable. It should be a decision rather than an omission.
+
+**There is no short-circuit.** Shopware lets a listener set a result and stop propagation, skipping
+the core operation entirely — a cache hit, or a product sourced from an external PIM. Our Build
+stage as described cannot skip Fetch. Worth adding, and it interacts with the error stage: both are
+"a listener supplies the result instead of the core".
+
+**Transaction boundaries are undecided.** Do listeners run inside the database transaction? Inside,
+a slow listener holds locks; outside, it cannot see uncommitted data. The answer may differ per
+stage, and notification events in particular must fire **after commit** — otherwise we webhook an
+order that is then rolled back. Vendure documents the adjacent failure: a listener holding an
+`EntityManager` across a completing transaction throws `QueryRunnerAlreadyReleased`.
+
+**Notification listeners must be structurally unable to mutate.** The rule alone will be broken on
+day one. WooCommerce enforces its split by giving `do_action` no return value; Spree enforces it by
+**serialising the payload** and reconstructing it in the subscriber. Ours should receive an immutable
+or serialised DTO, never the live entity — and the notification bus should *decorate* the pipeline
+with an explicit allowlist of publishable events, as Shopware's webhook dispatcher does, rather than
+being a parallel API plugin authors choose between.
+
+**A latency budget is cheap now.** Vendure warns when a blocking handler exceeds 100 ms. With
+mutation allowed inline at four stages, one slow listener degrades every request; per-listener
+timing is hard to retrofit once plugins exist.
+
+**Stateful listeners need `kernel.reset`.** Shopware tags ~50 services with it, decorators included,
+because it assumes long-running workers. Under FrankenPHP worker mode, ours need the same — this is
+the concrete form of the "listeners must be stateless" rule above.
+
 ## Open question worth resolving early
 
 **Is `Fetch` one stage or two?** Enriching results from a second source and *filtering* results

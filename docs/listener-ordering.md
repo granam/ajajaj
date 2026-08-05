@@ -104,6 +104,40 @@ is stable precisely so it can be depended on.
 listeners can still end up in arbitrary relative order. The difference from numeric priority is
 that the order is now *arbitrary and admitted*, rather than *arbitrary and disguised as 15*.
 
+## Vendure built this, and its bugs are our specification
+
+From [core-code-study.md](core-code-study.md): **Vendure already implements `before`/`after` relative
+ordering** with listener ids. The idea is reachable — but its resolver is a *recursive insert*, not a
+topological sort, and it fails in exactly the two places this document already called load-bearing:
+
+- **Cycle detection checks only the direct reciprocal pair.** A three-node cycle — A after B, B after
+  C, C after A — is not detected, and the recursion runs until the stack overflows.
+- **Unknown targets are silently ignored.** A typo in `after:` degrades to arbitrary order with no
+  error at all.
+- Ordering is recomputed on every registration, which is O(n²) and depends on registration order.
+
+So the two "what becomes an error" rules above are not polish; they are the difference between this
+mechanism working and failing silently. **Kahn's algorithm or DFS colouring for full cycle
+detection**, and **fail the build on an unknown target**.
+
+The best argument *for* this whole approach also came out of that reading — from Shopware's numeric
+system. A listing processor is tagged `priority: 1000` with the comment *"priority needs to be higher
+than of all other processors to make custom filters passed in compressed criteria to work"*. That is
+a real dependency, expressed as a magic number, documented in a comment where nothing can check it.
+It is precisely the failure this design exists to prevent.
+
+## Compile-time ordering has a cost we had not priced
+
+Resolving order at container-compile time assumes the listener set is known at compile time. Shopware
+enables plugins **per sales channel**; Saleor configures them **per channel, in the database**. If we
+ever want a listener active for one tenant and not another, a compile-time-only design cannot express
+it without a container rebuild.
+
+This collides directly with the unresolved runtime-activation question in `core-survey.md` — the
+README requires plugins to be toggleable on a running shop without a redeploy. Worth deciding
+*before* the plugin spike, not during it: either ordering is resolved at compile time and activation
+is a compile-time concern too, or the sort must be able to run at boot with a runtime-determined set.
+
 ## Not decided
 
 - **Whether ordering is per-stage or global.** Per-stage is simpler and probably right — a Resolve
