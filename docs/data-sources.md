@@ -8,7 +8,70 @@ by PostgreSQL, while `core-code-study.md` puts faceted browsing on OpenSearch in
 same endpoint with a different data source**, roughly two phases apart. If the seam is not designed
 now, P3 is a rewrite of everything written against P0.
 
-## What the Sylius Elastic plugin got right, and why it had to be a replacement
+## Read: BitBagCommerce/SyliusElasticsearchPlugin
+
+Cloned to `reference/bitbag-elasticsearch` (Feb 2026, Sylius ^2.0, FOSElasticaBundle ^6.0). This is
+the plugin behind the "best plugin experience" above, so its actual mechanism is worth reading rather
+than inferring.
+
+**It takes the route.** `config/routing.yml` re-declares Sylius's own taxon path and points it at its
+own controller:
+
+```yaml
+bitbag_sylius_elasticsearch_plugin_shop_taxon_products:
+    path: /{_locale}/taxons/{slug}
+    defaults:
+        _controller: bitbag_sylius_elasticsearch_plugin.controller.action.shop.taxon_products_search
+```
+
+It also ships its own `Controller/`, `Repository/`, `Finder/` and `QueryBuilder/`. Its repositories
+implement **its own interfaces**, not Sylius's — because, as shown below, Sylius's cannot be
+implemented by anything that is not Doctrine.
+
+**Its seam is `ShopProductsFinderInterface`:**
+
+```php
+interface ShopProductsFinderInterface
+{
+    public function find(array $data): Pagerfanta;
+}
+```
+
+Two things to take from that signature, one good and one not.
+
+**Good: `array $data` in.** The input is a plain array assembled by `RequestDataHandler` classes —
+`TaxonDataHandler`, `PaginationDataHandler`, `ShopProductsSortDataHandler`. That is our **Resolve**
+stage under a different name, and it is storage-agnostic: nothing about Elasticsearch appears in it.
+
+**Not good: `Pagerfanta` out**, and the implementation builds `Elastica\Query\BoolQuery` directly. So
+the return type is a pagination library and the internals name Elastica. The seam is narrower than
+Sylius's, but it is still shaped around one engine — swapping Elasticsearch for OpenSearch here means
+editing the finder, not implementing an interface.
+
+**The part worth stealing outright is the facet registry:**
+
+```php
+interface FacetInterface
+{
+    public function getAggregation(): AbstractAggregation;
+    public function getQuery(array $selectedBuckets): AbstractQuery;
+    public function getBucketLabel(array $bucket): string;
+    public function getLabel(): string;
+}
+```
+
+with `AttributeFacet`, `OptionFacet`, `PriceFacet`, `TaxonFacet` implementations and an
+`AutoDiscoverRegistry`. **A facet is one object that knows both how to aggregate itself and how to
+filter by itself** — which is exactly the pairing our design needs, since a facet's aggregation must
+exclude its own filter (`core-code-study.md`). Adding a facet is adding a class, not editing core.
+
+The lesson overall: **the plugin is good because it re-implemented the whole read path, not because
+Sylius let it substitute one.** That is a fine outcome for a plugin and a bad one for a core — it is
+precisely the work we are trying to make unnecessary. And note what it could not avoid inheriting:
+`find(array $data)` is untyped, so the contract between Resolve and the finder is documentation
+rather than a type.
+
+## Why the Sylius seam forced that, and why ours must not
 
 The best plugin experience on this project so far is a Sylius Elasticsearch plugin taking over the
 job core Doctrine repositories were doing. That is worth taking seriously — and worth understanding
@@ -117,6 +180,17 @@ Two honest options, and a dishonest one:
 and pagination — the things any store can do. `FacetedSource` is a separate interface for aggregation
 counts. A caller needing facets asks for `FacetedSource` and fails loudly at wiring time if the
 configured source does not provide it, rather than at request time with wrong numbers.
+
+Within `FacetedSource`, take the BitBag plugin's registry shape: **a facet is one object that knows
+both how to aggregate itself and how to filter by itself.** Keeping those two together in one class
+is what makes "exclude a facet's own filter from its own aggregation" expressible at all — the two
+halves have to agree, and splitting them across a config file and a query builder is how they drift.
+Adding a facet should be adding a class.
+
+One correction to their shape: their `FacetInterface` returns `Elastica\Aggregation\AbstractAggregation`
+and `Elastica\Query\AbstractQuery` — engine types in the interface, the same leak as Sylius's
+`QueryBuilder`, one layer down. Ours should return storage-agnostic descriptions that each source
+translates, or the facet registry is welded to OpenSearch exactly as theirs is to Elastica.
 
 That also lines up with the decision already taken: **faceted browsing fails with 503 rather than
 falling back**, because a SQL fallback computing live facet counts is the query that takes the

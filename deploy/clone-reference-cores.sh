@@ -26,6 +26,10 @@ clone medusa        https://github.com/medusajs/medusa.git
 clone vendure       https://github.com/vendure-ecommerce/vendure.git
 clone spree         https://github.com/spree/spree.git
 
+# Plugins, where the interesting part is how they attach to a core they do not own.
+echo "=== plugins ==="
+clone bitbag-elasticsearch https://github.com/BitBagCommerce/SyliusElasticsearchPlugin.git
+
 echo
 echo "=== sizes ==="
 du -sh "$REF"/* 2>/dev/null | sort -h
