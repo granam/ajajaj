@@ -370,15 +370,50 @@ a partial-update semantic that has to be explicit or it is wrong by default.
 
 A dedicated pass over each core's admin, verified in source where cloned.
 
+### No core lets an extension add a column to a product list
+
+The finding most directly load-bearing for us, and it is unanimous across all six open-source cores
+examined: **not one of them lets a plugin add a column to a product list table.** Saleor's mount
+points cover buttons, widgets and whole pages but no column or tab; Medusa's injection zones are
+page-level before/after slots with none for a list column or an existing form; Spree and Vendure
+offer registries for bulk actions and navigation, not columns.
+
+That matters because **two of our confirmed requirements are column-shaped admin problems**: B2B
+group pricing (a price per customer group is a column per group) and facets-as-categories (an
+operator wants ingredient and skin-type visible while scanning a list). If the eventual admin cannot
+grow a column without forking, those are exactly the features that will drive someone to rebuild it.
+
+The API-side consequence lands now, not later: **whatever a list endpoint can return must be
+selectable per request** — a plugin that adds a field must be able to get it into a list response
+without the endpoint knowing about it. That is the `includes` half of the Criteria object from
+`core-code-study.md`, and it is what makes a column possible in an admin we have not built yet.
+
 ### Every core has a blank-column data-loss class
 
-The strongest finding, because it is **universal** rather than comparative. Omitting a column from an
-import silently blanks the value rather than leaving it alone, everywhere.
+The strongest finding, because it is **universal** rather than comparative — though the precise
+mechanism differs per core, and the distinction matters for our own write API.
 
 Shopware's is **vendor-acknowledged and unfixed**: an open epic concedes *"JSON fields (e.g., price
 fields) and their extensions cannot be partially updated — a limitation inherited from the DAL"*, and
 the underlying issue — omitting a column blanks the value — was **reopened in July 2026** as still
-relevant. Fixing it is gated behind a DAL change and a major version.
+relevant. Fixing it is gated behind a DAL change and a major version. The same epic quantifies the
+performance cost it cannot fix without breaking changes: **22 minutes for a 10k-product CSV import**,
+measured in 2024.
+
+**WooCommerce separates the two cases and still loses data.** Source-verified: an *omitted* column is
+simply absent and therefore preserved — correct behaviour. But a **present-but-blank** cell is
+coerced, and for stock the code is explicit: a blank stock cell **silently turns off stock
+management** for that product. Historically a bulk sale-price "change to blank" set prices to **zero**.
+
+That is the sharper version of the rule: it is not enough to distinguish *omitted* from *present*.
+**A present-but-empty value must also be distinguishable from a deliberate clear**, or the safest
+possible import — export, edit one column, re-import — is the one that breaks the shop.
+
+Two more traps worth carrying into our own importer design, both about **what identifies a row**:
+Medusa matches updates by product ID only, so a handle-keyed CSV **silently creates duplicates**
+instead of updating; Spree matches by slug, and its own documentation warns that changing the slug
+makes the importer *"treat the row as a new product and create a duplicate record"*. An importer's
+match key is a contract, and both of these make it implicit.
 
 This is the mechanism behind the merchant quote already recorded above: an import with a blank
 inventory column pushing zeros, ending in *"having to email a customer to apologize and cancel their
@@ -429,6 +464,32 @@ and worth knowing before we design our own importer.
 operations are only in its admin UI, then anyone needing more must rebuild the admin. Our answer has
 to be that **bulk mutation is an API capability first**, so an admin — ours or someone else's — is a
 client of it rather than the only place it exists.
+
+### Who can actually bulk-edit prices and stock
+
+Worth a plain table, because it is the capability merchants leave over and the marketing language is
+unreliable in both directions:
+
+| Core | Bulk price | Bulk stock | Import with updates |
+|---|---|---|---|
+| **Shopware 6** | ✓ | ✓ | ✓ but slow (22 min / 10k), refactor pending |
+| WooCommerce | ✓ defective | ✓ defective | ✓ ID/SKU, blank-cell traps |
+| Medusa | partial — price lists, buggy | ✓ | ID-only; handle silently creates |
+| Spree 5 | ✗ | ✗ | slug-keyed, duplicate trap |
+| Vendure | ✗ | ✗ | **create-only** |
+| Saleor | ✗ | ✗ | **none, and export is being removed** |
+
+**Shopware is the only core with genuine bulk price *and* stock editing** — its bulk-edit module
+covers tax, price, purchase price, list price, advanced prices, stock, closeout, delivery time,
+restock time, purchase limits, categories, properties, media and SEO fields, for products, orders and
+customers. That corrects an earlier impression here that its bulk editing was narrow. Its real gap is
+**variants**, open since March 2025.
+
+The contrast is stark and worth stating: **the cores with the best architecture reputations —
+Vendure, Saleor — have the worst bulk-data story**, and Saleor is actively removing export on the
+grounds that data management belongs outside core. Architecture quality and operator ergonomics are
+not the same axis, and a core can be admired by developers while being unusable by the person running
+the shop.
 
 ### Admin extensibility, per core
 

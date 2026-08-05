@@ -71,11 +71,17 @@ Three mechanisms this forces into the write path from the start, all cheap now a
 - **Bulk mutations travel a different code path than single-item ones**, and integrations that model
   only the order-driven path corrupt data silently. Whatever emits events on a single update must
   emit them for a bulk update too, or the notification stream lies.
-- **Partial-update semantics must be explicit: `unset` ≠ `null` ≠ `clear`.** The admin audit found
-  this is a **universal** failure — every core surveyed silently blanks a value when its column is
-  omitted from an import. Shopware's is vendor-acknowledged, unfixed, and gated behind a major
-  version. Nobody has solved it, so there is no solution to copy; we decide the semantics ourselves
-  or inherit the same bug.
+- **Partial-update semantics must be explicit, and in three states, not two.** Every core surveyed
+  loses data here. The distinction is sharper than "omitted vs present": WooCommerce correctly
+  preserves an *omitted* column, then **silently disables stock management when the cell is present
+  but blank** — so the safest-looking import (export, edit one column, re-import) is the one that
+  breaks the shop. `absent` ≠ `empty` ≠ `explicit clear`, all three distinguishable in the payload.
+  Shopware's version is vendor-acknowledged, unfixed and gated behind a major version, so there is no
+  solution to copy.
+- **The match key is part of the contract, not an implementation detail.** Medusa matches updates by
+  product ID only, so a handle-keyed file silently creates duplicates; Spree matches by slug and
+  documents that editing the slug creates a duplicate record. Our import must name its key explicitly
+  and fail when a row cannot be matched, rather than falling through to create.
 - **Bulk mutation is an API capability, not an admin feature.** Saleor has no import mutation at all
   and has deprecated product export; Medusa documents that its dashboard pages cannot be customised
   beyond widget injection. Both effectively tell an operator with real bulk needs to build their own
