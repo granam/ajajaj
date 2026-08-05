@@ -203,6 +203,90 @@ News thread drew *zero* comments) — absence of evidence, not evidence of disli
 no first-hand upgrade account. Saleor's presumed Django N+1 problem could not be substantiated.
 Vendure's architectural praise is mostly self-sourced.
 
+## Follow-up: the four thin cores
+
+A second pass targeted Sylius, Saleor, Medusa and Spree, which the first pass covered weakly.
+**Method limit:** the session's search budget ran out partway, so Saleor, Medusa and Spree ran mostly
+on direct fetches (GitHub API, HN Algolia, npm, docs) rather than search. That biases them toward
+hard signals and away from blog and conference prose. **Spree's "why teams chose/left it" is
+unsearched, not absent** — a real gap, not a finding.
+
+### Sylius: the thin evidence is real, and it means something specific
+
+Confirmed, not a search artefact. Attacked from Polish, Czech, dev.to, Hacker News, GitHub
+Discussions and conference angles: **every Sylius HN submission across 2014–2025 has zero comments
+and at most three points — nine stories, twelve years, not one discussion.** `"why we chose Sylius"`
+returns zero results; so does `"migrated from Sylius"`. No Sylius talk in any SymfonyCon or
+SymfonyLive schedule 2024–2026.
+
+**The reading matters, and the first pass got it slightly wrong.** This is not dissatisfaction, and
+the project is not unhealthy — release engineering is genuinely strong (1,483 commits in 52 weeks,
+only 143 open issues, coordinated same-day security patching across **nine** maintained branches).
+
+What is missing is an **unmediated developer community**. Every published voice is an agency selling
+implementations. The practical consequence for us is concrete: **you cannot crowdsource answers to
+Sylius problems.** There is vendor documentation, paid support, or the source — and nothing in
+between. That is a real operational cost, distinct from code quality.
+
+### The genuinely new Sylius finding: ownership
+
+[multiple sources] cyber_Folks, a Polish hosting group, acquired PrestaShop for ~€55M, completed
+**2026-02-18** — and **Sylius sp. z o.o. and BitBag were parties to the same transaction**, folded
+into a holding company in which cyber_Folks took a **79% stake**. Sylius is now positioned as the
+"custom" tier above PrestaShop's SMB tier. Sylius's own blog does not mention it.
+
+Two of the three authors making recent Sylius commits are BitBag staff. So strategy is now set by a
+hosting business whose other asset is a competing platform. **That is a materially different risk
+profile from "small independent Polish open-source project"**, and it was invisible to the first
+pass. It does not change our technical assessment of Sylius, but it does change what "we could always
+switch to Sylius" would mean as a fallback.
+
+### Two corrections to the first pass
+
+**Saleor's dashboard extensibility is no longer accurate as reported.** The maintainer quote — "no
+way to affect the UI of the Dashboard without forking it" — is **outdated**. There are now 40+
+extension mount points and homepage widgets (3.23). The real constraint is different and more
+interesting: **apps render in iframes labelled "Apps: …" by design**, because "apps can never
+impersonate native Saleor UI". You can extend; you cannot white-label. That is a deliberate boundary,
+and worth considering for our own admin — it trades seamlessness for honesty about provenance.
+
+**Medusa's variant problem is ~6× worse than reported.** The first pass cited 3,000 variants → ~4
+minutes. The issue tracker shows degradation starting at **500+ variants → ~5s with an API-wide
+lock**, and an 11-minute variant update filed four months *after* a fix round. Separately, one
+production store runs **75k products / 350k variants** on v2 — but only after working around a
+middleware building an `IN` clause with 75,000 IDs.
+
+### Health signals worth carrying
+
+- **Spree is alive and fast, but it is one person.** 2,348 commits in 52 weeks against Solidus's 381
+  — and `damianlegawiec` authored **14 of the last 15 commits (93%)**. Solidus over the same window
+  had seven distinct authors, top author ~33%. Spree ships ~4× the velocity at a bus factor of ~1.
+  Also: neither the 5.0 nor 5.1 release notes document **any** breaking changes or upgrade path,
+  which for a major release is itself a signal.
+- **Licence check, since the first pass got one wrong:** Spree is plain BSD-3-Clause, verified
+  unmodified — **no AGPL move**, contrary to the earlier note. Copyright is now "Vendo Sp. z o.o.".
+  Saleor remains BSD-3-Clause, both repos verified. Medusa remains MIT.
+- **Saleor is well funded** — $8M seed extension, Feb 2024, Zalando-backed — and its Dashboard is
+  very much alive (649 commits/52wk).
+
+### The pattern across all four
+
+**Healthy commits, absent conversation.** Every one of these four projects has strong hard signals and
+near-zero organic developer discourse. That is the finding, and it generalises: for any of them,
+evaluation has to come from reading source and issue trackers, because the peer community that would
+normally answer "is this a good idea" does not exist at meaningful volume.
+
+**Open-core gradients are visible in three of four**, all landing on developer and operations
+surfaces first rather than commerce features: Medusa put its docs MCP server behind a $29/mo Cloud
+tier and keeps RBAC/SSO Enterprise-only; Saleor's App Store is Cloud-exclusive; Spree sells an
+Enterprise Edition with SSO and ERP. Sylius Plus at €14,900/yr is the same shape, longer established.
+Only Solidus has no commercial gradient — and it is also the only one with a distributed bus factor,
+at roughly a sixth of Spree's velocity.
+
+That pattern is worth naming because **it is the shape of the risk we are avoiding by building
+first-party**: the features that get enclosed first are the ones a developer needs, not the ones a
+shopper sees.
+
 ---
 
 # Merchants
@@ -331,6 +415,75 @@ evidenced — our justification for live counts rests on the incumbent shop demo
 not on this. The firm engineering consequence stands independently: **counts must be recomputed
 against currently-applied filters**, because a count leading to a zero-result page is worse than no
 count.
+
+## What the cores' storefronts actually ship
+
+Reframed per the note at the top: not "what shoppers think of core X", but **does the core ship the
+behaviour, or must every shop rebuild it?** Evidence is read from the cloned source, except Magento
+(fetched) and Shoptet (closed — its row rests on the earlier live-storefront audit and is weaker).
+
+**First finding, and it reframes the rest: five of nine ship no storefront at all.** Saleor, Medusa,
+Vendure and **Spree** have no buyer UI in-tree. WooCommerce ships filter widgets but **places none by
+default** — its stock product archive contains no filter block. So for most of these, "the default
+storefront" is something each shop builds, and the measured site-level failure rates in the research
+above are largely a record of that.
+
+| Core | Multi-select | Disjunctive counts | Chips | Back button | Label ≠ value | Guest checkout |
+|---|---|---|---|---|---|---|
+| Sylius | ✗ no facets | n/a | ✗ | ✓ | partial | ✓ |
+| Sylius + BitBag | ✓ | ✗ conjunctive | ✗ | ✓ | ✗ | — |
+| Shopware 6 | ✓ | partial — off on render | JS-only | ✓ | ✗ UUID only | ✓ |
+| Saleor | ✓ API | ✗ **no count API** | n/a | n/a | ✓ | ✓ |
+| Medusa | partial | ✗ **no count API** | n/a | n/a | ✗ no attributes | ✓ |
+| Vendure | ✓ API | ✗ **wrong** | n/a | n/a | ✓ | ✓ |
+| **Spree** | ✓ | ✓ **correct** | n/a | ✓ | ✓ | deprecated/inert |
+| WooCommerce | partial — AND default | partial | ✓ | ✓ | ✓ | ✓ |
+| Magento | partial — search only | ✗ facet self-hides | ✓ best-in-class | ✓ | ✓ | ✓ |
+| Shoptet | ✓ | ✓ | ? | ? | ✓ | ✓ |
+
+### The disjunctive-count finding is worse than "most get it wrong"
+
+**Only Spree gets it right**, and it does so explicitly — excluding the current option group from the
+count query, with a comment stating the intent: *"selecting Blue still shows Red's true count."*
+
+**Vendure gets it wrong in a way that makes multi-select unreachable.** Its count query and result
+query share a WHERE clause, so unselected siblings **disappear rather than showing zero** — meaning a
+shopper cannot add a second value even though the API nominally supports multi-select. Verified in
+three separate strategy implementations, undocumented and untested. There is no ES plugin in-tree to
+fall back on.
+
+**Shopware has the machinery but not on the page.** Its exclude-own-filter logic exists, gated behind
+a request parameter set only by two XHR endpoints — never by the listing render. And its *properties*
+facet passes `exclude = false`, so it never self-excludes at all. Stock templates render no counts.
+
+**Magento's facet erases itself:** pick a brand and that facet's item list is cleared outright, with a
+source comment saying so.
+
+**Saleor and Medusa have no facet-count API to get wrong.**
+
+That is the strongest evidence yet for a decision already taken in
+[core-code-study.md](core-code-study.md) — that disjunctive counting must be the **only** mode, not a
+flag. Every core that made it optional ships the wrong behaviour by default.
+
+### The three that are architectural
+
+The audit's sharpest conclusion, and it maps directly onto our P0:
+
+1. **Disjunctive facet counts** — a property of the query/aggregation seam, not of a storefront.
+   Getting it wrong silently defeats multi-select entirely.
+2. **Multi-select as the only semantics**, not a per-widget toggle. WooCommerce demonstrates that a
+   configurable default of AND is the same as not having it.
+3. **Facet value = canonical code + translatable label.** Spree, Vendure and Saleor model this;
+   Shopware has only a UUID plus a name; the BitBag plugin actively destroys it by deriving keys from
+   slugified labels — "Vitamin B-12" becomes "Vitamin B 12", and the key changes per locale.
+
+**These three cannot be retrofitted** — they live in the query seam and the catalogue model, which is
+why every core lacking them still lacks them. The remaining four (URL-first state, applied-filter
+chips, zero-result prevention, guest checkout) are storefront work any competent shop can add later.
+
+Point 3 independently confirms the label-vs-value decision recorded in `core-code-study.md`, from a
+different direction: not "62% of sites fail to explain jargon" but "the plugin we admire corrupts the
+key when it tries".
 
 ## Search
 

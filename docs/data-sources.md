@@ -187,6 +187,19 @@ is what makes "exclude a facet's own filter from its own aggregation" expressibl
 halves have to agree, and splitting them across a config file and a query builder is how they drift.
 Adding a facet should be adding a class.
 
+**`FacetedSource` must guarantee disjunctive counts, not merely permit them.** The storefront audit in
+[what-people-say.md](what-people-say.md) found that of nine cores, **only Spree gets this right**.
+Shopware has the logic but gates it behind a request flag the listing render never sets. Vendure's
+count query shares a WHERE clause with its result query, so unselected values *disappear* — making
+multi-select unreachable in practice despite the API appearing to support it. Saleor and Medusa have
+no facet-count API at all.
+
+The lesson is about interface design, not about those projects: **a correctness property that an
+implementation may opt out of will be opted out of.** So excluding a facet's own selections belongs
+in the `FacetedSource` contract and in the conformance suite, not in each implementation's judgement.
+An implementation that cannot do it should fail to satisfy the interface rather than satisfy it
+badly.
+
 One correction to their shape: their `FacetInterface` returns `Elastica\Aggregation\AbstractAggregation`
 and `Elastica\Query\AbstractQuery` — engine types in the interface, the same leak as Sylius's
 `QueryBuilder`, one layer down. Ours should return storage-agnostic descriptions that each source
