@@ -16,17 +16,17 @@ services:
 
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
-    App\:
+    Ajajaj\:
         resource: '../src/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
-    app.api.json_exception_listener:
-        class: App\Api\JsonExceptionListener
+    ajajaj.api.json_exception_listener:
+        class: Ajajaj\Api\JsonExceptionListener
         arguments:
             $debug: '%kernel.debug%'
         tags:
             - { name: kernel.event_listener, event: kernel.exception }
-    App\Api\JsonExceptionListener:
-        alias: app.api.json_exception_listener
+    Ajajaj\Api\JsonExceptionListener:
+        alias: ajajaj.api.json_exception_listener

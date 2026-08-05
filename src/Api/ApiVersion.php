@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Api;
+namespace Ajajaj\Api;
 
 /**
  * The API versions this core speaks.

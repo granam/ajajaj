@@ -49,8 +49,12 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 	# wrapper: that wrapper returns early for the cli/phpdbg/embed SAPIs, and the
 	# preloading pass counts as one of them under FrankenPHP. Going through it loads
 	# 1 script; going direct loads 416 (~5 MB) — measured, not assumed.
-	CONTAINER_PRELOAD="${APP_BUILD_DIR:-/app/var/cache}/$APP_ENV/App_KernelProdContainer.preload.php"
-	if [ "$APP_ENV" = 'prod' ] && [ -f "$CONTAINER_PRELOAD" ]; then
+	# Globbed, not hardcoded: Symfony derives the container class name from the kernel's
+	# namespace, so it is Ajajaj_KernelProdContainer today and something else after any
+	# rename. A hardcoded name fails silently — preloading simply stops, and the only
+	# symptom is a slower shop.
+	CONTAINER_PRELOAD="$(ls "${APP_BUILD_DIR:-/app/var/cache}/$APP_ENV/"*_KernelProdContainer.preload.php 2>/dev/null | head -n 1)"
+	if [ "$APP_ENV" = 'prod' ] && [ -n "$CONTAINER_PRELOAD" ]; then
 		echo "opcache.preload=$CONTAINER_PRELOAD" > "$PHP_INI_DIR/app.conf.d/90-preload.ini"
 	fi
 

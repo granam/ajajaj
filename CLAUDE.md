@@ -35,18 +35,25 @@ behaviour that anyone would want to substitute.
 ID from non-PHP config. Keep the FQCN → dotted `alias:` so type-hint autowiring still works:
 
 ```yaml
-app.catalogue.image_storage:
-    class: App\Catalogue\Image\S3ImageStorage
-App\Catalogue\Image\ImageStorage:
-    alias: app.catalogue.image_storage
+ajajaj.catalogue.image_storage:
+    class: Ajajaj\Catalogue\Image\S3ImageStorage
+Ajajaj\Catalogue\Image\ImageStorage:
+    alias: ajajaj.catalogue.image_storage
 ```
 
-Naming: `app.<module>.<thing>`, following the twelve modules in
-[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md) — `app.catalogue.*`, `app.pricing.*`,
-`app.search.*`.
+Naming: **`ajajaj.<module>.<thing>`**, following the twelve modules in
+[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md) — `ajajaj.catalogue.*`,
+`ajajaj.pricing.*`, `ajajaj.search.*`.
 
-Why: an IDE class rename silently breaks an FQCN written as a string in YAML, and this project will
-reference services from YAML, from listener ordering constraints, and from plugin manifests.
+**Never `app.*`.** That prefix belongs to the shop built *on* this core, not to the core: `App\` is
+Symfony's default namespace, so every downstream project will have its own `app.*` services. Sharing
+the prefix makes core and shop indistinguishable in `debug:container` and lets a shop silently
+override a core service by accidental name collision. Sylius takes the same approach — 2,800+ service
+IDs, all prefixed `sylius.`, none `app.`.
+
+Why dotted IDs at all: an IDE class rename silently breaks an FQCN written as a string in YAML, and
+this project will reference services from YAML, from listener ordering constraints, and from plugin
+manifests.
 
 ## Decisions already taken
 

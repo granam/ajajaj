@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Controller;
+namespace Ajajaj\Controller;
 
-use App\Api\ApiVersion;
-use App\Api\ApiVersionNegotiator;
+use Ajajaj\Api\ApiVersion;
+use Ajajaj\Api\ApiVersionNegotiator;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
