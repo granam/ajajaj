@@ -71,17 +71,37 @@ Three mechanisms this forces into the write path from the start, all cheap now a
 - **Bulk mutations travel a different code path than single-item ones**, and integrations that model
   only the order-driven path corrupt data silently. Whatever emits events on a single update must
   emit them for a bulk update too, or the notification stream lies.
-- **Partial-update semantics must be explicit, and in three states, not two.** Every core surveyed
-  loses data here. The distinction is sharper than "omitted vs present": WooCommerce correctly
-  preserves an *omitted* column, then **silently disables stock management when the cell is present
-  but blank** — so the safest-looking import (export, edit one column, re-import) is the one that
-  breaks the shop. `absent` ≠ `empty` ≠ `explicit clear`, all three distinguishable in the payload.
-  Shopware's version is vendor-acknowledged, unfixed and gated behind a major version, so there is no
-  solution to copy.
+- **Partial-update semantics must be explicit, and in three states, not two.** `absent` ≠ `empty` ≠
+  `explicit clear`, all three distinguishable in the payload. Every open-source core surveyed loses
+  data here — WooCommerce correctly preserves an *omitted* column, then **silently disables stock
+  management when the cell is present but blank**, so the safest-looking import (export, edit one
+  column, re-import) is the one that breaks the shop.
+
+  **But Shoptet gets this right, and we should simply copy it.** Its documentation states the
+  behaviour plainly: an omitted column preserves the value, a present-but-empty column clears it.
+  Matching the incumbent here is table stakes rather than a differentiator — the win is elsewhere,
+  below.
 - **The match key is part of the contract, not an implementation detail.** Medusa matches updates by
   product ID only, so a handle-keyed file silently creates duplicates; Spree matches by slug and
-  documents that editing the slug creates a duplicate record. Our import must name its key explicitly
-  and fail when a row cannot be matched, rather than falling through to create.
+  documents that editing the slug creates a duplicate record; **Shoptet matches by product code and
+  silently creates a new product when a row does not match** — a typo becomes a duplicate.
+
+  This is where the import can genuinely beat the incumbent, and it is cheap: explicit
+  **`update-only` / `upsert` / `create-only`** modes, plus a **dry-run diff** reporting *"N update,
+  M create, K unmatched"* before anything commits. It removes the main reason merchants fear imports
+  — and on Shoptet, importing is the *only* way to change price, stock or categories in bulk.
+
+**The differentiator, stated plainly.** Shoptet's in-admin bulk edit covers **delete, visibility and
+flags — nothing else**. Price, stock and categories require the export/Excel/import round-trip. Those
+are the daily-churn fields for a several-hundred-SKU shop, which is why a merchant left over exactly
+this. A replacement wins by **making the product list itself the editing surface**: multi-select with
+inline edit of price, stock, category, visibility and flags, and **relative operators** (`+10%`,
+`×1.2`, `set to`) rather than absolute values only. The competitor he moved to already does this.
+
+One structural note that connects to P0 item 2: **on Shoptet, filtering the list you want to bulk-edit
+is a paid add-on** (parametric filters need Business tier or above). Selection gates the operation, so
+admin-side faceted filtering has to be free and core — the same facet engine serving the storefront
+and the admin.
 - **Bulk mutation is an API capability, not an admin feature.** Saleor has no import mutation at all
   and has deprecated product export; Medusa documents that its dashboard pages cannot be customised
   beyond widget injection. Both effectively tell an operator with real bulk needs to build their own

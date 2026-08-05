@@ -268,8 +268,35 @@ middleware building an `IN` clause with 75,000 IDs.
 - **Spree is alive and fast, but it is one person.** 2,348 commits in 52 weeks against Solidus's 381
   — and `damianlegawiec` authored **14 of the last 15 commits (93%)**. Solidus over the same window
   had seven distinct authors, top author ~33%. Spree ships ~4× the velocity at a bus factor of ~1.
-  Also: neither the 5.0 nor 5.1 release notes document **any** breaking changes or upgrade path,
-  which for a major release is itself a signal.
+
+  **Gap now closed** (this was previously "unsearched, not absent"). Over the last 90 days: Spree has
+  **2 authors** (95 of 100 commits by one person) against Solidus's **12**; Spree has **no
+  `GOVERNANCE.md`, no `CONTRIBUTING.md`, no `SECURITY.md`**, where Solidus publishes a 9.4 KB
+  governance document, a core team, weekly stakeholder meetings and weighted voting.
+
+  **Maintainer responsiveness is measurably poor:** all ten of Spree's most recently opened issues
+  have **zero comments**, including a crash bug — *"Migrations crashing on MariaDB 11"* — open since
+  2026-08-02. Support is Slack-only for Community, and SLA response is an Enterprise line item, so
+  **responsiveness is literally the paid product.**
+
+  **And the adoption corpus does not exist.** Four years of Hacker News (18 hits, no adoption
+  write-ups), all 55 GitHub Discussions, dev.to and Medium produced **not one team publicly
+  describing why they chose Spree or how it went**. 15,601 stars, 5,284 forks, no practitioner
+  corpus. Every "why choose Spree" article is authored by an implementation agency selling the
+  service. The highest-signal Discussions threads are the vendor's own release announcements, at zero
+  comments each; genuine user threads are overwhelmingly *"How do you start the development
+  server?"*.
+
+  One correction to the note above: a **4.10→5.0 upgrade guide does exist** and does document
+  breaking changes (Rails <7.2 dropped, `spree_auth_devise` dropped, and explicitly *"Completely new
+  Admin Dashboard (old customizations unfortunately won't work)"*). It is the **release notes** that
+  are pure feature marketing. The vendor admits the breakage but publishes no migration path, and
+  nobody has publicly documented crossing that gap.
+
+  Worth noting for our own risk register: Spree's Enterprise tier gates B2B — buyer organisations,
+  approval workflows, price lists — but its docs say buyer organisations are *"coming in Spree 6.0"*
+  for Community. **The paywall line is being actively redrawn**, which is the thing to watch in any
+  open-core dependency.
 - **Licence check, since the first pass got one wrong:** Spree is plain BSD-3-Clause, verified
   unmodified — **no AGPL move**, contrary to the earlier note. Copyright is now "Vendo Sp. z o.o.".
   Saleor remains BSD-3-Clause, both repos verified. Medusa remains MIT.
@@ -584,6 +611,84 @@ now, because each is a schema or contract decision rather than a UI one:
    warehouse adjustment orphaning a delta because integrations model only the order-driven path; a
    ledger makes both paths the same path.
 3. **Bulk mutation as an API capability**, with the same events and validation as single-item writes.
+
+## Gap closed: Shoptet's bulk editing, and two corrections
+
+A dedicated follow-up settled the largest open question here — and corrected two claims recorded
+above.
+
+### In-admin bulk edit is narrow, and it is the real gap
+
+Shoptet's own documentation enumerates the whole feature exhaustively [vendor documentation]:
+
+> *"Pomocí hromadné editace můžete označené produkty mazat, měnit jejich viditelnost na e-shopu nebo
+> přidávat příznaky."*
+
+Delete, visibility, flags. That is all. **Price, stock, categories and parameters cannot be
+bulk-edited in the admin at all** — the docs redirect to export/import for those:
+*"Jakoukoliv informaci o produktech je také možné hromadně měnit pomocí exportu/importu."*
+
+So the export→Excel→import round-trip is not a power-user escape hatch; **it is the only path for the
+three fields a shop changes most often.** That makes the departing merchant's quote
+(*"bez exportů importů v excelu při hromadných úpravách"*) a precise description of a real capability
+gap rather than a grumble — and Upgates, the platform he moved to, bulk-edits price and stock
+directly from the product list with relative operators (`*1.30` for +30%), marketed literally as
+*"bez zbytečných kliků"* [vendor documentation, both sides].
+
+### Correction: Shoptet's import semantics are correct, and we should copy them
+
+This is the one I had wrong. Shoptet documents exactly the three-state behaviour that
+`priorities.md` argues for, in plain language [vendor documentation]:
+
+> *"V případě, kdy sloupec není uveden, budou původní vlastnosti produktu zachovány. Pokud je sloupec
+> uveden, ale prázdný, budou původní vlastnosti produktu přepsány prázdnými hodnotami."*
+
+Omitted column → preserved. Present-but-empty → cleared. **Shoptet gets right what WooCommerce gets
+wrong**, and my earlier framing — that every platform in this study loses data the same way — was too
+broad. The universal claim holds for the open-source cores examined; the incumbent is the
+counter-example.
+
+The residual footgun is human, not technical: exports emit every column, so an accidentally-blanked
+cell silently wipes a field. Shoptet's docs warn to delete empty columns before importing.
+
+**Where Shoptet is genuinely weak, and worth beating:** the match key is the product code, and an
+unmatched row **silently creates a new product** rather than erroring. A typo produces a duplicate.
+That is the behaviour to improve on — explicit `update-only` / `upsert` / `create-only` modes, and a
+dry-run diff reporting *"N update, M create, K unmatched"* before anything commits.
+
+### Correction: the "8 automatic imports" figure was wrong
+
+Recorded above as a limit; it is not. The 8 refers to **time slots for the nightly full import**
+(00:00–07:00). The actual constraint is *update imports per day, by tariff*: Free/Basic 1×, Business
+3×, Profi 6×, Enterprise 16× — and **shared across all feeds**
+(*"Tato hodnota je však společná pro všechny feedy"*). The number of configured imports is unlimited.
+
+That shared quota is the sharper constraint: on Business, three supplier feeds share three daily
+windows — one update each.
+
+Also confirmed: 50,000 products (Enterprise only; lower tariffs cap lower) and 512 variant
+combinations. Partially refuted: 3 variant properties is extensible to 4, subject to the 512 ceiling.
+
+### Tariff gating: filtering is paid, the API is priced out
+
+Bulk import/export is effectively free (an add-on at 100 Kč/month, included from Basic upward). But:
+**parametric filters require Business or above**, confirming the earlier finding; stock
+synchronisation is Enterprise-only; and the **private REST API is Premium-only, from 12,000 Kč per
+month** — API-driven bulk work is simply out of reach for a several-hundred-SKU shop.
+
+The shape of that matters for us: bulk editing is free, but *filtering the list you want to bulk-edit*
+is not. Selection gates the operation.
+
+### The honest negative: there is no wave of merchant complaint
+
+Stated plainly because it affects how the migration is argued. The research could **not** substantiate
+a body of merchant complaint specifically about bulk editing. The main webtrh thread on Shoptet
+raises customisation cost, closed source and slow feature development — nothing on bulk editing. One
+substantive negative review names paid filtering. The Facebook group remains unreachable.
+
+**The migration case is strong on documented capability, not on documented anger.** Shoptet's own docs
+establish that price, stock and categories require a round-trip; a competitor's docs establish that
+they need not. That is a better argument than a chorus, and it is the one we have.
 
 ## Czech-specific gaps
 
