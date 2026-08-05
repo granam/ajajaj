@@ -50,13 +50,27 @@ Without these there is nothing, or what exists cannot be built on.
 | # | Thing | Note |
 |---|---|---|
 | 1 | **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
-| 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape now settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly |
+| 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below |
 | 3 | **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
 | 4 | **Product read API** — list and detail | The minimum that makes the shop *knowable* |
 | 5 | **Product write API / import** | A product nobody can create is not a product |
 
 At the end of P0 a customer can learn what the shop sells and phone to order it. By the standard
 chosen above, that is a shop.
+
+### Operational API conventions, from Shoptet
+
+The incumbent's API is gated and closed, but its *operational* contract is the best-specified thing
+found in the whole study ([what-people-say.md](what-people-say.md)), and it is cheap to adopt now and
+painful to add once clients exist:
+
+- **A live rate-budget header on every response**, with cost-proportional accounting — so a client
+  can see how much budget a call consumed rather than discovering a limit by hitting it.
+- **`423 Locked` as an idempotency guard** for operations already in flight.
+- **Webhooks metadata-only by default**, with an explicitly documented **at-least-once, no-ordering**
+  contract. Promising ordering is how integrations quietly corrupt data.
+- **A dated breaking-change changelog**, which is the visible half of the deprecation policy that
+  `what-people-say.md` argues must exist before it is needed.
 
 ### P1 — almost necessary
 
@@ -150,6 +164,24 @@ combinations, per-variant media. A P0 product has exactly one variant nobody eve
 **Still worth settling cheaply:** whether the shop's articles actually have shades or sizes. It no
 longer changes the entity shape, but it does decide whether variant *selection* is P1 or P3. One
 browse of a few product detail pages, no credentials needed.
+
+## A challenge to "internal plugins only"
+
+`core-survey.md` concluded that first-party-only plugins with full access is safe, because the
+mechanisms other cores built to constrain plugins exist to defend against untrusted code.
+
+[what-people-say.md](what-people-say.md) shows that argument is only half the story. **WooCommerce,
+Solidus and Saleor are each independently retreating from open extensibility** — and not for security
+reasons. WooCommerce states it will "favor explicit APIs and interfaces for integrations over action
+and filter hooks"; Solidus's stated goal is "no more `class_eval`"; Saleor deprecated its entire
+plugin API in favour of apps. What bit them was **evolvability**: with unrestricted extension points,
+the core cannot change without breaking extensions, so it stops changing.
+
+Trusted authorship removes the security argument. It does not remove that one. The practical
+consequence is not to abandon internal-plugins-only, but to **build the narrow typed seams first**
+([data-sources.md](data-sources.md), [pipeline-hooks.md](pipeline-hooks.md)) rather than starting
+permissive and constraining later — because the retrofit is what none of those three cores could do
+cheaply.
 
 ## Decisions the source study forced early
 

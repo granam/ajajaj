@@ -44,3 +44,147 @@ opinion:
 
 Per-audience findings follow as the research completes, each ending with what it should change about
 our plan — or an explicit note that it changes nothing, which is also a result.
+
+---
+
+# Developers
+
+**Method limitation, stated first:** Reddit was inaccessible to the research, so r/PHP, r/magento and
+r/woocommerce are absent. Evidence is GitHub issues, Hacker News, vendor upgrade docs and
+practitioner blogs. Two premises in the brief were **corrected by the evidence** — noted below.
+
+## The single strongest signal: everyone is retreating from open extensibility
+
+Three cores, independently, are walking back hook-based extension after living with it:
+
+- **WooCommerce**, explicitly: *"we will favor explicit APIs and interfaces for integrations over
+  action and filter hooks."* Its React Cart/Checkout blocks fire **no classic PHP hooks at all** —
+  ~35 of 2,500+ migrated — and its own FAQ concedes plugins "won't be visible" and may "break the
+  experience".
+- **Solidus** (the Spree fork) states its technical goal as **"no more `class_eval`"** — a direct
+  repudiation of monkey-patch extension. Reported outcome: stores "finally able to upgrade without
+  countless roadblocks".
+- **Saleor**, structurally: the whole Plugins API is deprecated in favour of Apps.
+
+This convergence matters more than any single core's opinion. **The explicit-interface seam cannot be
+retrofitted after 2,500 hooks exist** — which is an argument for building
+[data-sources.md](data-sources.md)'s narrow interfaces and the typed pipeline now rather than
+"opening things up" first and constraining later.
+
+Our direction is aligned. Worth noting the one place it might not be: "internal plugins only, full
+access to everything" (`core-survey.md`) is the permissive stance these cores are retreating *from*.
+Trusted-authorship makes the security argument go away; it does **not** make the evolvability
+argument go away, and evolvability is what actually bit them.
+
+## Upgrades are where cores die
+
+**Upgrade burden is the dominant complaint across every core with enough evidence to judge**, and it
+concentrates in one place:
+
+> Upgrade pain lives in the **presentation and extension layer**, not the domain model.
+
+Sylius 2.0 replaced five foundations at once (template overrides → Twig Hooks, winzou → Symfony
+Workflow, API Platform 2.7 → 4, Semantic UI → Bootstrap 5, SwiftMailer → Mailer); plugins do not
+auto-survive, and paid "2.0 upgrade support" services exist — itself a signal. Shopware 6.5 → 6.6
+moved Vue 2 → 3 such that *"a plugin that worked perfectly in 6.5 could render a blank screen in 6.6
+without a single line of PHP changing"*; 6.6 → 6.7 moved Webpack → Vite with **no config building for
+both**. Entity models, by contrast, are comparatively stable everywhere.
+
+**The lesson for us:** the customisation surface is the thing to design for stability. Our pipeline
+stages and `Criteria` object *are* that surface, and both are already flagged as public contracts.
+
+Two further rules earned by other people's pain:
+
+- **Publish a deprecation policy before you need one.** Medusa ships breaking changes in *minor*
+  releases and developers explicitly asked for a backwards-compatibility policy that does not exist.
+  Solidus's answer — deprecate while supporting across numerous releases — is what won it a fork.
+- **Never do the v1 → v2 rewrite.** Magento M1 → M2 cost merchants $100k–900k; Medusa v1 → v2
+  stranded plugins outright; no Shopware 5 plugin runs on 6. The mitigation is a **versioned API
+  boundary that stays stable while internals are re-architected** — which our API-first rule already
+  sets up, provided we treat the API as the contract and not the implementation.
+- **Do not couple platform version to runtime version.** Magento 2.4.6 → 2.4.8 drags PHP 8.1 → 8.4,
+  turning every upgrade into an infrastructure project — and that is *why* shops get stuck.
+
+## The bespoke abstraction that must be bypassed at scale
+
+Five cores, one wall. Shopware's DAL: a 500k-SKU import took **33 hours** through it and **under 3
+hours** rewritten against DBAL directly — and Shopware's own docs concede the flexibility "come[s] at
+the cost of performance". Magento's EAV: "every attribute added slows response 1–5ms". WooCommerce's
+`wp_postmeta`: 10k orders → 500k+ meta rows, a query taking 20 ms at 500 orders taking **4 s at 50k**.
+Sylius's eager-loading defaults: 5k taxons → 11.9k queries per page (1.x-era, largely fixed).
+
+This is a direct warning about [data-sources.md](data-sources.md). Our seam is *narrower* than
+Shopware's DAL — criteria in, IDs out, no write abstraction — which helps. But the lesson to adopt
+explicitly: **make the escape hatch a documented first-class path, not an admission of defeat.** That
+document already says a purpose-built source for one hard endpoint is the answer; this is the
+evidence for why that must be normal rather than shameful.
+
+## Observability of the extension mechanism
+
+A cluster of complaints that is really one complaint: Magento's `setup:di:compile` failing without
+naming the file it was processing (`-vvv` does nothing); Shopware's silently-failing storefront JS;
+Magento's `around` plugins severing the chain by not calling `proceed()`.
+
+**A compile step is survivable. One that cannot say what broke is not.** Our compile-time listener
+sort must name the listener and the constraint when it fails — the "fail loudly on unknown targets"
+rule from `listener-ordering.md`, extended to every seam.
+
+## Admin extensibility is P0, not a nice-to-have
+
+The sharpest single failure mode found: a Saleor collaborator on record that *"we have no way to
+affect the UI of the Dashboard without forking it"* — forking a repository to add a column to the
+order table.
+
+We have no admin at all yet (`priorities.md` puts it in should-have). That is fine, but **whatever we
+build must be extensible without forking from its first version**, because this is precisely the
+retrofit that does not work.
+
+## Licence and governance risk beats technical complaint
+
+The loudest exodus in the entire study was **not** technical. Shopware's March 2025 Fair Usage Policy
+forces Community Edition shops over €1M GMV onto paid plans or lose plugin security updates, and
+auto-installed a GMV reporting app collecting historical sales data — a 697-reply forum revolt.
+Vendure relicensed MIT → GPLv3, which constrains agency reuse. Spree went BSD → AGPL → **back to
+BSD** inside 18 months.
+
+For a first-party core this is a risk we simply do not have, and it is worth stating in the design
+rationale as a genuine advantage rather than leaving implicit. It also retro-justifies the OpenSearch
+choice on the same grounds.
+
+## Per-core notes worth carrying
+
+- **Shopware's service decoration is praised** — decorated services inherit upstream changes, "the
+  difference between plugins surviving updates and shops going down on patch day". Its *DAL* is the
+  most-criticised component; the decoration model is the part to learn from.
+- **Vendure has the mildest upgrade record of the nine**, and its v2 → v3 headline was a licence
+  change rather than a rewrite. That correlation with its "best-architected" reputation is the
+  strongest concrete support for the architecture thesis — though much of the praise traces to
+  Vendure's own marketing, so treat the reputation as weaker evidence than the upgrade record.
+- **Medusa** locked its whole API during a slow admin query (3,000 variants → ~4 minutes). Worth
+  noting PHP-FPM's process-per-request model immunises us against that class of failure — *but
+  FrankenPHP worker mode partially reintroduces it*, which is one more reason for the latency budget
+  in `pipeline-hooks.md`.
+- **Shoptet** — candid developer criticism is genuinely scarce (addon developers are contracted
+  partners, which plausibly suppresses complaint). Hard limits found: **50k products**, **512 variant
+  combinations per product**, 3 variant properties, 8 automatic imports; API gated to marketplace
+  addon developers and *"not intended nor designed for public frontend use"*, so headless is out.
+  Merchants describe the ceiling as *"zlatá klec"* — a golden cage.
+
+**What Shoptet gets right and we should steal:** per-(addon × project) leaky-bucket rate limiting
+with cost-proportional drops and a **live budget header on every response**; a `423 Locked`
+idempotency guard; webhooks that are **metadata-only by default** with an honest at-least-once,
+no-ordering contract; declared-and-approved capability scopes per addon; and a dated breaking-change
+changelog. That list is a better specification for our own API conventions than anything in the
+survey documents.
+
+## Evidence gaps and corrections
+
+**Corrected premises:** Saleor never relicensed away from BSD-3-Clause — the relicensing in this space
+was *Vendure's* (MIT → GPLv3). And Magento's "two modules plugin the same method → conflict" story
+does not hold; interceptors are sequenced by `sortOrder`, and the real hazard is an `around` plugin
+not calling `proceed()`.
+
+**Thin evidence, recorded as thin:** Sylius has almost no independent praise published (a 2025 Hacker
+News thread drew *zero* comments) — absence of evidence, not evidence of dislike. Spree 4.x → 5.0 has
+no first-hand upgrade account. Saleor's presumed Django N+1 problem could not be substantiated.
+Vendure's architectural praise is mostly self-sourced.

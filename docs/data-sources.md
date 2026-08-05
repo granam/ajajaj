@@ -203,6 +203,13 @@ never produce the query a specialist would write for one hard page. The escape h
 purpose-built source implementation for that endpoint — *not* leaking a query builder through the
 seam for one caller, which reopens the hole this whole design closes.
 
+**That escape hatch must be a documented, first-class path**, not something reached for in shame.
+`what-people-say.md` found the same wall in five independent cores: a 500k-SKU import through
+Shopware's DAL took 33 hours and under 3 hours rewritten against DBAL directly, and Shopware's own
+documentation concedes the flexibility costs performance. Every core with a universal data
+abstraction has a scale at which people bypass it. Ours will too — the difference is whether
+bypassing is a supported route or a hack that rots.
+
 **`Criteria` becomes a public contract.** Every plugin touching Build depends on its shape, so
 changing it is a breaking change. Keep it small and add deliberately, exactly as with the dependency
 dimensions in [determinism-and-activation.md](determinism-and-activation.md).
