@@ -242,9 +242,12 @@ external PIM. Our Build stage as specified cannot skip Fetch.
 
 **3. Compile-time ordering conflicts with per-tenant listeners.** Shopware's plugins are
 per-sales-channel; Saleor's are per-channel and configured in the database. If our listener set is
-fixed at container-compile time, a listener cannot be enabled for one tenant without a rebuild. This
-collides directly with the unresolved runtime-activation question in `core-survey.md`, and is worth
-deciding before the plugin spike rather than during it.
+fixed at container-compile time, a listener cannot be enabled for one tenant without a rebuild.
+
+> **Resolved** in [determinism-and-activation.md](determinism-and-activation.md): compile the whole
+> graph including inactive listeners and freeze the order; gate execution at runtime with an
+> activation register. Ordering and activation turn out to be independent axes, so this was never
+> the conflict it appeared to be.
 
 ## What we had not considered at all
 

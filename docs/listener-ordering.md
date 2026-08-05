@@ -126,17 +126,23 @@ than of all other processors to make custom filters passed in compressed criteri
 a real dependency, expressed as a magic number, documented in a comment where nothing can check it.
 It is precisely the failure this design exists to prevent.
 
-## Compile-time ordering has a cost we had not priced
+## Compile-time ordering and runtime activation are independent
 
-Resolving order at container-compile time assumes the listener set is known at compile time. Shopware
-enables plugins **per sales channel**; Saleor configures them **per channel, in the database**. If we
-ever want a listener active for one tenant and not another, a compile-time-only design cannot express
-it without a container rebuild.
+This looked like a conflict — resolving order at compile time appears to require knowing which
+plugins are enabled, while the README requires toggling them on a running shop. It is not.
 
-This collides directly with the unresolved runtime-activation question in `core-survey.md` — the
-README requires plugins to be toggleable on a running shop without a redeploy. Worth deciding
-*before* the plugin spike, not during it: either ordering is resolved at compile time and activation
-is a compile-time concern too, or the sort must be able to run at boot with a runtime-determined set.
+**Compile the whole graph including inactive listeners, freeze the order, and gate execution at
+runtime with a small activation register.** Activation removes elements from a fixed sequence; it
+never reshuffles it. Cycles and unknown targets still fail the build, because the sort sees every
+listener whether or not it is currently on.
+
+Sorting only the *active* set would be worse in a non-obvious way: enabling one plugin could change
+the relative order of two others, and a cycle would stay invisible until the right combination of
+plugins happened to be enabled together.
+
+See [determinism-and-activation.md](determinism-and-activation.md), which also introduces `requires:`
+for the case `after:` does not cover — a listener that must *not* run when its target is inactive, as
+opposed to one that merely has nothing to follow.
 
 ## Not decided
 
