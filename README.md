@@ -317,9 +317,16 @@ That list does not exist yet and this README does not invent it. It will be asse
    do it" for "how it is done". Reviewing others — Shopware, Sylius' peers, Saleor, commercetools,
    Medusa, Spree — is how we find the requirements our own experience does not contain.
 
-Those three sources now exist in [docs/](docs/), and
+Those three sources now exist in [docs/](docs/).
 **[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md)** synthesises them into the module
-decomposition, the tiered feature list and a phased build order.
+decomposition and the tiered feature list;
+**[docs/priorities.md](docs/priorities.md)** sets the working build order.
+
+The order optimises for the **smallest working shop**, not the shortest path off Shoptet. So the
+foundation is a *product* — not a catalogue, and certainly not faceted search: a customer only
+needs to know the shop sells a thing. Taxonomy and search are a response to scale, and land later
+even though the audit calls them migration blockers. Orders live outside the system until the
+catalogue is real.
 
 Read that document with its caveat intact: the **Shoptet admin has not been audited**, so the
 have-to tier is a lower bound and will grow. The module boundaries and phase ordering are a

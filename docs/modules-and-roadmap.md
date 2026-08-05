@@ -124,6 +124,12 @@ programme · advanced merchandising rules · A/B testing.
 
 ## Build order
 
+> **Superseded as the working order by [priorities.md](priorities.md).** The phases below order
+> modules by *dependency*, which is what you want if the goal is the shortest path to replacing
+> Shoptet. The decision taken 2026-08-04 was the other one — smallest working shop first — and that
+> splits Catalogue apart: Product is P0, while taxonomy and search drop to P3. The module
+> boundaries and the dependency graph above still hold; only the sequence changed.
+
 Six phases. Each ends at something demonstrable, because "the catalogue module is done" is not a
 statement anyone can check.
 
