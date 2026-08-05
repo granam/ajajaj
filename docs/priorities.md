@@ -114,16 +114,20 @@ to order. Notification notifies about orders. The Integration event stream is mo
 An e-mail marketing service's purchase-behaviour and abandoned-cart feeds are order data.
 Deferring Order defers one module but *blocks* the design validation of several.
 
-**Consequence, accepted deliberately:** the event contract cannot be validated against a real
+**Consequence, accepted deliberately:** *notification* events cannot be validated against a real
 emitter in P0/P1, because there are no lifecycle events to emit yet. Two ways to handle that, and
 the choice is not made:
 
-- **Design the event contract now anyway**, from the audit's known consumers (e-mail marketing, recommendations),
-  and accept it is unvalidated until P2.
+- **Design the notification contract now anyway**, from the audit's known consumers (the e-mail
+  marketing and recommendation services), and accept it is unvalidated until P2.
 - **Defer it entirely** and accept the retrofit cost when Order arrives.
 
 The first is cheaper if the design is close to right; the second is cheaper if it is not. Worth
 revisiting when P1 is done and the shape of the domain is clearer — not now, on no evidence.
+
+**This does not apply to pipeline hooks**, which are a different mechanism and *are* P0 — see
+[pipeline-hooks.md](pipeline-hooks.md). A bare product list already runs the full request pipeline,
+so those extension points exist and are designable from the first endpoint.
 
 **Also deferred with it:** any notion of stock *reservation*. P1 stock is a number that a human
 decrements. That is correct for phone orders and wrong the moment checkout exists.

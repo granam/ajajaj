@@ -64,6 +64,11 @@ the e-mail marketing and recommendation services both consume events and feeds. 
 is to *emit*, not to send. Making that a named module with an owner is what stops it becoming an
 afterthought bolted on per-consumer.
 
+Note that Integration owns **notification events** only — the past-tense, fire-and-forget kind that
+outsiders consume. The synchronous request-pipeline hooks that plugins use to alter behaviour are a
+separate mechanism, part of the API foundation rather than of this module, and they exist from the
+first endpoint. See [pipeline-hooks.md](pipeline-hooks.md).
+
 ## Dependencies
 
 ```
