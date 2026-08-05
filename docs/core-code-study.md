@@ -177,3 +177,176 @@ stuck. Do not use a JSON column: we want `WHERE locale = 'cs' AND slug = ?` to u
 **Not checked** (stated rather than guessed): Saleor/Spree stock tables, Medusa pricing and
 translation storage, Shopware's inheritance resolver, and any core's facet query/indexing code —
 that is Axis 4's job.
+
+---
+
+# Axis 3 — pagination and list APIs
+
+## Offset is the default everywhere; only Saleor does keyset
+
+Six of seven cores paginate by offset. **Saleor is the only one with true cursor/keyset
+pagination** — the cursor is a base64 of the *sort field values*, not an offset, with arity
+validated against the active sort so a changed sort invalidates the cursor. It overfetches by one
+row to answer `hasNextPage`.
+
+The most interesting datapoint is negative: **Vendure is GraphQL and deliberately does not use Relay
+connections.** It exposes `skip`/`take` with hard caps — 100 for the shop API, 1000 for admin — and
+throws when exceeded. A mature GraphQL core looked at cursors and declined.
+
+**Nobody rewrites deep OFFSET into keyset.** The only defence anywhere is a hard cap. Result drift —
+items shifting between pages while a customer browses — is unaddressed in every core except Saleor,
+where keyset makes it structurally impossible.
+
+### Verdict
+
+**Keyset first, offset available and capped.** Cursor = base64 of the sort tuple plus a tiebreaker
+PK, arity-validated. In PostgreSQL use native row-value comparison — `(a, b, id) > (?, ?, ?)` — which
+uses a matching composite index directly, rather than the expanded OR tree Django forces on Saleor.
+
+**Always append a unique tiebreaker to every sort.** Without it, keyset silently skips or repeats
+rows — a bug that only appears under concurrent writes and is close to unreproducible.
+
+Offset stays for admin grids, hard-capped with a 400 pointing at the cursor beyond the ceiling.
+
+## Total counts: Shopware's tri-state is the idea worth taking
+
+`COUNT(*)` over a large filtered set is expensive, and most cores pay it on every request: Vendure's
+`totalItems` is non-nullable in the schema, so it *cannot* be skipped.
+
+**Shopware makes it tri-state and defaults to none:** `none` / `exact` / `next-pages`. The middle
+mode is the clever one — it fetches six pages' worth of rows plus one and counts what came back. No
+`COUNT(*)` at all, and enough to render "next 5 pages".
+
+Saleor gets the same property for free from GraphQL: `totalCount` is passed as a *callable* and the
+query only runs if the client actually selects the field.
+
+### Verdict
+
+`?count=none|estimate|exact`, **defaulting to `none`**. Never return a total the client did not ask
+for. For `estimate`, prefer PostgreSQL `EXPLAIN (FORMAT JSON)` row estimates or a `LIMIT n+1` probe
+("1000+ results") over Shopware's row-fetch hack.
+
+## Filter conventions: the Shopware Criteria object
+
+The architectural property that matters: Shopware's filters address **entity field paths validated
+against the entity definition**, so a plugin that adds a field gets filtering, sorting *and*
+aggregation with **zero core changes**. Sorting is an ordered list, so multi-field sort is native.
+
+Compare Sylius/API Platform, where each filter is a hand-written service class registered per
+resource — a plugin adding a filter edits core metadata. And avoid Spree's Ransack suffixes
+(`?q[price_gteq]=`), which couple the public API to ORM predicates and need regex allowlisting to be
+safe.
+
+### Verdict
+
+A typed, nestable Criteria object: `filter` as an array of typed nodes, `sort` as an **ordered
+array** (never a JSON object — key order is not a contract), plus `includes`. Accept it as a
+URL projection on `GET` for cacheability and as a body on `POST /search` for complex cases.
+
+**Reject unknown filter fields loudly.** Silently ignoring an unrecognised filter is how a query
+meant to restrict a B2B catalogue returns everything.
+
+---
+
+# Axis 4 — search and faceting
+
+## Coverage, stated up front
+
+**Only Shopware ships a real search-engine integration** — and it already talks OpenSearch natively.
+Vendure's Elasticsearch plugin is *not in this clone*; only its SQL-backed default search is.
+Sylius, Saleor, Medusa and WooCommerce have no ES/OpenSearch integration in core at all. Spree
+documents a pluggable provider and ships a Meilisearch one.
+
+So the findings below rest on **Shopware and Spree**, not on seven cores. Worth stating plainly: the
+thing our shop most demonstrably needs is the thing almost no core solves in its core.
+
+## The multi-select facet problem: Shopware solves it, behind a flag
+
+The requirement from `shoptet-audit.md`: selecting brand A must **not** shrink the brand counts, but
+**must** shrink the skin-type counts.
+
+Shopware implements exactly this. User selections go into **post-filters** rather than filters; then
+each facet's aggregation is wrapped in a filter aggregation carrying *all selections except that
+facet's own*. Textbook filtered-aggregation-per-facet.
+
+**But it is off by default.** Without an opt-in parameter, aggregations are computed *unfiltered* —
+every facet shows global counts ignoring the applied filters entirely. Only the storefront sets the
+flag.
+
+**Vendure's SQL path gets it wrong**: it counts facets over the fully filtered query, so selecting
+brand A collapses the brand facet to only A. Spree's database path *does* implement disjunctive
+faceting, with a separate scope per option type — honest about the cost, since it needs one grouped
+count per option-value set.
+
+### Verdict
+
+Take Shopware's post-filter model and **make it the only mode**. A default that produces
+plausible-but-wrong counts is worse than one that is obviously broken, because nobody files a bug
+against a number that merely looks off.
+
+**Do not use `nested` documents for facet values.** Shopware needs ~85 lines of nested/reverse-nested
+tree surgery purely because its facet values live in nested docs — and a `_count: 1` field injected
+into every nested object just to make cardinality countable. With PostgreSQL as source of truth,
+index facets as **flat keyword arrays per attribute** (`facet.active_ingredient: [...]`) and let
+OpenSearch return **IDs and counts only**, with Postgres supplying labels, media and sort order.
+Shopware already does that last part, and it is the pattern to keep.
+
+**"Ingredient is category *and* facet" is a non-problem at index time** — put the same ID in both
+`category_ids` and `facet.active_ingredient`. On the ingredient's own category page, seed the base
+query from the category and omit that facet from the sidebar so it cannot self-filter.
+
+## Prices in the index: avoid the field matrix
+
+Shopware flattens the price matrix into **dynamic fields per (price-rule × currency × tax-state)**,
+then resolves one per request with a **painless script**. The cardinality explodes, and every price
+filter, sort and range aggregation runs a script — unprofilable and slow.
+
+Vendure instead multiplies rows: one index row per (variant × language × channel).
+
+**Verdict:** with our dimensions (currency × customer group) small and known, prefer pre-resolved
+flat fields and plain `range` queries over scripts.
+
+## Indexing lifecycle, and a bug not to copy
+
+Shopware's shape is right: versioned index plus alias, replicas and refresh disabled during build,
+atomic alias swap at the end.
+
+**The bug:** progress is a database countdown decremented *before* the bulk call succeeds, and bulk
+errors only throw in the test environment — in production they are logged and swallowed. So **a
+partially failed index can still flip the alias.** The shop then serves an incomplete catalogue with
+nothing but a log line to say so.
+
+**Verdict:** track per-batch success, refuse the swap on any error, and verify the document count
+against Postgres before swapping.
+
+## The dual data path — where we should diverge
+
+Shopware's search is authoritative for the ID list and counts; **MySQL is authoritative for the
+entities**, because `_source` is disabled and only IDs come back. That is a genuinely good property:
+a stale index affects ordering and counts but can never display a stale price.
+
+Its fallback, though, is a trap: **any throwable is caught, logged, and silently delegated to SQL.**
+The SQL path must then support every facet — and the price script has no SQL equivalent, so the
+fallback quietly returns *different* results.
+
+**Verdict, and both this axis and Axis 3 reached it independently:** copy the decorator and the
+shared-criteria contract, but make the fallback policy **explicit per endpoint**. For faceted
+browsing, **fail loudly** — 503 with `Retry-After` — rather than fall back. An unindexed SQL fallback
+computing live facet counts is precisely the query that will take the database down, and it would do
+so at the moment search is already broken. Silent fallback is acceptable only for low-cardinality
+admin lookups.
+
+Expose index staleness (an `indexed_at` watermark) rather than hiding it. Shopware communicates
+staleness to clients not at all.
+
+## What we would have underestimated
+
+- **Aggregation count is the real cost driver.** Six facet groups means roughly seven sub-searches
+  per request. `terms` aggregations are also *approximate* above the shard size — fine for 23
+  ingredients, silently truncating for a growing brand list.
+- **Partial updates arrive as a stampede.** Shopware updates the index synchronously inside the web
+  request, with an alias-existence round trip per call. A price import touching 50k products would
+  hammer OpenSearch from inside a request. Debounce into the queue.
+- **"In stock" is a decision, not an attribute.** Whether it means `stock > 0` or something
+  closeout-aware must be settled *before* the first index build, because changing it means a full
+  reindex.

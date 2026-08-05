@@ -50,7 +50,7 @@ Without these there is nothing, or what exists cannot be built on.
 | # | Thing | Note |
 |---|---|---|
 | 1 | **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
-| 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts |
+| 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape now settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly |
 | 3 | **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
 | 4 | **Product read API** — list and detail | The minimum that makes the shop *knowable* |
 | 5 | **Product write API / import** | A product nobody can create is not a product |
@@ -150,6 +150,21 @@ combinations, per-variant media. A P0 product has exactly one variant nobody eve
 **Still worth settling cheaply:** whether the shop's articles actually have shades or sizes. It no
 longer changes the entity shape, but it does decide whether variant *selection* is P1 or P3. One
 browse of a few product detail pages, no credentials needed.
+
+## Decisions the source study forced early
+
+Two things turn out to be cheaper to decide now than to change later, both from
+[core-code-study.md](core-code-study.md):
+
+**What "in stock" means.** Whether it is `stock > 0` or something closeout-aware has to be settled
+before the first OpenSearch index is built, because changing it means a full reindex. It looks like
+a P1 detail and is actually a P0 commitment.
+
+**Facet counts are OpenSearch-only, and failure is loud.** Live facet counts must never fall back to
+PostgreSQL. Both the search and the pagination passes reached that conclusion independently: an
+unindexed SQL fallback computing live facet counts is exactly the query that takes the database
+down, and it would do so at the moment search is already broken. Faceted browsing fails with 503 and
+`Retry-After` instead.
 
 ## Open questions that could reorder this
 2. **The admin audit has not run.** P3 item 25 is a placeholder for unknown scope. It will grow.
