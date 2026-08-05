@@ -1,0 +1,93 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repository. Project intent is in [README.md](README.md);
+the reasoning behind the decisions below is in [docs/](docs/) and should be read before overturning
+any of them.
+
+## Code rules
+
+### Interface first, always
+
+**Anything holding logic is defined as a PHP interface first, then a class implementing it.** That
+covers services, connectors, adapters, event listeners, pipeline-stage listeners, data sources,
+repositories, and anything a plugin might replace or decorate.
+
+```php
+interface ImageStorage
+{
+    public function store(ImageSource $source, ImagePath $path): StoredImage;
+}
+
+final class S3ImageStorage implements ImageStorage { /* … */ }
+```
+
+Type-hint the interface everywhere; never the implementation. The reason is specific to this project
+rather than general good taste: the whole core is designed to be extended and re-pointed — a data
+source swapped from Doctrine to OpenSearch, image storage swapped from local disk to S3, a listener
+decorated by a plugin. A concrete class in a constructor signature is a seam that cannot be used.
+
+Value objects, entities, enums, exceptions and DTOs are exempt — they hold state or identity, not
+behaviour that anyone would want to substitute.
+
+### Service IDs are snake_case with dots
+
+**Every Symfony service is registered with a `snake_case.dot.notation` ID**, and referenced by that
+ID from non-PHP config. Keep the FQCN → dotted `alias:` so type-hint autowiring still works:
+
+```yaml
+app.catalogue.image_storage:
+    class: App\Catalogue\Image\S3ImageStorage
+App\Catalogue\Image\ImageStorage:
+    alias: app.catalogue.image_storage
+```
+
+Naming: `app.<module>.<thing>`, following the twelve modules in
+[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md) — `app.catalogue.*`, `app.pricing.*`,
+`app.search.*`.
+
+Why: an IDE class rename silently breaks an FQCN written as a string in YAML, and this project will
+reference services from YAML, from listener ordering constraints, and from plugin manifests.
+
+## Decisions already taken
+
+Do not re-litigate these without reading the document that argues for them. Each was reached from
+evidence, and the evidence is cited there.
+
+| Decision | Where |
+|---|---|
+| Price and stock live on the **variant**, never the product | [docs/core-code-study.md](docs/core-code-study.md) |
+| A term is both category and facet; **one canonical result set** | [docs/core-code-study.md](docs/core-code-study.md) |
+| Facet value = canonical code **+ separate translatable label** | [docs/core-code-study.md](docs/core-code-study.md) |
+| Disjunctive facet counts are a **contract**, not an option | [docs/data-sources.md](docs/data-sources.md) |
+| No Doctrine types anywhere in the pipeline, including Build | [docs/data-sources.md](docs/data-sources.md) |
+| Listener order is **relative** (`after`/`before`), never numeric priority | [docs/listener-ordering.md](docs/listener-ordering.md) |
+| Compile the whole listener graph; gate activation at runtime | [docs/determinism-and-activation.md](docs/determinism-and-activation.md) |
+| Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
+| Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
+| Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
+| API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
+
+## Worker mode is not optional context
+
+Production runs FrankenPHP in worker mode: **the kernel boots once and stays resident**. Anything
+holding per-request state in a static or a long-lived service leaks into the next request — a
+different customer's request. Listeners and services are stateless; state travels in the objects
+passed through them.
+
+This is the constraint most easily forgotten and the most expensive to discover in production.
+
+## Working in this repo
+
+```bash
+make run     # whole stack, prints URLs
+make bash    # shell inside the app container
+bin/sf …     # Symfony console in the container (NOT bin/console, which is the in-container entry point)
+bin/composer …
+```
+
+`reference/` holds eight cloned e-shop cores for study. It is gitignored, **read-only, and never a
+dependency** — no code is copied from it and nothing in `src/` may reference it. Licences differ and
+several are incompatible with unexamined reuse.
+
+`docs/` is written by a parallel session as well as this one. Prefer adding a new document or a
+clearly-marked section over rewriting someone else's analysis.

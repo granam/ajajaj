@@ -216,9 +216,10 @@ So P0 includes the variant *entity*, with an implicit default variant created al
 product. What stays out of P0 is everything variants imply for the *interface* — selectors, option
 combinations, per-variant media. A P0 product has exactly one variant nobody ever sees.
 
-**Still worth settling cheaply:** whether the shop's articles actually have shades or sizes. It no
-longer changes the entity shape, but it does decide whether variant *selection* is P1 or P3. One
-browse of a few product detail pages, no credentials needed.
+**Settled 2026-08-05:** four product detail pages and the gift-set category were audited.
+**The shop uses no variants at all** — gift sets are ordinary products with their own codes, and
+multi-packs are separate products rather than variants. So variant *selection* is P3, while the
+variant *entity* stays P0 for the reason above. See [product-model.md](product-model.md).
 
 **Confirmed by evidence, not reordered:** putting faceted browsing ahead of text search is right.
 Baymard's own apparel study found **only 10% of participants used search, and only after browsing
