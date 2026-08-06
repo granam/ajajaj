@@ -276,6 +276,18 @@ healthcheck, Kubernetes probes, load balancers — which cannot negotiate a medi
 break when the API version changes. It is unversioned, unauthenticated, and answers plain
 `application/json`.
 
+**Translation fallback is disclosed.** Locales form a tree (`sk` under `cs`, `de-AT` under `de-DE`),
+and a missing translation resolves *requested → parent → default*. When a field falls back, the
+response says which locale it actually came from:
+
+```json
+{ "name": "Krem kolagenowy", "_fallback": { "description": "cs" } }
+```
+
+Per field, because the name may be translated while the description is not. Every other core surveyed
+falls back silently, which makes a half-translated catalogue look finished — see
+[docs/product-model.md](docs/product-model.md).
+
 **Errors are JSON**, following RFC 9457 problem details, with `Content-Type:
 application/problem+json`. Symfony renders HTML errors by default, which is the wrong answer here:
 a client parsing JSON would get a parse error instead of the status that tells it what went wrong,

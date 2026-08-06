@@ -46,6 +46,97 @@ enforces exactly this with a `default_variant` validation, and it is the honest 
 the API can return a product with no price, and every consumer needs a null check for a state that
 should not exist.
 
+## Translations: separate table, two-level fallback, disclosed
+
+Name and description are translatable, and so are slug and SEO copy — `core-code-study.md` found this
+near-universal, with Shopware's product row carrying **no name column at all**.
+
+**Storage:** a separate `product_translation` table keyed `(product_id, locale)`. Not a JSON column,
+because we need `WHERE locale = 'cs' AND slug = ?` to use an index.
+
+```
+product               code, media, terms, variants
+  └ product_translation   locale, name, slug, description, meta_*
+```
+
+### Locales form a tree
+
+A `locale` row carries a **nullable `parent`**, so resolution is: *requested locale → its parent →
+the global default*.
+
+```
+cs   (parent: none)
+ └ sk            Slovak falls back to Czech
+de-DE
+ └ de-AT         Austrian German falls back to German
+ └ de-CH
+```
+
+Copied from Shopware, whose schema comments describe exactly this — *"Child languages inheriting from
+this parent language"*. Worth noting the resolution there is **two hops, not a recursive walk**:
+`$value[$languageId] = $value[$fallback] ?? $value[SYSTEM]`. The schema is tree-shaped; the lookup is
+not. We do the same — a grandparent is never consulted, which keeps the cost fixed and the behaviour
+predictable.
+
+Why model it now for markets we do not have: it is one nullable self-referencing FK, and the
+relevant pairs are real ones. Slovak under Czech is a plausible next market where the fallback text
+is genuinely acceptable; `de-AT`/`de-CH` under `de-DE` matters the moment Germany is split by country
+for tax or carriers, and nobody wants the catalogue translated three times.
+
+### Fallback is disclosed, not silent
+
+**Decided: when a field falls back, the response says so.** For now in every response; later possibly
+narrowed to authenticated admin requests on the storefront.
+
+That order is deliberate. Adding a field to a published v1 response later is easy; **removing one is
+a breaking change**. Starting broad and narrowing by audience keeps the option open, while starting
+silent would mean either a breaking change or a second endpoint.
+
+```json
+{
+  "name": "Krem kolagenowy",
+  "description": "Hutný noční krém…",
+  "_fallback": { "description": "cs" }
+}
+```
+
+**Per field, not per resource.** The name may be genuinely Polish while the description fell back, so
+a single resource-level `"locale": "cs"` would be a lie. Only fields that actually fell back appear
+in `_fallback`; a fully translated resource omits the key entirely.
+
+**Why disclose at all** — every core surveyed (Sylius, Saleor, Shopware) falls back silently, so this
+is a deliberate divergence rather than an oversight:
+
+- **A silent fallback makes untranslated content invisible.** A half-translated Polish catalogue
+  looks *finished* — every product has a name. Nobody finds the gap until a Polish customer reads
+  Czech. With disclosure, "which products are falling back" is a query, and an admin coverage screen
+  is nearly free.
+- **Feeds and integrations need it.** A Google Shopping feed for Poland shipping Czech titles is
+  worse than shipping fewer products. Those consumers can only filter if the core tells them.
+- **It lets the consumer decide.** Silent fallback makes that decision for every client, permanently.
+
+### The indexer has to write it
+
+This is the constraint that shapes the implementation. Shopware fills fallbacks **at index time** and
+`fillFallbackTranslation` **overwrites in place** — `$names['pl']` becomes the Czech string with no
+record that it was filled. The distinction is discarded before any query runs, which is precisely why
+their storefront cannot report it.
+
+So our indexer must write **both** the resolved value and the locale it came from:
+
+```
+name:        { cs: "…", pl: "…" }
+name_locale: { cs: "cs", pl: "cs" }     ← pl fell back
+```
+
+One extra keyword field per translatable field. The information exists at index time for free; the
+only question is whether it is thrown away. It is cheap now and impossible to reconstruct later
+without a reindex.
+
+**Known cost, accepted:** a parallel field per translatable field per locale. With name, slug,
+description and SEO copy across three locales, that is roughly a dozen extra keyword fields per
+document. Invisible until reindex time, so worth watching rather than assuming.
+
 ## Images: the seam now, one implementation
 
 **Decided:** define `ImageStorage`, implement `LocalImageStorage` only. S3, R2 or anything else is a

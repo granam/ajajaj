@@ -193,6 +193,13 @@ slug**.
 now, `/kollagen` for DE later. **Translate attribute-value labels too**, or the CZ facet labels are
 stuck. Do not use a JSON column: we want `WHERE locale = 'cs' AND slug = ?` to use an index.
 
+**One place we deliberately diverge.** Shopware resolves the fallback at index time and
+`fillFallbackTranslation` overwrites in place, so the document holds the *resolved* string with no
+trace it was filled — which is exactly why its storefront cannot report untranslated content. We keep
+a parallel `*_locale` field per translatable field, so the fallback stays visible in API responses.
+See [product-model.md](product-model.md). The information is free at index time and unrecoverable
+afterwards without a reindex.
+
 **Not checked** (stated rather than guessed): Saleor/Spree stock tables, Medusa pricing and
 translation storage, Shopware's inheritance resolver, and any core's facet query/indexing code —
 that is Axis 4's job.
