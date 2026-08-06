@@ -86,9 +86,11 @@ test:
 migrate:
 	./bin/sf doctrine:migrations:migrate --no-interaction
 
-# Purges and reloads the development catalogue. Refuses to run outside dev/test.
+# Purges and reloads the development catalogue. The fixtures bundle is registered for
+# dev and test only, so this command does not exist in prod — the guard is the bundle's
+# registration, not a wrapper of our own.
 fixtures:
-	./bin/sf ajajaj:fixtures:load
+	./bin/sf doctrine:fixtures:load --no-interaction
 
 static: static-only
 

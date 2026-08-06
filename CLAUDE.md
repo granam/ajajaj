@@ -120,10 +120,17 @@ transaction and rolls it back, so each test still sees a clean database without 
 Bootstrap runs **migrations**, not `schema:create` — a migration that only works against a freshly
 generated schema is one that fails on deploy, and running them here is what catches that.
 
-Fixtures live in `src/<Module>/DataFixtures/` and load via **`ajajaj:fixtures:load`**, which wraps
-`doctrine:fixtures:load` for one reason: **it refuses to run outside dev and test.** Fixtures purge
-every table, and the distance between a development database and production is one mistyped
-`APP_ENV`.
+Fixtures live in `src/<Module>/DataFixtures/` and load via plain `doctrine:fixtures:load`.
+
+**There is no wrapper command, and there must not be one.** Fixtures purge every table, so the guard
+matters — but it belongs at the bundle, not in our code: `DoctrineFixturesBundle` is registered for
+`dev` and `test` only in `config/bundles.php`, so the command **does not exist in prod at all**. A
+wrapper that checks `APP_ENV` would be strictly weaker (a check that can be edited out) and would
+also drag `doctrine.fixtures.loader` into the prod container, where the service is absent — which
+breaks container compilation outright.
+
+If a fixture ever needs to be reachable in another environment, change the bundle registration
+deliberately rather than routing around it.
 
 Factories (`tests/Factory/`) are for tests; fixtures are for a browsable dev catalogue. The fixture
 data is deliberately shaped like the real shop — Czech names, CZK minor units, the shop's numeric
