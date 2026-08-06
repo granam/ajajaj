@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Pricing\Price;
+
+use Ajajaj\Catalogue\Entity\ProductVariant;
+
+/**
+ * Turns a variant plus a context into a price. The single seam every consumer of a price
+ * goes through — the catalogue API, the cart, a feed, an invoice.
+ *
+ * Deliberately narrow. Everything the eventual model needs (price lists, quantity tiers,
+ * promotion stacking, currency conversion) is an implementation detail *behind* this,
+ * not a parameter on it. If a new dimension ever forces this signature to change, the
+ * seam was drawn in the wrong place — add it to PriceContext instead.
+ */
+interface PriceResolver
+{
+    /**
+     * @throws Exception\PriceNotAvailable when no price exists for this context and none
+     *                                     can be derived. Deliberately an exception, not
+     *                                     null: a product that cannot be priced cannot be
+     *                                     sold, and silently returning null makes that a
+     *                                     display bug instead of an error.
+     */
+    public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice;
+
+    /**
+     * Resolves many at once, because a listing page prices a whole page of products and
+     * doing that one variant at a time is how a price lookup becomes N+1. An
+     * implementation backed by price lists or an external service needs this to batch.
+     *
+     * @param iterable<ProductVariant> $variants
+     *
+     * @return iterable<int, ResolvedPrice> keyed by variant id
+     */
+    public function resolveMany(iterable $variants, PriceContext $context): iterable;
+}

@@ -31,3 +31,13 @@ services:
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
 
+
+    # P0 pricing: single currency, VAT-inclusive. Replaced wholesale — not edited — when
+    # per-currency prices, group price lists or validity windows arrive. See docs/pricing.md.
+    ajajaj.pricing.price_resolver:
+        class: Ajajaj\Pricing\Price\VariantPriceResolver
+        arguments:
+            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+            $taxRate: '%env(float:AJAJAJ_DEFAULT_TAX_RATE)%'
+    Ajajaj\Pricing\Price\PriceResolver:
+        alias: ajajaj.pricing.price_resolver
