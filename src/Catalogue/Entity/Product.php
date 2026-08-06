@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Entity;
 
 use Ajajaj\Catalogue\Exception\ProductWithoutVariant;
+use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
-use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * A product is what the catalogue is about; a {@see ProductVariant} is what is actually
@@ -22,6 +24,12 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product')]
+// Validated in PHP before the write, not left to the unique index. A generated code can
+// collide with one a merchant or an import supplied — the sequence behind the generator
+// counts on its own and never inspects this table — and the difference between the two
+// mechanisms is what an admin sees: a named field with a message they can act on, versus
+// SQLSTATE[23505] from the driver. The index stays as the last line of defence.
+#[UniqueEntity(fields: ['code'], message: 'A product with code "{{ value }}" already exists.')]
 class Product
 {
     use IdentifiableEntity;
@@ -32,6 +40,13 @@ class Product
      * short numeric values.
      */
     #[ORM\Column(length: 64, unique: true)]
+    #[Assert\NotBlank(message: 'A product needs a code.')]
+    #[Assert\Length(max: 64)]
+    // Letters, digits, underscore and hyphen — the same shape Sylius allows. Deliberately
+    // permissive: codes arrive from suppliers and other systems, and rejecting an
+    // upstream format we merely dislike would block an import for no benefit. What it
+    // does exclude is whitespace and punctuation that would break a URL or a CSV.
+    #[Assert\Regex(pattern: '/^[\w-]+$/', message: 'A code may contain only letters, digits, underscores and hyphens.')]
     private string $code;
 
     /**
@@ -43,6 +58,7 @@ class Product
         cascade: ['persist', 'remove'],
         orphanRemoval: true,
     )]
+    #[Assert\Valid]
     private Collection $variants;
 
     /**
@@ -55,6 +71,10 @@ class Product
         orphanRemoval: true,
         indexBy: 'locale',
     )]
+    // Validation does not cross a relation on its own: without Valid, an unusable slug on
+    // a translation makes the product look fine, and the failure surfaces later as a
+    // broken URL rather than a rejected write.
+    #[Assert\Valid]
     private Collection $translations;
 
     /**

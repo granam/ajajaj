@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Tests\Catalogue\Entity;
+
+use Ajajaj\Catalogue\Entity\Money;
+use Ajajaj\Catalogue\Entity\Product;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+
+final class ProductValidationTest extends KernelTestCase
+{
+    private function validator(): ValidatorInterface
+    {
+        return self::getContainer()->get(ValidatorInterface::class);
+    }
+
+    #[Test]
+    public function a_well_formed_product_has_nothing_to_complain_about(): void
+    {
+        self::bootKernel();
+
+        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem');
+
+        self::assertCount(0, $this->validator()->validate($product));
+    }
+
+    /**
+     * The case that made this necessary: the code sequence counts on its own and never
+     * looks at the table, so a generated value can land on one an import already used.
+     * Caught here it is a named field with a message; left to the index it is
+     * SQLSTATE[23505] from the driver, which an admin cannot act on.
+     */
+    #[Test]
+    public function it_reports_a_duplicate_code_as_a_validation_error_not_a_database_error(): void
+    {
+        self::bootKernel();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $existing = new Product('1560', new Money(47000, 'CZK'));
+        $entityManager->persist($existing);
+        $entityManager->flush();
+
+        $duplicate = new Product('1560', new Money(9900, 'CZK'));
+
+        $violations = $this->validator()->validate($duplicate);
+
+        self::assertGreaterThan(0, \count($violations));
+        self::assertStringContainsString('already exists', (string) $violations->get(0)->getMessage());
+    }
+
+    #[Test]
+    #[DataProvider('provideUnacceptableCodes')]
+    public function it_rejects_a_code_that_would_break_a_url_or_a_csv(string $code): void
+    {
+        self::bootKernel();
+
+        $product = new Product($code, new Money(47000, 'CZK'));
+
+        self::assertGreaterThan(0, \count($this->validator()->validate($product)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideUnacceptableCodes(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'whitespace' => ['16 24'];
+        yield 'slash' => ['16/24'];
+        yield 'comma' => ['16,24'];
+        yield 'too long' => [\str_repeat('x', 65)];
+    }
+
+    /**
+     * Deliberately permissive: codes arrive from suppliers and other systems, and
+     * rejecting a format we merely dislike would block an import for no benefit.
+     */
+    #[Test]
+    #[DataProvider('provideAcceptableCodes')]
+    public function it_accepts_the_shapes_real_suppliers_use(string $code): void
+    {
+        self::bootKernel();
+
+        $product = new Product($code, new Money(47000, 'CZK'));
+        $product->translate('cs', 'Název', 'nazev');
+
+        self::assertCount(0, $this->validator()->validate($product));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideAcceptableCodes(): iterable
+    {
+        yield 'numeric' => ['1560'];
+        yield 'generated' => ['000001'];
+        yield 'hyphenated' => ['ACME-50ML'];
+        yield 'underscored' => ['ACME_VITAL'];
+    }
+
+    #[Test]
+    public function it_rejects_a_slug_that_is_not_url_shaped(): void
+    {
+        self::bootKernel();
+
+        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product->translate('cs', 'Kolagenový krém', 'Kolagenový Krém');
+
+        self::assertGreaterThan(0, \count($this->validator()->validate($product)));
+    }
+}

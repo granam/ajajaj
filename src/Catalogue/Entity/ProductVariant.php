@@ -6,6 +6,8 @@ namespace Ajajaj\Catalogue\Entity;
 
 use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The sellable unit. Price lives here and nowhere else, which is the rule five of the
@@ -18,6 +20,10 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product_variant')]
+// Same exposure as Product::$code: a variant borrowing the product code, or one supplied
+// by an import, can collide with a generated value. Caught here so the admin gets a field
+// and a message rather than a driver exception.
+#[UniqueEntity(fields: ['sku'], message: 'A variant with SKU "{{ value }}" already exists.')]
 class ProductVariant
 {
     use IdentifiableEntity;
@@ -31,6 +37,9 @@ class ProductVariant
      * a warehouse picks, an invoice lines and an import matches.
      */
     #[ORM\Column(length: 64, unique: true)]
+    #[Assert\NotBlank(message: 'A variant needs a SKU.')]
+    #[Assert\Length(max: 64)]
+    #[Assert\Regex(pattern: '/^[\w-]+$/', message: 'A SKU may contain only letters, digits, underscores and hyphens.')]
     private string $sku;
 
     #[ORM\Embedded(class: Money::class)]

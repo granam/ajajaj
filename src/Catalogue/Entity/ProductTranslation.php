@@ -6,6 +6,7 @@ namespace Ajajaj\Catalogue\Entity;
 
 use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Per-locale text for a product. A separate table rather than a JSON column, because
@@ -33,9 +34,16 @@ class ProductTranslation
     private string $locale;
 
     #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'A product needs a name in every locale it is translated into.')]
+    #[Assert\Length(max: 255)]
     private string $name = '';
 
+    // Slug shape is stricter than code: it goes in a URL, so it cannot carry underscores
+    // or uppercase without producing two addresses for one product.
     #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'A product needs a slug in every locale it is translated into.')]
+    #[Assert\Length(max: 255)]
+    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'A slug may contain only lower-case letters, digits and single hyphens.')]
     private string $slug = '';
 
     #[ORM\Column(type: 'text', nullable: true)]
