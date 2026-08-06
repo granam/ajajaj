@@ -74,22 +74,35 @@ evidence, and the evidence is cited there.
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 
-## Pinned dependency: symfony/doctrine-bridge
+## Symfony: LTS only
 
-`composer.json` pins `symfony/doctrine-bridge` to `7.3.*` while the rest of Symfony is 8.1. **This is
-a workaround, not a preference — remove it once `doctrine/dbal` 4.5 is released.**
+**This project tracks Symfony LTS releases, currently 7.4** — bug fixes to November 2028, security
+to November 2029. Do not upgrade to a non-LTS branch, and do not let a Flex recipe or a
+`composer require` quietly pull one in: check `extra.symfony.require` after any dependency change.
 
-From 8.0 onward the bridge's `DoctrineDbalCacheAdapterSchemaListener` calls
-`GenerateSchemaEventArgs::setSchema()`, which `doctrine/orm` guards behind
+The reason is the project's own timeline. This core is meant to be maintained for years and
+eventually deployed by other people; `what-people-say.md` found that **upgrade burden is what kills
+cores**, and that pain concentrates in the framework and extension layers. A branch that loses
+support in a year buys features we do not need at a cost we would keep paying. Symfony 8.1 was the
+initial install and was moved off deliberately.
+
+### Pinned: symfony/doctrine-bridge < 7.4.14
+
+A workaround for an upstream break, not a preference. **Remove it once `doctrine/dbal` 4.5 is
+released.**
+
+From **7.4.14** onward (and throughout 8.x) the bridge's `DoctrineDbalCacheAdapterSchemaListener`
+calls `GenerateSchemaEventArgs::setSchema()`, which `doctrine/orm` guards behind
 `method_exists(Schema::class, 'edit')` — an API its own source comment labels *"unreleased"*. The
 newest published DBAL is 4.4.4 and the guard demands `^4.5`, so **every schema command
-(`doctrine:migrations:diff`, `doctrine:schema:update`) throws before doing any work.**
+(`doctrine:migrations:diff`, `doctrine:schema:update`, `doctrine:schema:validate`) throws before
+doing any work.**
 
-The listener's guard is `method_exists($event, 'setSchema')`, which passes — the method exists, it
-just throws inside. And it fires even with zero DBAL cache adapters registered, so no amount of cache
-configuration avoids it. Upstream tracking: [symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617).
-
-7.3 predates the call entirely, which is why it is the pin.
+Two details that make this hard to diagnose: the listener's own guard is
+`method_exists($event, 'setSchema')`, which *passes* — the method exists, it just throws inside. And
+it fires even with **zero** DBAL cache adapters registered, so no cache configuration avoids it.
+Bisected: 7.4.13 is clean, 7.4.14 is not. Upstream:
+[symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617).
 
 ## Worker mode is not optional context
 

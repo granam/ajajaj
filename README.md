@@ -65,7 +65,9 @@ Decided:
   storefront, the admin UI, mobile, feeds, integrations, an LLM agent — is a client of the same
   API on the same footing. This is what makes the core reusable, and it is the decision most
   easily eroded by one convenient exception. There are no convenient exceptions.
-- **Symfony** as the framework.
+- **Symfony** as the framework, **LTS releases only** — 7.4 today, supported to November 2029.
+  Upgrade burden is what kills cores (`docs/what-people-say.md`), and a branch that loses support in
+  a year buys features we do not need at a cost we would keep paying.
 - **PostgreSQL** as the primary datastore.
 - **FrankenPHP** as the runtime (worker mode; long-lived processes, not per-request boot).
 - **Valkey** for cache, sessions and queues — preferred over Redis for licensing.

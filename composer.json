@@ -10,13 +10,13 @@
         "doctrine/doctrine-bundle": "^3.3",
         "doctrine/doctrine-migrations-bundle": "^3.3",
         "doctrine/orm": "^3.6",
-        "symfony/console": "8.1.*",
-        "symfony/doctrine-bridge": "7.3.*",
-        "symfony/dotenv": "8.1.*",
+        "symfony/console": "7.4.*",
+        "symfony/doctrine-bridge": ">=7.4,<7.4.14",
+        "symfony/dotenv": "7.4.*",
         "symfony/flex": "^2",
-        "symfony/framework-bundle": "8.1.*",
-        "symfony/runtime": "8.1.*",
-        "symfony/yaml": "8.1.*"
+        "symfony/framework-bundle": "7.4.*",
+        "symfony/runtime": "7.4.*",
+        "symfony/yaml": "7.4.*"
     },
     "config": {
         "allow-plugins": {
@@ -67,7 +67,7 @@
     "extra": {
         "symfony": {
             "allow-contrib": false,
-            "require": "8.1.*"
+            "require": "7.4.*"
         }
     }
 }
