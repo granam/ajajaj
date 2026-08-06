@@ -1,16 +1,11 @@
-# API Platform's own routes are mounted under /_platform — not at the root, and not under
-# /api.
+# No global prefix: resources live at the root, because the whole application is the API
+# and /products is unambiguous. A global prefix would push every resource under it, and
+# per-resource routePrefix is additive so it cannot subtract one.
 #
-# The root is ours: this core has no prefix because the whole application *is* the API
-# (README, "URL layout and versioning"), so /products is the product collection and there
-# is nothing to disambiguate it from. The recipe's default also registers its own
-# api_entrypoint at "/", which collided with ours — we currently win only because our
-# controller is registered later, which is a coincidence rather than a decision.
-#
-# What stays here is genuinely API Platform's own: the OpenAPI documentation, the JSON-LD
-# contexts, and its error and validation endpoints. Those are infrastructure rather than
-# resources, so a prefix suits them in a way it does not suit the catalogue.
+# The cost is that API Platform's own infrastructure routes (docs, contexts, errors) also
+# land at the root. They are namespaced enough not to collide — /docs, /contexts,
+# /validation_errors — and moving resources for their sake would be the tail wagging the
+# dog. Watch for a future resource that wants one of those names.
 api_platform:
     resource: .
     type: api_platform
-    prefix: /_platform

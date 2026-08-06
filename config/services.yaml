@@ -58,3 +58,12 @@ services:
         class: Ajajaj\Catalogue\Code\ProductFactory
     Ajajaj\Catalogue\Code\ProductFactory:
         alias: ajajaj.catalogue.product_factory
+
+    ajajaj.catalogue.api.product_provider:
+        class: Ajajaj\Catalogue\Api\ProductProvider
+        arguments:
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
+            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+        tags: [ 'api_platform.state_provider' ]
+    Ajajaj\Catalogue\Api\ProductProvider:
+        alias: ajajaj.catalogue.api.product_provider

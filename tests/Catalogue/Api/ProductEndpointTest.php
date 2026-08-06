@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Tests\Catalogue\Api;
+
+use Ajajaj\Catalogue\Entity\Locale;
+use Ajajaj\Catalogue\Entity\Money;
+use Ajajaj\Catalogue\Entity\Product;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class ProductEndpointTest extends WebTestCase
+{
+    private KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $czech = new Locale('cs', default: true);
+        $entityManager->persist($czech);
+        $entityManager->persist(new Locale('sk', parent: $czech));
+        $entityManager->persist(new Locale('pl'));
+
+        $translated = new Product('1560', new Money(47000, 'CZK'));
+        $translated->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
+        $translated->translate('pl', 'Krem kolagenowy', 'krem-kolagenowy');
+        $entityManager->persist($translated);
+
+        $czechOnly = new Product('1350', new Money(62000, 'CZK'));
+        $czechOnly->translate('cs', 'Liftingový krém', 'liftingovy-krem', 'Popis.');
+        $entityManager->persist($czechOnly);
+
+        $entityManager->flush();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function get(string $uri, array $server = []): array
+    {
+        $this->client->request('GET', $uri, server: $server);
+
+        return \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    #[Test]
+    public function it_publishes_a_product_by_its_merchant_code_not_its_uuid(): void
+    {
+        $product = $this->get('/products/1560');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('1560', $product['code']);
+        self::assertArrayNotHasKey('id', $product);
+    }
+
+    #[Test]
+    public function it_reports_price_in_minor_units_with_its_currency(): void
+    {
+        $product = $this->get('/products/1560');
+
+        self::assertSame(47000, $product['price']);
+        self::assertSame('CZK', $product['currency']);
+        self::assertTrue($product['priceIncludesTax']);
+    }
+
+    #[Test]
+    public function a_fully_translated_product_says_nothing_about_fallback(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl']);
+
+        self::assertSame('Krem kolagenowy', $product['name']);
+        self::assertArrayNotHasKey('fallback', $product);
+    }
+
+    /**
+     * The behaviour that distinguishes this core: every surveyed core falls back
+     * silently, which makes a half-translated catalogue look finished.
+     */
+    #[Test]
+    public function an_untranslated_product_discloses_the_locale_it_fell_back_to(): void
+    {
+        $product = $this->get('/products/1350', ['HTTP_ACCEPT_LANGUAGE' => 'pl']);
+
+        self::assertSame('Liftingový krém', $product['name']);
+        self::assertSame('cs', $product['fallback']['name']);
+    }
+
+    #[Test]
+    public function it_follows_the_parent_locale_before_the_shop_default(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'sk']);
+
+        self::assertSame('Kolagenový krém', $product['name']);
+        self::assertSame('cs', $product['fallback']['name']);
+    }
+
+    #[Test]
+    public function an_unknown_code_is_not_found(): void
+    {
+        $this->client->request('GET', '/products/9999');
+
+        self::assertSame(404, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * A currency the shop does not price in is a request we cannot represent, not a
+     * server fault — the same reasoning as an unsupported API version.
+     */
+    #[Test]
+    public function an_unpriced_currency_is_refused_rather_than_converted(): void
+    {
+        $this->client->request('GET', '/products/1560?currency=EUR');
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+    }
+}
