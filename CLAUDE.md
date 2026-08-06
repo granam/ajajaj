@@ -74,6 +74,23 @@ evidence, and the evidence is cited there.
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 
+## Pinned dependency: symfony/doctrine-bridge
+
+`composer.json` pins `symfony/doctrine-bridge` to `7.3.*` while the rest of Symfony is 8.1. **This is
+a workaround, not a preference — remove it once `doctrine/dbal` 4.5 is released.**
+
+From 8.0 onward the bridge's `DoctrineDbalCacheAdapterSchemaListener` calls
+`GenerateSchemaEventArgs::setSchema()`, which `doctrine/orm` guards behind
+`method_exists(Schema::class, 'edit')` — an API its own source comment labels *"unreleased"*. The
+newest published DBAL is 4.4.4 and the guard demands `^4.5`, so **every schema command
+(`doctrine:migrations:diff`, `doctrine:schema:update`) throws before doing any work.**
+
+The listener's guard is `method_exists($event, 'setSchema')`, which passes — the method exists, it
+just throws inside. And it fires even with zero DBAL cache adapters registered, so no amount of cache
+configuration avoids it. Upstream tracking: [symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617).
+
+7.3 predates the call entirely, which is why it is the pin.
+
 ## Worker mode is not optional context
 
 Production runs FrankenPHP in worker mode: **the kernel boots once and stays resident**. Anything

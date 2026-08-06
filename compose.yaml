@@ -91,7 +91,9 @@ services:
         image: axllent/mailpit:latest
         restart: unless-stopped
 
+
 volumes:
     postgres-data: ~
     valkey-data: ~
     opensearch-data: ~
+
