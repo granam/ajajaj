@@ -31,7 +31,10 @@ final readonly class Money
         #[ORM\Column(length: 3)]
         public string $currency,
     ) {
-        if ($currency !== \strtoupper($currency) || \strlen($currency) !== 3) {
+        // Matched against A-Z explicitly rather than checked with strtoupper()/strlen():
+        // both are byte-based, and "Kč" is three bytes of two characters, so it passes a
+        // naive length check and is unchanged by an ASCII upper-casing.
+        if (\preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
             throw new InvalidCurrency($currency);
         }
     }

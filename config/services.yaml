@@ -30,3 +30,13 @@ services:
             - { name: kernel.event_listener, event: kernel.exception }
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
+
+    ajajaj.catalogue.command.load_fixtures:
+        class: Ajajaj\Catalogue\Command\LoadFixturesCommand
+        arguments:
+            $loader: '@doctrine.fixtures.loader'
+            $environment: '%kernel.environment%'
+        tags:
+            - { name: console.command }
+    Ajajaj\Catalogue\Command\LoadFixturesCommand:
+        alias: ajajaj.catalogue.command.load_fixtures

@@ -16,3 +16,10 @@
 /public/build/
 /.phpunit.cache
 /phpunit.xml
+/phpunit.dist.xml.bak
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/phpunit.dist.xml.bak
+/.phpunit.cache/
+###< phpunit/phpunit ###

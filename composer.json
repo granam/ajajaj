@@ -69,5 +69,12 @@
             "allow-contrib": false,
             "require": "7.4.*"
         }
+    },
+    "require-dev": {
+        "dama/doctrine-test-bundle": "^8.6",
+        "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "phpunit/phpunit": "^13.2",
+        "symfony/phpunit-bridge": "7.4.*",
+        "zenstruck/foundry": "^2.11"
     }
 }

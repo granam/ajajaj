@@ -104,6 +104,32 @@ it fires even with **zero** DBAL cache adapters registered, so no cache configur
 Bisected: 7.4.13 is clean, 7.4.14 is not. Upstream:
 [symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617).
 
+## Tests and fixtures
+
+```bash
+make test        # phpunit
+make fixtures    # purge and reload the development catalogue
+make migrate     # run migrations
+```
+
+The stack is the usual Symfony one: **PHPUnit + Foundry factories + DAMA
+DoctrineTestBundle**, with fixtures loaded through a console command.
+
+**The schema is built once, in `tests/bootstrap.php`, not per test.** DAMA wraps every test in a
+transaction and rolls it back, so each test still sees a clean database without paying for a rebuild.
+Bootstrap runs **migrations**, not `schema:create` — a migration that only works against a freshly
+generated schema is one that fails on deploy, and running them here is what catches that.
+
+Fixtures live in `src/<Module>/DataFixtures/` and load via **`ajajaj:fixtures:load`**, which wraps
+`doctrine:fixtures:load` for one reason: **it refuses to run outside dev and test.** Fixtures purge
+every table, and the distance between a development database and production is one mistyped
+`APP_ENV`.
+
+Factories (`tests/Factory/`) are for tests; fixtures are for a browsable dev catalogue. The fixture
+data is deliberately shaped like the real shop — Czech names, CZK minor units, the shop's numeric
+product codes — and **one product is half-translated on purpose**, so the locale-fallback path is
+visible just by opening the API.
+
 ## Worker mode is not optional context
 
 Production runs FrankenPHP in worker mode: **the kernel boots once and stays resident**. Anything

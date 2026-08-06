@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -79,6 +79,16 @@ var:
 
 bash:
 	./bin/docker-bash
+
+test:
+	./bin/php vendor/bin/phpunit
+
+migrate:
+	./bin/sf doctrine:migrations:migrate --no-interaction
+
+# Purges and reloads the development catalogue. Refuses to run outside dev/test.
+fixtures:
+	./bin/sf ajajaj:fixtures:load
 
 static: static-only
 

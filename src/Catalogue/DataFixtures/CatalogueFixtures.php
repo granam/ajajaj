@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Catalogue\DataFixtures;
+
+use Ajajaj\Catalogue\Entity\Money;
+use Ajajaj\Catalogue\Entity\Product;
+use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Persistence\ObjectManager;
+
+/**
+ * Development catalogue, shaped like the shop we must replace rather than like generic
+ * demo data: Czech names, CZK prices in minor units, product codes in the shop's own
+ * numeric style, and one deliberately half-translated product so the locale-fallback
+ * path is exercised by simply opening the API.
+ */
+final class CatalogueFixtures extends Fixture
+{
+    /**
+     * @var list<array{code: string, price: int, cs: array{0: string, 1: string, 2: string}, pl?: array{0: string, 1: string}}>
+     */
+    private const array PRODUCTS = [
+        [
+            'code' => '1560',
+            'price' => 47000,
+            'cs' => ['ACME Collagen Peptide Cream', 'acme-collagen-peptide-cream', 'Hutný noční krém s kolagenem pro unavenou pleť.'],
+            'pl' => ['ACME Krem kolagenowy z peptydami', 'acme-krem-kolagenowy-peptydy'],
+        ],
+        [
+            'code' => '1350',
+            'price' => 62000,
+            'cs' => ['BRIGHTFERN Lifting Cream', 'brightfern-lifting-cream', 'Lehký denní krém, který pleť vypne a zpevní.'],
+        ],
+        [
+            'code' => '1720',
+            'price' => 31500,
+            'cs' => ['CALMWELL Vital Day Cream', 'calmwell-vital-day-cream', 'Zklidňující krém pro citlivou pleť na celý den.'],
+        ],
+    ];
+
+    public function load(ObjectManager $manager): void
+    {
+        foreach (self::PRODUCTS as $definition) {
+            $product = new Product($definition['code'], new Money($definition['price'], 'CZK'));
+
+            [$name, $slug, $description] = $definition['cs'];
+            $product->translate('cs', $name, $slug, $description);
+
+            // Deliberately partial: only one product carries Polish, and it carries no
+            // Polish description. That is what makes the fallback visible in a response.
+            if (isset($definition['pl'])) {
+                [$polishName, $polishSlug] = $definition['pl'];
+                $product->translate('pl', $polishName, $polishSlug);
+            }
+
+            $manager->persist($product);
+        }
+
+        $manager->flush();
+    }
+}
