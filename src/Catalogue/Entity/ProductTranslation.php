@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
+use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -21,10 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'locale_slug', columns: ['locale', 'slug'])]
 class ProductTranslation
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column]
-    private ?int $id = null;
+    use IdentifiableEntity;
 
     #[ORM\ManyToOne(targetEntity: Product::class, inversedBy: 'translations')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -47,11 +45,7 @@ class ProductTranslation
     {
         $this->product = $product;
         $this->locale = $locale;
-    }
-
-    public function getId(): ?int
-    {
-        return $this->id;
+        $this->createdAt = new \DateTimeImmutable();
     }
 
     public function getProduct(): Product

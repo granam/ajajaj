@@ -7,6 +7,7 @@ namespace Ajajaj\Catalogue\Entity;
 use Ajajaj\Catalogue\Exception\ProductWithoutVariant;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -23,10 +24,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'product')]
 class Product
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column]
-    private ?int $id = null;
+    use IdentifiableEntity;
 
     /**
      * The merchant-facing identifier, stable across renames and the key an import
@@ -67,15 +65,11 @@ class Product
     public function __construct(string $code, Money $price)
     {
         $this->code = $code;
+        $this->createdAt = new \DateTimeImmutable();
         $this->variants = new ArrayCollection();
         $this->translations = new ArrayCollection();
 
         $this->variants->add(new ProductVariant($this, $code, $price));
-    }
-
-    public function getId(): ?int
-    {
-        return $this->id;
     }
 
     public function getCode(): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
+use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -19,10 +20,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'product_variant')]
 class ProductVariant
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column]
-    private ?int $id = null;
+    use IdentifiableEntity;
 
     #[ORM\ManyToOne(targetEntity: Product::class, inversedBy: 'variants')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -42,12 +40,8 @@ class ProductVariant
     {
         $this->product = $product;
         $this->sku = $sku;
+        $this->createdAt = new \DateTimeImmutable();
         $this->price = $price;
-    }
-
-    public function getId(): ?int
-    {
-        return $this->id;
     }
 
     public function getProduct(): Product
