@@ -1,0 +1,13 @@
+# Test-only aliases. Symfony inlines private services when it compiles the container, so
+# a test that fetches one by id gets ServiceNotFoundException. Making them public *in
+# production* to suit tests would be the wrong trade — this file keeps that to the test
+# environment.
+services:
+    Ajajaj\Catalogue\Translation\TranslationResolver: '@ajajaj.catalogue.translation_resolver'
+    test.ajajaj.catalogue.translation_resolver:
+        alias: ajajaj.catalogue.translation_resolver
+        public: true
+    Ajajaj\Pricing\Price\PriceResolver: '@ajajaj.pricing.price_resolver'
+    test.ajajaj.pricing.price_resolver:
+        alias: ajajaj.pricing.price_resolver
+        public: true

@@ -41,3 +41,10 @@ services:
             $taxRate: '%env(float:AJAJAJ_DEFAULT_TAX_RATE)%'
     Ajajaj\Pricing\Price\PriceResolver:
         alias: ajajaj.pricing.price_resolver
+
+    ajajaj.catalogue.translation_resolver:
+        class: Ajajaj\Catalogue\Translation\LocaleChainTranslationResolver
+        arguments:
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
+    Ajajaj\Catalogue\Translation\TranslationResolver:
+        alias: ajajaj.catalogue.translation_resolver

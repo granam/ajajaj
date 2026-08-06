@@ -7,6 +7,7 @@ namespace Ajajaj\Catalogue\DataFixtures;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 use Doctrine\Persistence\ObjectManager;
 
 /**
@@ -15,8 +16,16 @@ use Doctrine\Persistence\ObjectManager;
  * numeric style, and one deliberately half-translated product so the locale-fallback
  * path is exercised by simply opening the API.
  */
-final class CatalogueFixtures extends Fixture
+final class CatalogueFixtures extends Fixture implements DependentFixtureInterface
 {
+    /**
+     * @return list<class-string>
+     */
+    public function getDependencies(): array
+    {
+        return [LocaleFixtures::class];
+    }
+
     /**
      * @var list<array{code: string, price: int, cs: array{0: string, 1: string, 2: string}, pl?: array{0: string, 1: string}}>
      */
