@@ -61,15 +61,22 @@ class Product
      * A product always has at least one variant, created here rather than left to the
      * caller. Without this the API can return a product with no price, and every
      * consumer needs a null check for a state that should not exist.
+     *
+     * The code is required here and generated *outside* — see ProductFactory. An entity
+     * that reached for a sequence in its own constructor would need a database
+     * connection, which is exactly the persistence leak the interface-first rule exists
+     * to prevent.
      */
-    public function __construct(string $code, Money $price)
+    public function __construct(string $code, Money $price, ?string $sku = null)
     {
         $this->code = $code;
         $this->createdAt = new \DateTimeImmutable();
         $this->variants = new ArrayCollection();
         $this->translations = new ArrayCollection();
 
-        $this->variants->add(new ProductVariant($this, $code, $price));
+        // Falls back to the product code so a single-variant product has one obvious
+        // identifier rather than two. A deliberately added variant always names its own.
+        $this->variants->add(new ProductVariant($this, $sku ?? $code, $price));
     }
 
     public function getCode(): string

@@ -48,3 +48,13 @@ services:
             $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
     Ajajaj\Catalogue\Translation\TranslationResolver:
         alias: ajajaj.catalogue.translation_resolver
+
+    ajajaj.catalogue.code_generator:
+        class: Ajajaj\Catalogue\Code\SequenceCodeGenerator
+    Ajajaj\Catalogue\Code\CodeGenerator:
+        alias: ajajaj.catalogue.code_generator
+
+    ajajaj.catalogue.product_factory:
+        class: Ajajaj\Catalogue\Code\ProductFactory
+    Ajajaj\Catalogue\Code\ProductFactory:
+        alias: ajajaj.catalogue.product_factory

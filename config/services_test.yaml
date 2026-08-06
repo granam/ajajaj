@@ -11,3 +11,7 @@ services:
     test.ajajaj.pricing.price_resolver:
         alias: ajajaj.pricing.price_resolver
         public: true
+    test.ajajaj.catalogue.product_factory:
+        alias: ajajaj.catalogue.product_factory
+        public: true
+    Doctrine\DBAL\Connection: '@doctrine.dbal.default_connection'
