@@ -426,6 +426,14 @@ query from the category and omit that facet from the sidebar so it cannot self-f
 
 ## Prices in the index: avoid the field matrix
 
+> **Sharpened by the pricing analysis** ([pricing.md](pricing.md)): the problem is not only that
+> Shopware's matrix is slow — it is that **a rules-engine pricing model cannot be fully represented
+> in an index at all**. Medusa indexes raw amounts rather than resolved ones; Spree indexes only the
+> lowest price. Only Shopware materialises the resolved matrix, and it needs a `max_rule_prices`
+> guard to stop it exploding. The consequence for us: **choose a small indexable dimension set
+> (currency × customer group) and accept that anything outside it cannot be sorted or
+> range-filtered.**
+
 Shopware flattens the price matrix into **dynamic fields per (price-rule × currency × tax-state)**,
 then resolves one per request with a **painless script**. The cardinality explodes, and every price
 filter, sort and range aggregation runs a script — unprofilable and slow.

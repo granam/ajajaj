@@ -256,6 +256,20 @@ which forced a second unsafe tier to exist alongside it. So: **one tier, sanctio
 capable.** A seam that can add a column removes the reason to reach around it — and "can a plugin get
 a new field into a list response" becomes a design test we can apply now, long before an admin exists.
 
+## Pricing constraints that land in P0
+
+From [pricing.md](pricing.md), where the reasoning and evidence are. Both are schema decisions, which
+is why they cannot wait for the pricing module proper:
+
+- **Price history is an EU legal requirement, not a feature.** Omnibus requires showing the lowest
+  price of the previous 30 days when advertising a discount. It is an append-only table, cheap now
+  and awkward to backfill. Two of the cores that have it retrofitted it *around destructive price
+  writes* — a mistake we avoid by computing prices at read time and never mutating a price column.
+- **Whether one price row can serve several customer groups decides the unique constraint.** Medusa's
+  rule engine is AND-only, so "group A or group B" means duplicating rows; Spree supports `any`
+  semantics with merchant-controlled ordering. That choice shapes the price table's unique index, so
+  it must be made before the first pricing migration rather than discovered by it.
+
 ## Decisions the source study forced early
 
 Two things turn out to be cheaper to decide now than to change later, both from
