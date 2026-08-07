@@ -167,12 +167,17 @@ says which, but Symfony only reads docblocks when **both** `phpstan/phpdoc-parse
 `phpdocumentor/type-resolver` are installed — one without the other silently registers no extractor.
 Both are now required dependencies, and the generated schema is correct from the docblock alone.
 
-**A separate reason to still override some properties.** From a docblock the generator emits OpenAPI
-3.1's `type: ["object","null"]`, and `league/openapi-psr7-validator` is a JSON Schema draft-4
-implementation that cannot read a type array — it fails with the nonsense
-`expected 'array, null', but 'array' given`. Where the contract test must check a nullable non-scalar,
-write 3.0's `nullable: true` form via `#[ApiProperty(openapiContext: ...)]`. Revisit when that
-validator supports 3.1.
+**Clear the test cache after installing anything that changes schema generation.** The compiled
+container caches which extractors exist, so `var/cache/test` built before those two packages were
+added kept publishing the old `array` schema — and the contract test failed with the misleading
+`expected 'array, null', but 'array' given` long after the code was correct. `rm -rf var/cache/test`,
+not just `cache:clear`, which does not always evict a container compiled against a different
+dependency set.
+
+No `#[ApiProperty(openapiContext: ...)]` override is needed for this: the generated 3.1 schema is
+correct and `league/openapi-psr7-validator` reads it fine. An earlier note here claimed that
+validator could not handle `type: ["object","null"]` — that was wrong, and the stale cache was the
+whole cause.
 
 Documentation is generated, so it *looks* maintained even when it has stopped matching the code.
 That happened three times here: `/docs.json` became unreachable when the formats were narrowed, the

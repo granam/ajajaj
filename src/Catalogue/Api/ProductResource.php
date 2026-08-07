@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
@@ -100,23 +99,12 @@ final readonly class ProductResource
          * PropertyInfo that this is a map rather than a list. PHP's own `array` type
          * cannot express the difference, which is why the docblock is load-bearing here.
          *
-         * The override remains for a *second*, unrelated reason: from the docblock the
-         * generator emits OpenAPI 3.1's `type: ["object","null"]`, and
-         * league/openapi-psr7-validator is a JSON Schema draft-4 implementation that
-         * cannot read a type array — it reports the nonsense `expected 'array, null',
-         * but 'array' given`. Writing 3.0's `nullable` form keeps the contract test able
-         * to check this field. Revisit when that validator supports 3.1.
+         * No openapiContext override is needed: the published schema is correct 3.1, and
+         * the contract test down-converts its own copy for a validator that only reads
+         * draft-4 (tests/Api/OpenApi31ToDraft4.php).
          *
          * @var array<string, string>|null
          */
-        #[ApiProperty(
-            openapiContext: [
-                'type' => 'object',
-                'nullable' => true,
-                'additionalProperties' => ['type' => 'string'],
-                'example' => ['name' => 'cs', 'slug' => 'cs', 'description' => 'cs'],
-            ],
-        )]
         public ?array $fallback = null,
     ) {
     }

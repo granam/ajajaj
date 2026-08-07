@@ -58,11 +58,15 @@ final class ApiMatchesDocumentationTest extends WebTestCase
 
     private function validateResponseAgainstSpec(string $method, string $path, Response $response): void
     {
+        // The response is converted to PSR-7 *before* the spec is fetched: fetching it
+        // issues another request through the same client, which replaces the client's
+        // current response — so doing it the other way round silently validates the
+        // OpenAPI document against the Product schema and fails for the wrong reason.
+        $psrResponse = (new PsrHttpFactory())->createResponse($response);
+
         $validator = (new ValidatorBuilder())
             ->fromJson($this->publishedSpecification())
             ->getResponseValidator();
-
-        $psrResponse = (new PsrHttpFactory())->createResponse($response);
 
         // The library reports "body does not match schema" and puts the useful part —
         // which field, and how — in the cause chain. Unwrapping it here is the difference
