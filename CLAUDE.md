@@ -73,6 +73,9 @@ evidence, and the evidence is cited there.
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
+| One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
+| Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
+| Scope belongs to the **role assignment**, not the permission | [docs/auth.md](docs/auth.md) |
 
 ## Symfony: LTS only
 

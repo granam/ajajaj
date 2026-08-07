@@ -1,0 +1,193 @@
+# Authentication and authorization
+
+Surveyed seven cores in `reference/` — Vendure, Shopware, Medusa, Saleor, Spree, Sylius,
+WooCommerce — plus a Symfony booking application the author works on, the closest working
+analogue (API-first Symfony, JWT, in production). This records what they agree on, what each got
+wrong, and what we take.
+
+Auth is the least reversible decision in this project. A permission vocabulary published to
+plugins is a contract, and scope retrofitted into a permission model is the expensive kind of
+change. Hence a document before code.
+
+## What the cores agree on
+
+Six of seven name permissions **`resource:operation`** — Shopware `order:read`, Medusa
+`product:read`, Saleor `product.manage_products`, Vendure `ReadProduct`, WooCommerce
+`edit_products`. Only Sylius has no vocabulary at all.
+
+All of them split the same way: **the permission vocabulary is code, the role → permission
+mapping is data.** Admins compose roles at runtime; nobody invents permission names at
+runtime.
+
+Three cores independently reached the same answer for multi-store — **scope the role
+assignment, not the permission**: Vendure `Role ↔ Channel`, Saleor `Group.channels` plus an
+explicit `restricted_access_to_channels` flag, Spree `RoleUser.store_id`. Three independent
+arrivals is the strongest signal in the survey.
+
+Everyone checks permissions **declaratively at the transport boundary** — a decorator,
+route attribute, or middleware — never `if (canDo())` scattered through services.
+
+And everyone has a super-admin bypass. Medusa's is the cleanest: a wildcard policy `*:*`,
+an ordinary row rather than a branch in the checker.
+
+## Decisions
+
+### Identity: one credential entity, two profiles
+
+```
+User        credentials, roles          ← the only thing that authenticates
+ ↑ 1:1       ↑ 1:1
+AdminUser   Customer                    ← who someone is, in the business
+              └── may exist with no User at all (guest checkout)
+```
+
+Vendure's shape. One authentication path and one place to revoke, while an admin and a
+shopper stay different things in the type system.
+
+**Not one shared table.** Saleor puts staff and customers in one `User` with an `is_staff`
+flag, and now needs this to answer "who is a customer" (`saleor/account/models.py:131`):
+
+```python
+Q(is_staff=False) | (Q(is_staff=True) & (Exists(orders.filter(user_id=OuterRef("pk")))))
+```
+
+That query exists solely to undo the conflation. WooCommerce has the same problem with a
+worse blast radius — customer rows sit beside site administrators.
+
+**Not two fully separate credential entities** either (Sylius, Shopware), which duplicates
+password reset, 2FA, lockout and token issuance twice and lets the two implementations
+drift.
+
+`Customer` without a `User` is the important case: guest checkout is the normal path for a
+Czech e-shop, and a model that demands a credential row to hold an order forces a fake one.
+
+### Permissions: `module.resource:operation`, generated
+
+```
+catalogue.product:read       pricing.price_list:write     order.order:read
+catalogue.product:write      pricing.price_list:read      order.order:write
+catalogue.product:delete     *:read                       *:*
+```
+
+Generated from a resource list × verb list, not hand-invented, so the vocabulary cannot
+drift in naming. The `module.` prefix matches our service-ID convention
+(`ajajaj.<module>.<thing>`) so a permission and the service enforcing it read alike.
+
+Wildcards are ordinary permissions, per Medusa: `*:*` is super-admin, `catalogue.product:*`
+is "everything to products", `*:read` is a reporting account. No special case in the checker.
+
+**Deliberately avoided: the coarse/fine overlap.** Vendure has both `ReadCatalog` and
+`ReadProduct`, so every resolver must remember to accept either; forgetting one silently
+over- or under-restricts. One granularity, generated.
+
+### Permissions are code, roles are data
+
+A permission is a constant. A `Role` is a row: a set of permissions and (later) a set of
+scopes.
+
+Adding a permission must not require a migration. Saleor pays a Django migration per
+permission — `0003_add_manage_taxes_permission`, `0168_order_bulk_permission`,
+`0039_remove_manage_apps_permission`. Shopware pays a backfill migration per privilege, and
+has a whole genre of them for privileges the admin UI forgot
+(`Migration1779440795AddMissingAdministrationReadPrivileges`).
+
+Vendure's `PermissionDefinition` is the answer, and it matters more here than there because
+plugins are this project's whole point: a plugin declares its permissions in code and they
+merge into the vocabulary at boot. `CrudPermissionDefinition('Wishlist')` generates all four.
+
+### Role grouping belongs on the server
+
+Shopware models roles only in the admin JavaScript: rendering one read-only order page needs
+~35 privileges listed by hand in `sw-order/acl/index.js`, including incidental reads
+(`salutation:read`, `currency:read`) the page happens to join. Every new join is a potential
+missing-privilege bug.
+
+Role templates are server-side data here.
+
+### Roles are resolved server-side, per session — never read from the token
+
+Medusa reads roles from the JWT's `app_metadata.roles`, so **revoking a role does nothing
+until the token expires**. Vendure keeps a server-side session with a session cache:
+revocable *and* fast.
+
+We take Vendure's shape. The flattened permission set is computed once per session and
+cached, not rebuilt per request — Spree rebuilds every granted permission set's rules on
+every request, and Saleor's `effective_permissions` memoizes per instance only, so both pay
+per-request cost that scales with how much a user is allowed to do.
+
+### Scope is designed in now, implemented later
+
+There is one shop today. The shop needs PL and DE, and the survey's clearest lesson is
+that scope retrofitted into a permission model is the expensive change — so `Role` carries
+a scope dimension from the first migration, empty meaning unrestricted.
+
+Scope applies to the **role assignment**, not the permission: "manage products, in the
+Polish store" is a row, not a code change.
+
+The counter-example is local. That booking application needs exactly this and expresses it as
+**hundreds of hand-written `security:` expressions**, most of them `is_granted('ROLE_ADMIN')` — in
+both quote styles, so even the literal drifted. The recurring shape is:
+
+```php
+security: 'is_granted("ROLE_ADMIN") or (is_granted("ROLE_MANAGER") and is_granted("CAN_ACCESS_STORE", object.store))'
+```
+
+Store scoping works there — `CanAccessStoreVoter` is sound — but the policy is compiled into
+string literals, so a new role means finding and editing every one of them. There is even a
+`NO_ONE` pseudo-role to disable an operation, because "nobody" cannot be said declaratively.
+
+That is the outcome this design exists to avoid: **an endpoint never names a role.** It
+names a permission; which roles hold it is data.
+
+## How a check looks
+
+```php
+#[RequiresPermission(Permission::CatalogueProductWrite)]
+```
+
+One voter translates a permission into the session's flattened set and, when a subject is
+given, its scope. Endpoints do not mention roles, and adding a role is a database row.
+
+## Enforcement beyond the boundary
+
+A route attribute only guards the route. Two of the surveyed cores go further and both are
+worth copying:
+
+- **Shopware validates permission strings statically** — PHPStan rules
+  (`AclValidPermissionsInRouteAttributesRule`) prove every permission named in an attribute
+  exists. The right mitigation for stringly-typed permissions.
+- **Shopware also authorizes at the data layer** — `AclWriteValidator` and, more
+  interestingly, `AclCriteriaValidator`, which checks the fields a *query* references so
+  data cannot leak through association traversal. Relevant to us directly: our `Criteria`
+  object is exactly such a surface.
+
+## The pipeline needs a viewer
+
+`PipelineContext` carries `criteria`, `locale`, `currency` — no viewer. But "a plugin
+narrows the catalogue for a customer group at Resolve" was the motivating example for
+Build-stage hooks (`docs/pipeline-hooks.md`), and it cannot be written today.
+
+Auth is therefore not a bolt-on: the context must carry who is asking, and the cache key
+must include it. A response computed for an admin must never be served to an anonymous
+visitor.
+
+## Known unsolved: ownership
+
+Vendure's `Permission.Owner`, Saleor's `authorization_filters.owner` and Spree's token
+blocks all address the same thing — unauthenticated-but-entitled access to your own cart or
+order — and **all three implement it ad hoc per resource**. Saleor's own source concedes
+ownership "needs to be defined individually in each case".
+
+Nobody has a declarative answer. This will matter at guest checkout, not before, and is
+recorded here so it is a known gap rather than a surprise.
+
+## Mechanism
+
+Symfony's authorization model is **roles-only**: `is_granted()` takes an attribute string,
+and there is no native permission or scope concept. Everything above sits on top via a
+voter. There is no built-in JWT either — `LexikJWTAuthenticationBundle` remains the standard
+and is what that booking application uses.
+
+Token lifetimes, per the two cores that publish them: Shopware `PT10M` access / `P1W`
+refresh, Saleor 5 minutes / 30 days. A short access token with a refresh flow is the
+consensus; Sylius and Vendure ship no refresh in core.
