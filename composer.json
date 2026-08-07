@@ -77,9 +77,12 @@
     "require-dev": {
         "dama/doctrine-test-bundle": "^8.6",
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "league/openapi-psr7-validator": "^0.24.0",
+        "nyholm/psr7": "^1.8",
         "phpunit/phpunit": "^13.2",
         "symfony/browser-kit": "7.4.*",
         "symfony/phpunit-bridge": "7.4.*",
+        "symfony/psr-http-message-bridge": "7.4.*",
         "zenstruck/foundry": "^2.11"
     }
 }

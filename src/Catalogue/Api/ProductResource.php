@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
@@ -94,8 +95,20 @@ final readonly class ProductResource
          * fields that did. Every core surveyed falls back silently, which makes a
          * half-translated catalogue look finished — see docs/product-model.md.
          *
+         * Declared with an explicit object schema: a PHP associative array serialises to
+         * a JSON *object*, but the schema generator sees `array` and publishes a list of
+         * strings. A client generated from that spec would expect ["cs"] and receive
+         * {"name":"cs"} — which the contract test caught.
+         *
          * @var array<string, string>|null
          */
+        #[ApiProperty(
+            openapiContext: [
+                'type' => ['object', 'null'],
+                'additionalProperties' => ['type' => 'string'],
+                'example' => ['name' => 'cs', 'slug' => 'cs', 'description' => 'cs'],
+            ],
+        )]
         public ?array $fallback = null,
     ) {
     }

@@ -151,9 +151,21 @@ describes the public contract because the DTO *is* the public contract.
 Prefer the per-operation form. A global factory that reaches into one endpoint's documentation puts
 the description a long way from the code it describes.
 
-**Assert the documentation in a test.** It is generated, so it looks maintained even when it has
-silently stopped matching the code — which happened here twice: once when `/docs.json` became
-unreachable, once when the provider's parameters were undocumented.
+**Validate real responses against the published spec**, not just that paths exist.
+`ApiMatchesDocumentationTest` fetches `/docs.json` from the running API — never a checked-in copy,
+which could be stale — and validates actual responses field by field with
+`league/openapi-psr7-validator`.
+
+That is a different test from asserting a path is present, and it catches a different failure: a
+weaker check passes while the *schema underneath* is wrong, so a client generated from the spec
+breaks and nothing notices. It found exactly that on its first run — `fallback` was published as an
+array of strings while the API returns an object, because a PHP associative array serialises to a
+JSON object and the schema generator cannot tell the two apart. Any property that is an
+associative array needs an explicit `#[ApiProperty(openapiContext: ...)]`.
+
+Documentation is generated, so it *looks* maintained even when it has stopped matching the code.
+That happened three times here: `/docs.json` became unreachable when the formats were narrowed, the
+provider's parameters went undocumented, and the `fallback` schema was wrong from the start.
 
 `docs_formats` is a **separate list** from `formats`. Narrowing the resource formats silently made
 the documentation unreachable once (`Format "json" is not supported`), so both are named explicitly
