@@ -6,12 +6,9 @@ namespace Ajajaj\Catalogue\Api;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
-// Aliased: ApiPlatform\Metadata and ApiPlatform\OpenApi\Model both define Operation and
-// Parameter, and the two mean different things — one configures the endpoint, the other
-// describes it.
-use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
-use ApiPlatform\OpenApi\Model\Parameter as OpenApiParameter;
-use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
+use ApiPlatform\OpenApi\Model\Operation as OperationModel;
+use ApiPlatform\OpenApi\Model\Parameter as ParameterModel;
+use ApiPlatform\OpenApi\Model\Response as ResponseModel;
 
 /**
  * What a client sees when it asks for a product.
@@ -35,7 +32,7 @@ use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
             // infers the schema from this DTO's constructor, but it cannot see inside
             // ProductProvider — so the currency parameter, the locale negotiation and the
             // 406 would be invisible to a client reading the documentation.
-            openapi: new OpenApiOperation(
+            openapi: new OperationModel(
                 summary: 'One product, in the requested locale and currency.',
                 description: <<<'MARKDOWN'
                     Looked up by the merchant-facing **code** (`1560`), never by internal id.
@@ -51,14 +48,14 @@ use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
                     a converted price is not a price anyone chose to display.
                     MARKDOWN,
                 parameters: [
-                    new OpenApiParameter(
+                    new ParameterModel(
                         name: 'currency',
                         in: 'query',
                         description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
                         required: false,
                         schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
                     ),
-                    new OpenApiParameter(
+                    new ParameterModel(
                         name: 'Accept-Language',
                         in: 'header',
                         description: 'BCP 47 tag, e.g. cs, pl, de-AT. Falls back along the locale chain.',
@@ -67,9 +64,9 @@ use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
                     ),
                 ],
                 responses: [
-                    '200' => new OpenApiResponse(description: 'The product.'),
-                    '404' => new OpenApiResponse(description: 'No product carries this code.'),
-                    '406' => new OpenApiResponse(description: 'The shop does not price in the requested currency.'),
+                    '200' => new ResponseModel(description: 'The product.'),
+                    '404' => new ResponseModel(description: 'No product carries this code.'),
+                    '406' => new ResponseModel(description: 'The shop does not price in the requested currency.'),
                 ],
             ),
             // The dotted service id, not the FQCN: API Platform resolves providers from a

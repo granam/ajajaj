@@ -145,6 +145,9 @@ describes the public contract because the DTO *is* the public contract.
 - **Globally, by decorating `api_platform.openapi.factory`.** Use this only for paths API Platform
   cannot know about at all — a JWT refresh route, a 2FA check, anything served by a plain controller.
 
+  `ApiPlatform\Metadata` and `ApiPlatform\OpenApi\Model` both define `Operation` and `Parameter`,
+  so both must be aliased — see the naming rule below.
+
 Prefer the per-operation form. A global factory that reaches into one endpoint's documentation puts
 the description a long way from the code it describes.
 
@@ -159,6 +162,25 @@ and a test asserts `/docs.json` still describes the catalogue.
 **Defaults that encode decisions taken elsewhere:** `pagination_partial: true` (no `COUNT(*)` unless
 asked — see `docs/core-code-study.md`), and `Accept-Language` in the cache `vary`, without which a
 Polish client can be served a Czech-filled cache entry.
+
+## Aliased imports say which one they are
+
+**When two libraries — or two namespaces of one library — export the same class name, alias *both*
+with a suffix naming the namespace they came from.** Never alias only one and leave the other bare:
+that makes the unqualified name mean "the one I happened to import here", which differs per file.
+
+```php
+use ApiPlatform\Metadata\Operation as OperationMetadata;      // configures the endpoint
+use ApiPlatform\OpenApi\Model\Operation as OperationModel;    // describes it in the docs
+use ApiPlatform\OpenApi\Model\Parameter as ParameterModel;
+```
+
+`Operation` alone answers nothing at a glance; `OperationMetadata` and `OperationModel` answer it
+without scrolling to the imports. The suffix is the **namespace's own word** — `Metadata`, `Model` —
+not an invented label, so it stays obvious where the class actually lives.
+
+The general rule: an alias that names only its library (`OpenApiOperation`) still leaves the *other*
+`Operation` unexplained. Name both halves of a collision, or neither is clear.
 
 ## Entity identity: UUIDv7 from PostgreSQL, plus `created_at`
 

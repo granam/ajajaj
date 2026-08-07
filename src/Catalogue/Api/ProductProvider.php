@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
@@ -37,7 +37,7 @@ final readonly class ProductProvider implements ProviderInterface
     ) {
     }
 
-    public function provide(Operation $operation, array $uriVariables = [], array $context = []): ?ProductResource
+    public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ?ProductResource
     {
         $product = $this->entityManager
             ->getRepository(Product::class)
