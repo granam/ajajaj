@@ -158,10 +158,21 @@ which could be stale — and validates actual responses field by field with
 
 That is a different test from asserting a path is present, and it catches a different failure: a
 weaker check passes while the *schema underneath* is wrong, so a client generated from the spec
-breaks and nothing notices. It found exactly that on its first run — `fallback` was published as an
-array of strings while the API returns an object, because a PHP associative array serialises to a
-JSON object and the schema generator cannot tell the two apart. Any property that is an
-associative array needs an explicit `#[ApiProperty(openapiContext: ...)]`.
+breaks and nothing notices. It found exactly that on its first run: `fallback` was published as an
+array of strings while the API returns an object.
+
+**Why the generator could not tell** — PHP's `array` is both a list and a hash map, so reflection
+alone cannot distinguish `[1,2]` from `['name' => 'cs']`. The `@var array<string, string>` docblock
+says which, but Symfony only reads docblocks when **both** `phpstan/phpdoc-parser` *and*
+`phpdocumentor/type-resolver` are installed — one without the other silently registers no extractor.
+Both are now required dependencies, and the generated schema is correct from the docblock alone.
+
+**A separate reason to still override some properties.** From a docblock the generator emits OpenAPI
+3.1's `type: ["object","null"]`, and `league/openapi-psr7-validator` is a JSON Schema draft-4
+implementation that cannot read a type array — it fails with the nonsense
+`expected 'array, null', but 'array' given`. Where the contract test must check a nullable non-scalar,
+write 3.0's `nullable: true` form via `#[ApiProperty(openapiContext: ...)]`. Revisit when that
+validator supports 3.1.
 
 Documentation is generated, so it *looks* maintained even when it has stopped matching the code.
 That happened three times here: `/docs.json` became unreachable when the formats were narrowed, the

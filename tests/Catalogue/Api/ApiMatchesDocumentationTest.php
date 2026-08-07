@@ -64,8 +64,26 @@ final class ApiMatchesDocumentationTest extends WebTestCase
 
         $psrResponse = (new PsrHttpFactory())->createResponse($response);
 
-        // Throws when the body, its types or a required field disagree with the schema.
-        $validator->validate(new OperationAddress($path, $method), $psrResponse);
+        // The library reports "body does not match schema" and puts the useful part —
+        // which field, and how — in the cause chain. Unwrapping it here is the difference
+        // between a failure someone can fix and one they have to debug.
+        try {
+            $validator->validate(new OperationAddress($path, $method), $psrResponse);
+        } catch (\Throwable $mismatch) {
+            $reasons = [];
+
+            for ($cause = $mismatch; $cause !== null; $cause = $cause->getPrevious()) {
+                $reasons[] = $cause->getMessage();
+            }
+
+            self::fail(\sprintf(
+                "%s %s does not match its published schema:\n  %s\n\nResponse body:\n%s",
+                \strtoupper($method),
+                $path,
+                \implode("\n  ", $reasons),
+                $response->getContent(),
+            ));
+        }
 
         self::assertTrue(true, 'The response matched the published schema.');
     }

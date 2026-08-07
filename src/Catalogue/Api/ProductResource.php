@@ -95,16 +95,24 @@ final readonly class ProductResource
          * fields that did. Every core surveyed falls back silently, which makes a
          * half-translated catalogue look finished — see docs/product-model.md.
          *
-         * Declared with an explicit object schema: a PHP associative array serialises to
-         * a JSON *object*, but the schema generator sees `array` and publishes a list of
-         * strings. A client generated from that spec would expect ["cs"] and receive
-         * {"name":"cs"} — which the contract test caught.
+         * The `@var` above is now genuinely read — phpstan/phpdoc-parser and
+         * phpdocumentor/type-resolver are installed, and together they teach Symfony's
+         * PropertyInfo that this is a map rather than a list. PHP's own `array` type
+         * cannot express the difference, which is why the docblock is load-bearing here.
+         *
+         * The override remains for a *second*, unrelated reason: from the docblock the
+         * generator emits OpenAPI 3.1's `type: ["object","null"]`, and
+         * league/openapi-psr7-validator is a JSON Schema draft-4 implementation that
+         * cannot read a type array — it reports the nonsense `expected 'array, null',
+         * but 'array' given`. Writing 3.0's `nullable` form keeps the contract test able
+         * to check this field. Revisit when that validator supports 3.1.
          *
          * @var array<string, string>|null
          */
         #[ApiProperty(
             openapiContext: [
-                'type' => ['object', 'null'],
+                'type' => 'object',
+                'nullable' => true,
                 'additionalProperties' => ['type' => 'string'],
                 'example' => ['name' => 'cs', 'slug' => 'cs', 'description' => 'cs'],
             ],
