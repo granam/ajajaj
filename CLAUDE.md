@@ -130,6 +130,15 @@ selects an encoder, and a new key without one 500s the moment anything tries to 
 the documentation endpoint. Listing `application/vnd.ajajaj.v1+json` first makes it the default when
 a client expresses no preference.
 
+**Documentation is generated, at `/docs`** (`/docs.json` for the raw OpenAPI 3.1). It is derived
+entirely from the DTO's constructor types — every property and its nullability, with no annotation
+written by hand. That is the clearest payoff of publishing DTOs rather than entities: the schema
+describes the public contract because the DTO *is* the public contract.
+
+`docs_formats` is a **separate list** from `formats`. Narrowing the resource formats silently made
+the documentation unreachable once (`Format "json" is not supported`), so both are named explicitly
+and a test asserts `/docs.json` still describes the catalogue.
+
 **Defaults that encode decisions taken elsewhere:** `pagination_partial: true` (no `COUNT(*)` unless
 asked — see `docs/core-code-study.md`), and `Accept-Language` in the cache `vary`, without which a
 Polish client can be served a Czech-filled cache entry.

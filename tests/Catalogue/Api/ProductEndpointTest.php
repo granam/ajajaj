@@ -119,4 +119,22 @@ final class ProductEndpointTest extends WebTestCase
 
         self::assertSame(406, $this->client->getResponse()->getStatusCode());
     }
+
+    /**
+     * The documentation has its own format list, separate from the resource formats — so
+     * narrowing one silently broke the other once already. This asserts the generated
+     * OpenAPI stays reachable and actually describes the catalogue.
+     */
+    #[Test]
+    public function it_documents_itself(): void
+    {
+        $this->client->request('GET', '/docs.json');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+        $documentation = \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertArrayHasKey('/products/{code}', $documentation['paths']);
+        self::assertArrayHasKey('Product', $documentation['components']['schemas']);
+    }
 }

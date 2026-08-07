@@ -17,6 +17,15 @@ api_platform:
     # JsonExceptionListener produces for non-resource routes, so the whole API has one
     # error shape rather than two. That is API Platform's default; it is named here so a
     # future change to it is a deliberate edit rather than an unnoticed inheritance.
+    # The documentation has its own format list, independent of the resource formats above.
+    # Dropping JSON-LD from `formats` also removed the docs' default, so the OpenAPI and
+    # Swagger-UI types are named explicitly — otherwise /docs answers "Format json is not
+    # supported" and the generated documentation is unreachable.
+    docs_formats:
+        jsonopenapi: ['application/vnd.openapi+json']
+        json: ['application/json']
+        html: ['text/html']
+
     error_formats:
         jsonproblem: ['application/problem+json']
 
