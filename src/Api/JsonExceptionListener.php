@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Problem\ProblemRenderer;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -18,11 +19,13 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * exactly when it matters most — while something is already broken.
  *
  * Follows RFC 9457 (problem details), so clients have a documented shape to read
- * rather than one invented here.
+ * rather than one invented here. The body itself is built by ProblemRenderer; this
+ * listener owns only the HTTP concerns — status, headers, and the debug decision.
  */
 final class JsonExceptionListener
 {
     public function __construct(
+        private readonly ProblemRenderer $renderer,
         private readonly bool $debug,
     ) {
     }
@@ -31,27 +34,11 @@ final class JsonExceptionListener
     {
         $exception = $event->getThrowable();
 
-        $statusCode = $exception instanceof HttpExceptionInterface
-            ? $exception->getStatusCode()
-            : Response::HTTP_INTERNAL_SERVER_ERROR;
+        // Only in debug: a class name and source path in production tells an attacker
+        // about paths, versions and internal structure.
+        $problem = $this->renderer->render($exception, includeInternals: $this->debug);
 
-        $problem = [
-            'type' => 'about:blank',
-            'title' => Response::$statusTexts[$statusCode] ?? 'Error',
-            'status' => $statusCode,
-            'detail' => $this->detailFor($exception, $statusCode),
-        ];
-
-        // Only in debug: a stack trace in production tells an attacker about paths,
-        // versions and internal structure.
-        if ($this->debug) {
-            $problem['exception'] = [
-                'class' => $exception::class,
-                'file' => \sprintf('%s:%d', $exception->getFile(), $exception->getLine()),
-            ];
-        }
-
-        $response = new JsonResponse($problem, $statusCode);
+        $response = new JsonResponse($problem, $problem['status']);
         $response->headers->set('Content-Type', 'application/problem+json');
 
         if ($exception instanceof HttpExceptionInterface) {
@@ -59,21 +46,5 @@ final class JsonExceptionListener
         }
 
         $event->setResponse($response);
-    }
-
-    /**
-     * A 5xx message can carry anything the code happened to throw — file paths, SQL,
-     * credentials in a DSN. Only HTTP exceptions carry messages written to be read by
-     * a client, so everything else is reduced to a generic line outside debug.
-     */
-    private function detailFor(\Throwable $exception, int $statusCode): string
-    {
-        if ($exception instanceof HttpExceptionInterface || $this->debug) {
-            return $exception->getMessage();
-        }
-
-        return $statusCode >= 500
-            ? 'An internal error occurred.'
-            : $exception->getMessage();
     }
 }

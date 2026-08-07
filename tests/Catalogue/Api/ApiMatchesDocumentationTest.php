@@ -129,6 +129,39 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     }
 
     /**
+     * Errors are the responses a client is least able to guess and most needs the spec for
+     * — and they were published with no schema at all until the Problem component existed.
+     * Each of these is a different error kind with different extension members, so one
+     * passing says nothing about the others.
+     */
+    #[Test]
+    public function every_kind_of_error_matches_the_published_problem_schema(): void
+    {
+        foreach ([
+            '/products?sort=price' => 'unknown sort field',
+            '/products?after=not-a-cursor' => 'unreadable cursor',
+            '/products?limit=5000' => 'out-of-range limit',
+            '/products?count=maybe' => 'invalid count mode',
+            '/products?direction=sideways' => 'invalid direction',
+            '/products?currency=EUR' => 'unpriced currency',
+        ] as $uri => $kind) {
+            $this->client->request('GET', $uri);
+
+            self::assertGreaterThanOrEqual(400, $this->client->getResponse()->getStatusCode(), $kind);
+
+            $this->validateResponseAgainstSpec('get', '/products', $this->client->getResponse());
+        }
+    }
+
+    #[Test]
+    public function a_missing_product_matches_the_published_problem_schema(): void
+    {
+        $this->client->request('GET', '/products/9999');
+
+        $this->validateResponseAgainstSpec('get', '/products/{code}', $this->client->getResponse());
+    }
+
+    /**
      * `next` and `total` are both conditionally present, so a page that has neither and a
      * page that has both are genuinely different shapes — a schema can describe one and be
      * wrong about the other.

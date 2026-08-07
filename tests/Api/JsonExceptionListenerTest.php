@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api;
 
 use Ajajaj\Api\JsonExceptionListener;
+use Ajajaj\Api\Problem\Rfc9457ProblemRenderer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -22,6 +23,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 final class JsonExceptionListenerTest extends TestCase
 {
+    private const TYPE_BASE_URL = 'https://ajajaj.example/errors';
+
     /**
      * @return array<string, mixed>
      */
@@ -34,7 +37,7 @@ final class JsonExceptionListenerTest extends TestCase
             $exception,
         );
 
-        (new JsonExceptionListener($debug))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(self::TYPE_BASE_URL), $debug))($event);
 
         return \json_decode($event->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
     }
@@ -119,7 +122,7 @@ final class JsonExceptionListenerTest extends TestCase
             new BadRequestHttpException('No.'),
         );
 
-        (new JsonExceptionListener(false))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(self::TYPE_BASE_URL), false))($event);
 
         self::assertSame(
             'application/problem+json',

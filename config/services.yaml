@@ -39,6 +39,25 @@ services:
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
 
+    # The base for RFC 9457 `type` URIs. Configurable because it differs per deployment —
+    # localhost, ajajaj.drdplus.info, or a downstream shop's own domain — and a type URI is
+    # published in every error body, so it cannot be a compile-time constant of the core.
+    ajajaj.api.problem_renderer:
+        class: Ajajaj\Api\Problem\Rfc9457ProblemRenderer
+        arguments:
+            $typeBaseUrl: '%env(AJAJAJ_ERROR_TYPE_BASE_URL)%'
+    Ajajaj\Api\Problem\ProblemRenderer:
+        alias: ajajaj.api.problem_renderer
+
+    # Adds the Problem schema to the generated document. Errors are thrown rather than
+    # returned, so API Platform has no class to reflect and would otherwise publish 400 and
+    # 406 with no schema at all.
+    ajajaj.api.problem_schema_open_api_factory:
+        class: Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory
+        decorates: api_platform.openapi.factory
+        arguments:
+            $decorated: '@.inner'
+
 
     # P0 pricing: single currency, VAT-inclusive. Replaced wholesale — not edited — when
     # per-currency prices, group price lists or validity windows arrive. See docs/pricing.md.

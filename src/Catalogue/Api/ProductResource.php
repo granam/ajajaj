@@ -104,7 +104,9 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                 ],
                 responses: [
                     '200' => new ResponseModel(description: 'A page of products.'),
-                    '400' => new ResponseModel(description: 'An unknown sort field, or a cursor that cannot be read.'),
+                    '400' => new ResponseModel(
+                        description: 'An unknown sort field, an out-of-range parameter, or an unreadable cursor. Distinguish by `type`.',
+                    ),
                     '406' => new ResponseModel(description: 'The shop does not price in the requested currency.'),
                 ],
             ),

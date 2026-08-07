@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
-use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 
 /**
  * Turns stored products into published representations.
@@ -51,7 +51,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
             // well-formed request we cannot represent, exactly like an unsupported API
             // version. Letting it surface as a server error would blame us for the
             // client's choice — and hide a real fault behind the same status.
-            throw new NotAcceptableHttpException($noPrice->getMessage(), $noPrice);
+            throw new CurrencyNotPriced($currency, $noPrice->getMessage(), $noPrice);
         }
 
         $resources = [];

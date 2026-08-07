@@ -6,6 +6,8 @@ namespace Ajajaj\Catalogue\Api;
 
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
+use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
+use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Pricing\Price\PriceContext;
@@ -13,8 +15,6 @@ use Ajajaj\Pricing\Exception\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Turns a stored product into the published representation.
@@ -44,7 +44,7 @@ final readonly class ProductProvider implements ProviderInterface
             ->findOneBy(['code' => $uriVariables['code'] ?? null]);
 
         if ($product === null) {
-            throw new NotFoundHttpException(\sprintf('No product with code "%s".', $uriVariables['code'] ?? ''));
+            throw new ProductNotFound((string) ($uriVariables['code'] ?? ''));
         }
 
         return $this->present($product);
@@ -63,7 +63,7 @@ final readonly class ProductProvider implements ProviderInterface
             // well-formed request we cannot represent, exactly like an unsupported API
             // version. Letting it surface as a server error would blame us for the
             // client's choice — and hide a real fault behind the same status.
-            throw new NotAcceptableHttpException($noPrice->getMessage(), $noPrice);
+            throw new CurrencyNotPriced($currency, $noPrice->getMessage(), $noPrice);
         }
 
         // Only fields that actually fell back are reported, and the key is omitted

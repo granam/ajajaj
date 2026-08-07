@@ -53,11 +53,7 @@ final readonly class DoctrineProductSource implements ProductSource
 
         foreach ($criteria->filters() as $field => $value) {
             $column = self::FILTERABLE[$field]
-                ?? throw new UnknownCriteriaField(\sprintf(
-                    'Cannot filter products by "%s". Available: %s.',
-                    $field,
-                    \implode(', ', \array_keys(self::FILTERABLE)),
-                ));
+                ?? throw UnknownCriteriaField::filter($field, \array_keys(self::FILTERABLE));
 
             $queryBuilder
                 ->andWhere(\sprintf('%s = :filter_%s', $column, $field))
@@ -66,11 +62,8 @@ final readonly class DoctrineProductSource implements ProductSource
 
         foreach ($sorting as $sort) {
             $queryBuilder->addOrderBy(
-                self::SORTABLE[$sort->field] ?? throw new UnknownCriteriaField(\sprintf(
-                    'Cannot sort products by "%s". Available: %s.',
-                    $sort->field,
-                    \implode(', ', \array_keys(self::SORTABLE)),
-                )),
+                self::SORTABLE[$sort->field]
+                    ?? throw UnknownCriteriaField::sort($sort->field, \array_keys(self::SORTABLE)),
                 $sort->direction->value,
             );
         }

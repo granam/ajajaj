@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Problem\ApiProblem;
+use Ajajaj\Api\Problem\ProblemMetadata;
+use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 
 /**
@@ -11,20 +14,41 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * in the version it asked for. The message names the versions we do support, so a
  * client can correct itself without reading the docs.
  */
-final class UnsupportedApiVersion extends NotAcceptableHttpException
+final class UnsupportedApiVersion extends NotAcceptableHttpException implements ProvidesApiProblem
 {
+    /** @var list<string> */
+    private readonly array $supportedMediaTypes;
+
     /**
      * @param list<ApiVersion> $supportedVersions
      */
-    public function __construct(string $requestedVersion, array $supportedVersions)
-    {
+    public function __construct(
+        private readonly string $requestedVersion,
+        array $supportedVersions,
+    ) {
+        $this->supportedMediaTypes = \array_map(
+            static fn (ApiVersion $version): string => $version->mediaType(),
+            $supportedVersions,
+        );
+
         parent::__construct(\sprintf(
             'Unsupported API version "%s". Supported: %s.',
             $requestedVersion,
-            \implode(', ', \array_map(
-                static fn (ApiVersion $version): string => $version->mediaType(),
-                $supportedVersions,
-            )),
+            \implode(', ', $this->supportedMediaTypes),
         ));
+    }
+
+    public function apiProblem(): ApiProblem
+    {
+        return new ApiProblem(
+            type: 'unsupported-api-version',
+            title: 'Unsupported API version',
+            status: 406,
+            // The version travels in Accept, so it is a header rather than a parameter.
+            metadata: new ProblemMetadata(
+                value: $this->requestedVersion,
+                extra: ['header' => 'Accept', 'supported' => $this->supportedMediaTypes],
+            ),
+        );
     }
 }

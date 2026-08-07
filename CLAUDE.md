@@ -191,6 +191,47 @@ and a test asserts `/docs.json` still describes the catalogue.
 asked — see `docs/core-code-study.md`), and `Accept-Language` in the cache `vary`, without which a
 Polish client can be served a Czech-filled cache entry.
 
+## Errors: RFC 9457, one problem plus its `metadata`
+
+Every error is a problem details body. Four standard members, plus **`metadata`** carrying
+whatever that problem type publishes:
+
+```json
+{
+  "type": "https://ajajaj.drdplus.info/errors/unknown-sort-field",
+  "title": "Unknown sort field",
+  "status": 400,
+  "detail": "Cannot sort products by \"price\". Available: code, createdAt.",
+  "metadata": { "parameter": "sort", "value": "price", "allowed": ["code", "createdAt"] }
+}
+```
+
+**`type` is the contract; `detail` is prose.** A client branches on the type URI and never
+string-matches the message, which is free to be reworded. Exceptions describe themselves by
+implementing `ProvidesApiProblem` — not a central mapping table, which goes stale the first
+time someone adds an exception and forgets the entry.
+
+**Domain data goes in `metadata`, never at the top level.** RFC 9457's own examples put
+extensions beside `status` (`balance`, `accounts`), and we deliberately do not: a product's
+`code` sitting next to an HTTP `status` reads as a response code. Nesting also makes
+collision with a standard member impossible by construction. Names inside `metadata` must be
+self-describing — `productCode`, never `code`.
+
+**`errors` is reserved, and this is not it.** RFC 9457 defines that extension as *"an array
+that describes the details of each validation error"* — several **distinct failures** in one
+request. Read endpoints produce exactly one failure each, so publishing it under `errors`
+named it wrongly. The write API will genuinely need the array (an import failing on three
+fields must report all three); when it lands, `errors` is that member and `metadata` stays
+what it is now. Do not repurpose either for the other.
+
+`parameter` follows the SmartBear problems-registry convention. The RFC itself defines only
+`pointer`, a JSON Pointer into a request body — wrong for query parameters.
+
+The type base URL is `AJAJAJ_ERROR_TYPE_BASE_URL`, because it differs per deployment. The
+`exception` block (class and source line) is debug-only; a 5xx `detail` outside debug is
+reduced to a generic line, since an unexpected exception's message can carry a DSN with
+credentials. Both are tested — see `tests/Api/`.
+
 ## Aliased imports say which one they are
 
 **When two libraries — or two namespaces of one library — export the same class name, alias *both*

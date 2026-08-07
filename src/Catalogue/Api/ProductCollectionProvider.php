@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
+use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
+use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
+use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\InvalidCursor;
@@ -19,7 +23,6 @@ use ApiPlatform\State\ProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * The first endpoint to run the whole pipeline, and the reason it exists.
@@ -64,11 +67,18 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         try {
             $pipelineContext->setMatches($this->productSource->matching($pipelineContext->criteria));
-        } catch (UnknownCriteriaField|InvalidCursor $badRequest) {
-            // 400, not 500: the client named a field or sent a cursor we do not offer.
-            // Answering 500 would blame the server for a request it correctly refused, and
-            // would bury genuine faults among them.
-            throw new BadRequestHttpException($badRequest->getMessage(), $badRequest);
+        } catch (UnknownCriteriaField $unknownField) {
+            // 400, not 500: the client named a field we do not offer. Answering 500 would
+            // blame the server for a request it correctly refused, and would bury genuine
+            // faults among them.
+            //
+            // Sort and filter are separate types because the client's remedy differs, and
+            // each publishes its own allowed set.
+            throw $unknownField->isSort
+                ? new UnknownSortField($unknownField->field, $unknownField->allowed, $unknownField)
+                : new UnknownFilterField($unknownField->field, $unknownField->allowed, $unknownField);
+        } catch (InvalidCursor $badCursor) {
+            throw new UnreadableCursor($badCursor->getMessage(), $badCursor);
         }
 
         $this->pipeline->run(PipelineStage::Fetch, $pipelineContext);
@@ -144,18 +154,25 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             // Refused rather than clamped: silently returning 100 rows to a client that
             // asked for 5000 looks like the whole answer, and its paging logic never learns
             // otherwise.
-            throw new BadRequestHttpException(\sprintf(
-                'limit must be between 1 and %d, got %d.',
-                self::MAXIMUM_LIMIT,
+            throw new InvalidQueryParameter(
+                'limit',
                 $limit,
-            ));
+                ['minimum' => 1, 'maximum' => self::MAXIMUM_LIMIT],
+                \sprintf('limit must be between 1 and %d, got %d.', self::MAXIMUM_LIMIT, $limit),
+            );
         }
 
-        $countMode = CountMode::tryFrom($request->query->getString('count', 'none'))
-            ?? throw new BadRequestHttpException(\sprintf(
-                'count must be one of: %s.',
-                \implode(', ', \array_column(CountMode::cases(), 'value')),
-            ));
+        $allowedCounts = \array_column(CountMode::cases(), 'value');
+
+        $requestedCount = $request->query->getString('count', 'none');
+
+        $countMode = CountMode::tryFrom($requestedCount)
+            ?? throw new InvalidQueryParameter(
+                'count',
+                $requestedCount,
+                ['allowed' => $allowedCounts],
+                \sprintf('count must be one of: %s.', \implode(', ', $allowedCounts)),
+            );
 
         $criteria = new Criteria(
             limit: $limit,
@@ -163,12 +180,25 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             countMode: $countMode,
         );
 
+        $allowedDirections = \array_column(SortDirection::cases(), 'value');
+
+        // Validated even when no sort field was given. Doing it inside the sort branch
+        // meant `?direction=sideways` alone returned 200 with the value silently dropped —
+        // the exact "unknown parameter accepted quietly" failure this API refuses
+        // everywhere else.
+        $requestedDirection = $request->query->getString('direction', 'asc');
+
+        $direction = SortDirection::tryFrom($requestedDirection)
+            ?? throw new InvalidQueryParameter(
+                'direction',
+                $requestedDirection,
+                ['allowed' => $allowedDirections],
+                \sprintf('direction must be one of: %s.', \implode(', ', $allowedDirections)),
+            );
+
         $sortField = $request->query->getString('sort');
 
         if ($sortField !== '') {
-            $direction = SortDirection::tryFrom($request->query->getString('direction', 'asc'))
-                ?? throw new BadRequestHttpException('direction must be asc or desc.');
-
             $criteria->sortBy($sortField, $direction);
         }
 
