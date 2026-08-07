@@ -137,4 +137,25 @@ final class ProductEndpointTest extends WebTestCase
         self::assertArrayHasKey('/products/{code}', $documentation['paths']);
         self::assertArrayHasKey('Product', $documentation['components']['schemas']);
     }
+
+    /**
+     * The provider reads a currency parameter, negotiates a locale and can answer 406 —
+     * none of which API Platform can infer, because it cannot see inside a provider. So
+     * these are declared by hand on the operation, and asserted here: documentation that
+     * silently stops matching the code is worse than none.
+     */
+    #[Test]
+    public function it_documents_what_the_provider_does_that_metadata_cannot_infer(): void
+    {
+        $this->client->request('GET', '/docs.json');
+
+        $operation = \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)
+            ['paths']['/products/{code}']['get'];
+
+        $parameters = \array_column($operation['parameters'], 'in', 'name');
+
+        self::assertSame('query', $parameters['currency'] ?? null);
+        self::assertSame('header', $parameters['Accept-Language'] ?? null);
+        self::assertArrayHasKey('406', $operation['responses']);
+    }
 }

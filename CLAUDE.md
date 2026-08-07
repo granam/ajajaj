@@ -135,6 +135,23 @@ entirely from the DTO's constructor types — every property and its nullability
 written by hand. That is the clearest payoff of publishing DTOs rather than entities: the schema
 describes the public contract because the DTO *is* the public contract.
 
+**Extending the generated docs — two mechanisms, and the choice between them matters:**
+
+- **Per operation, via the `openapi:` argument** on `#[Get]`/`#[GetCollection]`, taking an
+  `ApiPlatform\OpenApi\Model\Operation`. Use this for anything a *provider* does that the metadata
+  cannot see — query parameters it reads, headers it negotiates, status codes it can raise. Import
+  the OpenAPI `Operation`/`Parameter` **aliased**: `ApiPlatform\Metadata` defines classes of the same
+  names, and the two mean different things (one configures the endpoint, the other describes it).
+- **Globally, by decorating `api_platform.openapi.factory`.** Use this only for paths API Platform
+  cannot know about at all — a JWT refresh route, a 2FA check, anything served by a plain controller.
+
+Prefer the per-operation form. A global factory that reaches into one endpoint's documentation puts
+the description a long way from the code it describes.
+
+**Assert the documentation in a test.** It is generated, so it looks maintained even when it has
+silently stopped matching the code — which happened here twice: once when `/docs.json` became
+unreachable, once when the provider's parameters were undocumented.
+
 `docs_formats` is a **separate list** from `formats`. Narrowing the resource formats silently made
 the documentation unreachable once (`Format "json" is not supported`), so both are named explicitly
 and a test asserts `/docs.json` still describes the catalogue.
