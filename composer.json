@@ -1,4 +1,6 @@
 {
+    "name": "granam/ajajaj",
+    "description": "An API-first e-shop core: catalogue, pricing and search, built to be extended.",
     "type": "project",
     "license": "proprietary",
     "minimum-stability": "stable",

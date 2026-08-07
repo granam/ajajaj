@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate ci init-test clean-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -77,11 +77,46 @@ var:
 	rm -fr var/cache var/tmp
 	mkdir -p var/log var/cache
 
+# Deletes the compiled containers outright rather than running cache:clear.
+#
+# cache:clear rebuilds a container from the *current* configuration, but it does not
+# reliably evict one compiled against a different dependency set — installing a package
+# that changes how services are wired (a new property-info extractor, say) leaves a stale
+# container that keeps answering with the old wiring. That cost hours here once: the test
+# environment kept publishing an outdated OpenAPI schema while dev published the correct
+# one, and every symptom pointed somewhere else.
+clean-cache:
+	rm -fr var/cache build
+
 bash:
 	./bin/docker-bash
 
 test:
 	./bin/php vendor/bin/phpunit
+
+# Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
+# containers and rebuilding the image, so a green run means the code is good rather than
+# that some cached artefact still happens to fit it.
+ci: clean-cache build init-test test static prod-cache
+
+# Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
+# fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
+# a broken migration before a single test runs, rather than inside PHPUnit's bootstrap
+# where the error is harder to read.
+init-test:
+	./bin/sf --env=test doctrine:database:create --if-not-exists
+	./bin/sf --env=test doctrine:schema:drop --force --full-database
+	./bin/sf --env=test doctrine:migrations:migrate --no-interaction
+	./bin/sf --env=test doctrine:fixtures:load --no-interaction
+
+# Warms the production container last. It is the one environment nothing else exercises,
+# and a container that only fails to compile in prod fails during a deploy instead.
+#
+# APP_DEBUG=0 is explicit because the dev compose override sets APP_DEBUG=1 in the
+# container's environment. Without it this warms a *debug* prod container — which compiles
+# a different service set, so the check would quietly stop testing what deploys.
+prod-cache:
+	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup'
 
 migrate:
 	./bin/sf doctrine:migrations:migrate --no-interaction

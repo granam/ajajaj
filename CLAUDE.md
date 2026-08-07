@@ -246,10 +246,25 @@ generator supplies the value before the INSERT, so a default would never fire an
 ## Tests and fixtures
 
 ```bash
-make test        # phpunit
+make ci          # everything, from nothing — what to run before pushing
+make test        # phpunit alone
 make fixtures    # purge and reload the development catalogue
 make migrate     # run migrations
 ```
+
+**`make ci` starts from zero on purpose**: `clean-cache` deletes `var/cache` and `build` outright,
+then the image is rebuilt, the test database is dropped and re-migrated, and only then do the tests
+run. A green run therefore means the code is good, not that some cached artefact still happens to
+fit it.
+
+It ends with `prod-cache`, which is a **test, not cleanup**. Production is the one environment
+nothing else exercises, and a container that only fails to compile there fails during a deploy.
+`APP_DEBUG=0` is passed explicitly because the dev compose override sets `APP_DEBUG=1` in the
+container — without it the check warms a *debug* prod container, which compiles a different service
+set and quietly stops testing what actually deploys.
+
+The same shape as another Symfony project's `ci`, which also brackets the run with a cache wipe
+and a prod warmup.
 
 The stack is the usual Symfony one: **PHPUnit + Foundry factories + DAMA
 DoctrineTestBundle**, with fixtures loaded through a console command.
