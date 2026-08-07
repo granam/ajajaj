@@ -119,4 +119,25 @@ final class ApiMatchesDocumentationTest extends WebTestCase
 
         $this->validateResponseAgainstSpec('get', '/products/{code}', $this->client->getResponse());
     }
+
+    #[Test]
+    public function a_product_page_matches_its_published_schema(): void
+    {
+        $this->client->request('GET', '/products');
+
+        $this->validateResponseAgainstSpec('get', '/products', $this->client->getResponse());
+    }
+
+    /**
+     * `next` and `total` are both conditionally present, so a page that has neither and a
+     * page that has both are genuinely different shapes — a schema can describe one and be
+     * wrong about the other.
+     */
+    #[Test]
+    public function a_counted_page_with_a_cursor_matches_its_published_schema(): void
+    {
+        $this->client->request('GET', '/products?limit=1&count=exact');
+
+        $this->validateResponseAgainstSpec('get', '/products', $this->client->getResponse());
+    }
 }

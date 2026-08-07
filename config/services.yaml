@@ -14,6 +14,14 @@ services:
         autowire: true      # Automatically injects dependencies in your services.
         autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
 
+    _instanceof:
+        # Implementing the interface is the whole registration. A hook that had to be
+        # tagged by hand would eventually be written without the tag, and a silently
+        # missing pipeline hook is close to undiagnosable — nothing errors, the response is
+        # merely subtly wrong.
+        Ajajaj\Pipeline\PipelineHook:
+            tags: [ 'ajajaj.pipeline_hook' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -67,3 +75,44 @@ services:
         tags: [ 'api_platform.state_provider' ]
     Ajajaj\Catalogue\Api\ProductProvider:
         alias: ajajaj.catalogue.api.product_provider
+
+    ajajaj.catalogue.api.product_collection_provider:
+        class: Ajajaj\Catalogue\Api\ProductCollectionProvider
+        arguments:
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
+            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+        tags: [ 'api_platform.state_provider' ]
+    Ajajaj\Catalogue\Api\ProductCollectionProvider:
+        alias: ajajaj.catalogue.api.product_collection_provider
+
+    ajajaj.catalogue.api.product_presenter:
+        class: Ajajaj\Catalogue\Api\TranslatingProductPresenter
+    Ajajaj\Catalogue\Api\ProductPresenter:
+        alias: ajajaj.catalogue.api.product_presenter
+
+    # The default data source. Swapping this one line to an OpenSearch implementation is
+    # the entire migration — no caller mentions Doctrine (docs/data-sources.md).
+    ajajaj.catalogue.product_source:
+        class: Ajajaj\Catalogue\Source\DoctrineProductSource
+    Ajajaj\Catalogue\Source\ProductSource:
+        alias: ajajaj.catalogue.product_source
+
+    # Every PipelineHook is collected by tag, then ordered by its own after/before
+    # constraints at first use. The tag is applied by autoconfiguration below, so a hook is
+    # registered by implementing the interface and nothing else.
+    ajajaj.pipeline.hook_order_resolver:
+        class: Ajajaj\Pipeline\HookOrderResolver
+    Ajajaj\Pipeline\HookOrderResolver:
+        alias: ajajaj.pipeline.hook_order_resolver
+
+    ajajaj.pipeline.hook_activation:
+        class: Ajajaj\Pipeline\AllHooksActive
+    Ajajaj\Pipeline\HookActivation:
+        alias: ajajaj.pipeline.hook_activation
+
+    ajajaj.pipeline.pipeline:
+        class: Ajajaj\Pipeline\OrderedPipeline
+        arguments:
+            $hooks: !tagged_iterator ajajaj.pipeline_hook
+    Ajajaj\Pipeline\Pipeline:
+        alias: ajajaj.pipeline.pipeline

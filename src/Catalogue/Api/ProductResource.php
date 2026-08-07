@@ -26,6 +26,91 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
     shortName: 'Product',
     operations: [
         new Get(
+            uriTemplate: '/products',
+            // No uriVariables: this operation addresses the collection, not one product.
+            // `output` is what keeps the envelope intact — without it API Platform
+            // normalises against ProductResource and every product collapses to its IRI.
+            output: ProductCollectionResource::class,
+            read: true,
+            openapi: new OperationModel(
+                summary: 'A page of products, in the requested locale and currency.',
+                description: <<<'MARKDOWN'
+                    **Paging is by cursor, not page number.** Follow `next` from the previous
+                    response; a request without one starts at the beginning. When `next` is
+                    absent, there are no further products. Cursors are opaque — their format
+                    is not a contract and will change.
+
+                    Offset paging is deliberately not offered: a product created while a
+                    client pages would shift every later page, silently repeating one product
+                    and hiding another.
+
+                    **Counting is opt-in** via `count`. The default `none` returns no total,
+                    because counting a filtered catalogue costs a scan that most callers
+                    never read. `exact` returns `total`.
+
+                    **Locale and currency** behave exactly as on a single product, including
+                    per-field `fallback` disclosure.
+                    MARKDOWN,
+                parameters: [
+                    new ParameterModel(
+                        name: 'limit',
+                        in: 'query',
+                        description: 'Products per page, 1-100. Defaults to 30.',
+                        required: false,
+                        schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 30],
+                    ),
+                    new ParameterModel(
+                        name: 'after',
+                        in: 'query',
+                        description: 'Opaque cursor from the previous response\'s `next`.',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                    new ParameterModel(
+                        name: 'sort',
+                        in: 'query',
+                        description: 'Field to sort by: code or createdAt. Defaults to createdAt.',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['code', 'createdAt'], 'default' => 'createdAt'],
+                    ),
+                    new ParameterModel(
+                        name: 'direction',
+                        in: 'query',
+                        description: 'asc or desc. Defaults to asc.',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['asc', 'desc'], 'default' => 'asc'],
+                    ),
+                    new ParameterModel(
+                        name: 'count',
+                        in: 'query',
+                        description: 'none, estimate or exact. Defaults to none.',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['none', 'estimate', 'exact'], 'default' => 'none'],
+                    ),
+                    new ParameterModel(
+                        name: 'currency',
+                        in: 'query',
+                        description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
+                        required: false,
+                        schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
+                    ),
+                    new ParameterModel(
+                        name: 'Accept-Language',
+                        in: 'header',
+                        description: 'BCP 47 tag, e.g. cs, pl, de-AT. Falls back along the locale chain.',
+                        required: false,
+                        schema: ['type' => 'string', 'example' => 'cs'],
+                    ),
+                ],
+                responses: [
+                    '200' => new ResponseModel(description: 'A page of products.'),
+                    '400' => new ResponseModel(description: 'An unknown sort field, or a cursor that cannot be read.'),
+                    '406' => new ResponseModel(description: 'The shop does not price in the requested currency.'),
+                ],
+            ),
+            provider: 'ajajaj.catalogue.api.product_collection_provider',
+        ),
+        new Get(
             uriTemplate: '/products/{code}',
             uriVariables: ['code'],
             // Everything the *provider* does has to be declared here by hand. API Platform

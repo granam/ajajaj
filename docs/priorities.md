@@ -49,11 +49,29 @@ Without these there is nothing, or what exists cannot be built on.
 
 | # | Thing | Note |
 |---|---|---|
-| 1 | **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
-| 2 | **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below |
-| 3 | **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
-| 4 | **Product read API** — list and detail | The minimum that makes the shop *knowable* |
+| 1 | ✅ **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
+| 2 | ✅ **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below. **Auth is the one part still outstanding** |
+| 3 | ✅ **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
+| 4 | ✅ **Product read API** — list and detail | The minimum that makes the shop *knowable* |
 | 5 | **Product write API / import** | A product nobody can create is not a product. **Bulk mutation is part of this, not a later addition** — see below |
+
+Items 1–4 are built. What landed with the read API, beyond the endpoints themselves:
+
+- **The pipeline** (`src/Pipeline/`) — Resolve → Build → Fetch → Render, with relative hook ordering
+  resolved by topological sort and a cycle refused by name at first use. Activation is a runtime
+  seam (`HookActivation`) with an all-active implementation until plugins exist.
+- **The data-source seam** (`src/Catalogue/Source/`) — `ProductSource` takes criteria and returns
+  identifiers, no Doctrine type in the contract. Swapping to OpenSearch is one line of
+  `services.yaml`, per [data-sources.md](data-sources.md).
+- **Keyset pagination with a tiebreaker**, proven by a test that inserts a product mid-pagination and
+  asserts the following page neither repeats nor skips.
+
+The detail endpoint deliberately does *not* run the pipeline — a single product by code has no
+criteria to resolve and no page to build. There is a test asserting that, so routing it through
+later is a deliberate change rather than an accident.
+
+**Auth is the gap in item 2.** Every endpoint so far is public, which is correct for a catalogue and
+will not be for writes. It has to be settled before item 5, not after.
 
 At the end of P0 a customer can learn what the shop sells and phone to order it. By the standard
 chosen above, that is a shop.

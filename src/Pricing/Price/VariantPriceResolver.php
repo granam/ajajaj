@@ -50,7 +50,7 @@ final readonly class VariantPriceResolver implements PriceResolver
     public function resolveMany(iterable $variants, PriceContext $context): iterable
     {
         foreach ($variants as $variant) {
-            yield $variant->getId() => $this->resolve($variant, $context);
+            yield (string) $variant->getId() => $this->resolve($variant, $context);
         }
     }
 

@@ -15,3 +15,30 @@ services:
         alias: ajajaj.catalogue.product_factory
         public: true
     Doctrine\DBAL\Connection: '@doctrine.dbal.default_connection'
+
+    # One recording hook per stage, so a test can assert the endpoint really drives the
+    # pipeline. Registered here rather than injected at runtime because the tagged iterator
+    # is built at compile time — a hook the test constructs would never be collected, and
+    # the assertion would pass against a pipeline that had not run.
+    Ajajaj\Tests\Pipeline\Fixture\RecordingHook:
+        abstract: true
+
+    ajajaj.test.recording_hook.resolve:
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Resolve ]
+        tags: [ 'ajajaj.pipeline_hook' ]
+
+    ajajaj.test.recording_hook.build:
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Build ]
+        tags: [ 'ajajaj.pipeline_hook' ]
+
+    ajajaj.test.recording_hook.fetch:
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Fetch ]
+        tags: [ 'ajajaj.pipeline_hook' ]
+
+    ajajaj.test.recording_hook.render:
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Render ]
+        tags: [ 'ajajaj.pipeline_hook' ]
