@@ -15,6 +15,13 @@ use Ajajaj\Pricing\Exception\PriceNotAvailable;
  * promotion stacking, currency conversion) is an implementation detail *behind* this,
  * not a parameter on it. If a new dimension ever forces this signature to change, the
  * seam was drawn in the wrong place — add it to PriceContext instead.
+ *
+ * **This is the authority, so a filter must never read the column instead.** The variant's
+ * own amount is an input here, not the answer — a source filtering or sorting on it agrees
+ * with this resolver only while the P0 implementation is a passthrough, and disagrees
+ * silently once price lists or per-currency prices arrive. Filtering by price means
+ * materialising what this returns, across the dimensions the context carries; see the
+ * filtering rule in CLAUDE.md.
  */
 interface PriceResolver
 {

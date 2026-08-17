@@ -72,6 +72,9 @@ evidence, and the evidence is cited there.
 | Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
+| P0 stock answers availability only; quantity is a later interface | this file, below |
+| Sources filter on **resolved** values, never on stored columns | this file, below |
+| Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
 | Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
@@ -194,20 +197,80 @@ and a test asserts `/docs.json` still describes the catalogue.
 asked — see `docs/core-code-study.md`), and `Accept-Language` in the cache `vary`, without which a
 Polish client can be served a Czech-filled cache entry.
 
-## Errors: RFC 9457, one problem plus its `metadata`
+**A total never travels without `totalIsExact`.** The two members appear and vanish together: ask
+for no count and neither is published, ask for one and the flag says whether the number is precise
+or a lower bound. It is `true` in every response today — `count=estimate` runs a real `COUNT`,
+because at this catalogue's size a `reltuples` probe would be less accurate for no gain — and it
+ships anyway, because *that* is the cheap moment. Once clients read `total` as a plain number,
+telling them it might be a floor is a change of meaning they cannot detect.
+
+A flag beside the number, not an object around it. Elasticsearch's `{value, relation}` is more
+honest and makes every client unwrap a total forever, including the exact case where the relation
+says nothing; Algolia's `exhaustive` booleans are this shape. Both vendors default to *not* counting
+exactly, on pure compute grounds — approximation is normal operation, not a degraded edge case, and
+a contract that cannot express it forces the engine to be slow or the API to lie.
+
+**Branch on the flag, never on the mode requested.** `estimate` answers precisely today; a source
+reading a capped search-engine count would not. Which is also why the precision is reported by
+`ProductSource` rather than inferred by the provider: only the implementation that produced the
+number knows how good it is. No published study measures whether exactness affects shoppers at all
+(a verified null, searched twice — see [docs/core-code-study.md](docs/core-code-study.md)), so this
+is an engineering choice, and the flag is what keeps it from masquerading as a user-facing guarantee.
+
+## Published names: one vocabulary for query parameters and response members
+
+**Query parameters and response members share a single convention — camelCase — and headers
+follow HTTP's own.** `?countMode=exact` answers with `"totalIsExact": true`; `Accept-Language`
+stays kebab-case because that is what RFC 9110 made of header names.
+
+Nothing in any specification prescribes a casing style for query parameters. RFC 3986 defines
+the query as a bare character grammar with no key/value structure at all, and hyphen,
+underscore and both letter cases are equally legal and equally free of percent-encoding. So
+this is a consistency decision, and only the *unification* part is evidence-backed: Zalando's
+guidelines — the one published guide with a fully verified position — mandate one convention
+across query parameters and JSON members, the rule's body being nothing but a cross-reference
+to its property-naming rule, while giving paths and headers their own. Their own rationale
+concedes no industry standard exists.
+
+camelCase rather than snake_case is forced here rather than chosen: response member names are
+derived from PHP constructor parameters by reflection, so they are camelCase by construction.
+Picking snake_case for parameters would mean maintaining a second convention the serializer
+fights, for a preference no source can justify.
+
+**Name a parameter for what it takes, not for what it concerns.** `?count=exact` read as
+though `count` wanted a number — it is the shape most APIs give it. The mode is the value, so
+`countMode` is the name, matching `CountMode` and `Criteria::countMode()` internally. Query
+parameter names are case-sensitive per RFC 3986 (unlike headers), so a casing slip yields a
+*different valid parameter* rather than an obvious error — one more reason the convention has
+to be uniform rather than remembered per endpoint.
+
+## Errors: RFC 9457, a problem plus its `metadata`
 
 Every error is a problem details body. Four standard members, plus **`metadata`** carrying
 whatever that problem type publishes:
 
 ```json
 {
-  "type": "https://ajajaj.drdplus.info/errors/unknown-sort-field",
+  "type": "/errors/unknown-sort-field",
   "title": "Unknown sort field",
   "status": 400,
   "detail": "Cannot sort products by \"price\". Available: code, createdAt.",
-  "metadata": { "parameter": "sort", "value": "price", "allowed": ["code", "createdAt"] }
+  "metadata": {
+    "given": { "parameter": "sort", "value": "price" },
+    "expected": { "allowed": ["code", "createdAt"] }
+  }
 }
 ```
+
+**`metadata` names its two halves.** `given` is where the offending input came from and what
+it was; `expected` is what would have been accepted. Flat, a reader had to know each member
+name to know its role — `parameter`, `value`, `allowed` and `minimum` sat side by side saying
+nothing about which described the request and which the rule. The location key inside `given`
+names its *kind* — `parameter`, `header`, later `pointer` for a request body field — so a
+client can tell a query parameter from a body field without guessing, which is the same
+distinction the research found every vendor blurs. Data that is neither input nor rule — a
+product's `code`, which identifies what was looked for rather than a value that failed —
+stays outside both halves.
 
 **`type` is the contract; `detail` is prose.** A client branches on the type URI and never
 string-matches the message, which is free to be reworded. Exceptions describe themselves by
@@ -217,23 +280,198 @@ time someone adds an exception and forgets the entry.
 **Domain data goes in `metadata`, never at the top level.** RFC 9457's own examples put
 extensions beside `status` (`balance`, `accounts`), and we deliberately do not: a product's
 `code` sitting next to an HTTP `status` reads as a response code. Nesting also makes
-collision with a standard member impossible by construction. Names inside `metadata` must be
-self-describing — `productCode`, never `code`.
+collision with a standard member impossible by construction.
 
-**`errors` is reserved, and this is not it.** RFC 9457 defines that extension as *"an array
-that describes the details of each validation error"* — several **distinct failures** in one
-request. Read endpoints produce exactly one failure each, so publishing it under `errors`
-named it wrongly. The write API will genuinely need the array (an import failing on three
-fields must report all three); when it lands, `errors` is that member and `metadata` stays
-what it is now. Do not repurpose either for the other.
+**Qualify an ambiguous name by nesting an object, not by decorating the name.** A bare `code`
+is ambiguous, so it becomes `product: { code: "9999" }` — not `productCode`, and not
+`product.code` as a flat key. Three reasons, in order of weight: a real object gives a path
+that works in every client (`metadata.product.code`), while a dotted key is
+bracket-access-only forever and *looks* like a nesting that is not there; `metadata` already
+contains genuine objects (`given`, `expected`), so a punctuated key sits among them saying
+the same thing in a different language; and RFC 9457 §4 asks extension names to comprise only
+ALPHA, DIGIT and `_`, *"so that it can be serialized in formats other than JSON"* — a dot is
+outside that set, and the reason it gives applies wherever the name lives; the published
+schema carries that rule as `propertyNames`. A prefix (`productCode`) is merely the weakest
+of the three: correct, but it spells out a relationship the structure could express.
 
-`parameter` follows the SmartBear problems-registry convention. The RFC itself defines only
-`pointer`, a JSON Pointer into a request body — wrong for query parameters.
+**`errors` carries several distinct failures, and nothing else.** RFC 9457 defines it as
+*"an array that describes the details of each validation error"*, so it appears only when a
+request genuinely failed in more than one place — `?limit=5000&count=maybe` reports both.
+Each member is a **whole problem**: its own `type`, `title`, `status`, `detail` and
+`metadata`, read exactly as a single-error body is read, with no reduced variant to learn.
 
-The type base URL is `AJAJAJ_ERROR_TYPE_BASE_URL`, because it differs per deployment. The
-`exception` block (class and source line) is debug-only; a 5xx `detail` outside debug is
-reduced to a generic line, since an unexpected exception's message can carry a DSN with
-credentials. Both are tested — see `tests/Api/`.
+This is why `expected` never needs a multi-parameter form, and the answer to the obvious
+alternative — keying `given`/`expected` by parameter name inside one problem. That shape
+fails three ways: it makes the client join two maps to learn one fact; it has nowhere to put
+a failure with no parameter (a header, a body pointer); and decisively, the envelope's `type`
+identifies *the* problem, so two parameters failing for different reasons could only ever be
+named by one of them. Plurality belongs one level up, where the RFC already put it.
+
+**A single failure is never wrapped.** One problem stays one problem, or every client unwraps
+a one-element array forever for the common case. The multi-failure envelope's own type is
+deliberately generic — `invalid-request`, meaning "read `errors`" — and its `metadata` is
+empty, since duplicating any member's circumstances there would invite branching on the
+envelope and missing the rest.
+
+`ProblemMetadata` is built through `forParameter()` / `forHeader()` rather than by hand, so a
+producer cannot invent a third spelling of the same location kind.
+
+**Core documents the vocabulary; a module documents its own problem types.** `ProblemSchema`
+describes the envelope and `given`/`expected` — the members every problem type uses
+identically — and nothing else. It must never name a domain concept: `product` in a core file
+is the catalogue's word in the wrong module, it would be a central list going stale the first
+time an exception is added without an entry, and since that same definition documents the
+envelope *and* every member of `errors`, it would tell a client that a bad `limit` may carry
+a product.
+
+A module implements `DocumentsProblemType` next to the exception it describes; the interface
+is the whole registration (`_instanceof` tags it), and the factory publishes each as its own
+component — `product-not-found` → `ProblemProductNotFound`, an `allOf` of the base schema
+plus its own `metadata` members.
+
+What keeps that honest for a client is the base schema saying openness is **expected and
+bounded**: `additionalProperties: true` (RFC 9457 §3.2's MUST-ignore rule, in schema) plus
+`propertyNames` carrying §4's naming rule. Note that `league/openapi-psr7-validator` ignores
+`propertyNames` — verified, not assumed — so the contract test does not enforce it; it is
+asserted directly instead.
+
+Responses still reference the generic `Problem`. Pointing each operation at its specific type
+needs a per-operation declaration of what it can throw, which is not derivable and is not
+worth inventing for one type.
+
+`given.parameter` follows the SmartBear problems-registry convention. The RFC itself defines
+only `pointer`, a JSON Pointer into a request body — wrong for query parameters, and the
+reason the two live under different keys rather than one overloaded member: a client must
+never have to guess which addressing scheme it received. When the write API validates request
+bodies, `given.pointer` is that member.
+
+**`type` is a relative reference, and deployment-independent.** It was built from a
+configurable base URL, which gave one error kind a different identifier per environment —
+and RFC 9457 §3.1.1 makes a changed type URI a *new problem type*, so stage and production
+were publishing what a client had to read as two unrelated errors. `/errors/<slug>` is the
+whole value, identical everywhere. The RFC permits it: `type` is a URI **reference**, and
+§3.1.1 tells consumers not to dereference it automatically, so it need not resolve. If
+per-deployment documentation is ever wanted, it belongs in a member of its own — the
+`doc_url`/`more_info` split Stripe and Twilio use, keeping a stable identifier apart from a
+movable link.
+
+**Debug is production plus members — never minus one, never altered.** The `exception` block
+(class and source line) is debug-only and purely additive, so one published schema describes
+both builds and a body valid in one environment is valid in the other. `metadata` is always
+present, `{}` when the problem has no circumstances to report, so nobody has to wonder
+whether a build stripped it.
+
+`detail` is the single member that differs, and only because RFC 9457 defines it as prose
+consumers must not parse: a 5xx outside debug is reduced to a generic line, since an
+unexpected exception's message can carry a DSN with credentials. That reduction is the point
+— it is why the rule is stated about members a client *branches on* rather than about bytes.
+All of it is tested, including the additive rule itself — see `tests/Api/`.
+
+## One clock, and the instant travels
+
+**Every instant originates from `Psr\Clock\ClockInterface`.** Never `new DateTimeImmutable()`,
+`time()`, `date()`, `NOW()`, `CURRENT_TIMESTAMP` or a driver's `now()` helper. `symfony/clock`
+provides the implementation and `MockClock`; the interface is autowired.
+
+**A query receives the instant as a bound parameter, never as SQL.** This is the part that is
+easy to get wrong, because the surveyed cores all do it the other way — Medusa emits
+`knex.fn.now()`, Spree compares against `Time.current` inside a scope. Evaluating a validity
+window *at read time* is right (see the filtering rule below); letting the **database** decide
+*which instant* is not:
+
+```php
+$now = $this->clock->now();
+$queryBuilder
+    ->andWhere('pricing.startsAt IS NULL OR pricing.startsAt <= :now')
+    ->setParameter('now', $now);
+```
+
+Three reasons, in increasing weight. A `MockClock` cannot reach into the database, so a test
+that freezes time cannot assert anything about `NOW()`. `PriceContext` already carries an `at`
+member for a preview of tomorrow's promotion or a backdated invoice — `NOW()` silently
+overrides it, making that member a lie. And under worker mode with several FrankenPHP
+containers, two queries in one request can observe two different `NOW()` values from two
+database sessions; the instant has to be decided once, in PHP, and carried.
+
+**Entities take their creation time as a required constructor argument.** An entity is not
+DI-managed and cannot hold the clock — but it does not need to, because an instant is a value
+and passing a value couples nothing. Required rather than defaulted, since a nullable default
+means a forgotten argument silently falls back to wall-clock time and the seam applies only
+where someone remembered it. `ProductFactory` is where the clock enters the catalogue.
+
+The payoff is that `createdAt` becomes assertable. It is a published sort field, and ordering
+by it cannot be tested at all when every row is stamped with whenever the suite happened to
+run. Tests use `Ajajaj\Tests\FixedClock` for a stable instant, or `MockClock` when they need
+to move time.
+
+## Filtering is on resolved values, never on stored ones
+
+**A source may filter and sort only on values a resolver produced.** `variant.price.amount` is
+an input to `PriceResolver`, and `variant.available` an input to `AvailabilityResolver` —
+neither is the answer. A `WHERE` against either is correct only for as long as the P0
+implementation happens to be a passthrough, and wrong silently afterwards: the listing would
+filter on the stored number while the product page renders the resolved one, so a catalogue
+filtered to "under 500" shows products priced at 700 for that customer group.
+
+The consequence is that resolved values must be **materialised** for whatever engine filters —
+written from the resolver's answer, not copied from the column — and kept current when their
+inputs change. That invalidation is the real cost, and it is why "just add a column to
+`FILTERABLE`" is never the answer for a resolved field.
+
+**Which engine filters is deliberately not assumed.** `ProductSource::matching()` returns
+identifiers and mentions no Doctrine type precisely so an implementation can be OpenSearch,
+Redis or a hosted search service ([docs/data-sources.md](docs/data-sources.md)). A design that
+reaches the resolved value through a DQL join satisfies today's implementation and quietly
+undoes that seam; the materialised shape has to suit any of them. Facet counts point the same
+way — disjunctive counts over price bands are what a search engine is good at and SQL is poor
+at.
+
+Fields that are genuinely stored facts — `code`, `createdAt` — are filterable directly. The
+rule is about fields a resolver owns.
+
+**Price filters carry a range, not a bucket.** The tempting simplification — offer "under
+500 Kč / 500–1000 / over 1000" and dodge the range vocabulary entirely — is refused on
+evidence, not taste. Baymard's position is that *"users should be able to define their own
+price ranges"*, and the incumbent already does: its storefront posts free-form
+`priceMin`/`priceMax` and contains no bucket markup at all, while rendering every *other*
+filter on the same page as counted checkboxes. It renders discrete options as checkboxes
+when it wants them, and deliberately does not for price.
+
+Two consequences for whoever builds this. The bounds are **derived per result set**, not
+fixed globally — the incumbent exposes a different min/max per category (face creams,
+fragrances and cleansers each span their own range, several-fold apart), so a global ladder would be wrong
+almost everywhere. And a slider alone cannot express a boundary: Baymard's testing found
+handles *"overly sensitive"* with subjects needing repeated attempts, so a continuous
+control must always be accompanied by min/max text inputs. That is a storefront concern, but
+it decides the API's shape — the endpoint has to accept an arbitrary pair, so `Criteria`
+needs a genuine range vocabulary.
+
+## Stock: availability now, quantity later
+
+`Ajajaj\Stock` answers one question — **can this be sold** — through `AvailabilityResolver`,
+and deliberately cannot answer "how many". P0 is `FlagAvailabilityResolver`, reading a
+merchant-set `available` boolean on the variant. That is parity with the incumbent, whose
+storefront exposes a single "Na skladě" checkbox and no level at all
+([docs/shoptet-audit.md](docs/shoptet-audit.md)).
+
+**Quantity is absent from the interface on purpose.** Adding `quantity(): int` later is
+additive; adding it now would force this implementation to invent a number it does not have,
+and every storefront would render that number immediately. When the append-only ledger lands
+it is a *different implementation* of the same interface, plus a separate counting interface —
+so a caller that only needs sellability never depends on one that can count.
+
+`Availability` is an enum of four cases, of which P0 returns two. `on_backorder` and
+`pre_order` exist in the contract from the start, are published in the OpenAPI schema, and are
+never returned by the flag implementation — a boolean cannot distinguish "none now, more on
+Tuesday" from "none, and none promised", and guessing would publish a fact we do not have. A
+client written today therefore already handles the states the ledger will produce, which is
+what stops adding one being a breaking change. Same reasoning as `PriceContext` carrying a
+customer group it does not yet use.
+
+The published field is a **string enum, never a boolean and never a count**. Reflection sees
+only `string`, so the cases are listed in an `#[ApiProperty(openapiContext:)]` — asserted
+against `Availability::cases()` rather than a second hand-written list, so a case added and
+forgotten fails a test instead of shipping as a state the documentation denies exists.
 
 ## Aliased imports say which one they are
 

@@ -355,6 +355,60 @@ query only runs if the client actually selects the field.
 for. For `estimate`, prefer PostgreSQL `EXPLAIN (FORMAT JSON)` row estimates or a `LIMIT n+1` probe
 ("1000+ results") over Shopware's row-fetch hack.
 
+> **Demand-side check (UX research, 2026-08).** The reasoning above is entirely about cost. Two
+> passes then asked the other question — whether shoppers *want* an exact total — the second aimed
+> specifically at disproving the first's null result. It did not.
+>
+> **Nobody has measured this.** There is no published experiment manipulating count exactness
+> (exact / approximate / capped / absent) and measuring conversion, filter engagement, zero-result
+> rate or task success — for either the overall total or per-facet counts. That is a *verified* null
+> rather than an unsearched gap: Baymard's material was probed three ways, the whole Flamenco corpus
+> was checked, and the search covered CRO databases, search vendors and the academic venues. Nothing
+> here says exact counts have no value; it says the question has never been put to a test.
+>
+> **The revealed preference of the two biggest search vendors is to stop counting exactly.**
+> Elasticsearch since 7.0 counts accurately only to 10,000 and then reports a lower bound —
+> *"you may be able to show them 'more than 10,000 hits'"* — still the default in 8.x/9.x. Algolia
+> approximates past a **50 ms latency budget** and publishes an `exhaustive` object with *separate*
+> booleans for `nbHits` and `facetsCount`. Both justify it purely on compute cost and cite no user
+> study, and Elastic's user sentence is conditional throughout, so this is evidence about *perceived*
+> value and about the absence of measurement — not proof that exactness does not matter.
+>
+> **What this changes here: nothing about the tri-state, one thing about `estimate`.** Defaulting to
+> `none` is vindicated, and keeping `exact` costs nothing because it is opt-in. But if `estimate`
+> ever ships it must **publish its own exhaustiveness**, the way Algolia does — a client cannot be
+> left to guess whether `total` is a fact or a floor. That is a contract decision, and cheaper to
+> make now than to retrofit.
+>
+> Two supporting observations, neither of them measured user behaviour:
+>
+> - **The incumbent publishes exact totals at every catalogue size** — a three-digit "… položek celkem" on one category,
+>   and a small non-round number on a sibling, so it is a real total rather than a page tally.
+>   For a Shoptet-shaped shop, exact is the convention a merchant will expect.
+> - **Cursor paging makes the total *more* useful, not less.** Users were observed reading the
+>   pagination link count as a proxy for result-set size; removing numbered pages removes that
+>   signal, which argues for publishing the number explicitly rather than for dropping it.
+>
+> **Per-facet counts are a different question with a better answer.** Their documented role is
+> mechanical rather than informational: because every navigable link carries a preview of how many
+> results it leads to, links yielding zero can be suppressed — Plaisant's companion report is titled
+> *"The end of zero-hit queries"*. Note what that is and is not: an *architectural* property (the
+> zero is visible before the round trip), not a measured drop in observed zero-hit rate, which no
+> paper reports. The closest controlled test is Plaisant et al. 1999 — n=12, counterbalanced,
+> presence versus absence of a count preview — finding faster task times, significantly higher
+> satisfaction, and a bounded downside of only ~10% slowdown when the counts were irrelevant to the
+> task.
+>
+> ⚠️ **Do not cite Yee et al. CHI 2003 as evidence about counts**, however often it is cited that
+> way. It is a sound 32-participant study, and its baseline did deliberately withhold counts — but
+> counts varied alongside the facet sidebar, hierarchical metadata, layout, sorting and page size,
+> so no count-specific inference is licensed. Its only count-specific data is qualitative: 9 of 32
+> participants praised query previews unprompted.
+>
+> **Still untested by anyone: whether facet counts must be exact.** Algolia's `facetsCount` flag is
+> the shipped precedent for approximating them. That makes it a free engineering choice rather than
+> a user-facing one — the cheapest saving available in this whole area.
+
 ## Filter conventions: the Shopware Criteria object
 
 The architectural property that matters: Shopware's filters address **entity field paths validated
@@ -461,6 +515,15 @@ against Postgres before swapping.
 Shopware's search is authoritative for the ID list and counts; **MySQL is authoritative for the
 entities**, because `_source` is disabled and only IDs come back. That is a genuinely good property:
 a stale index affects ordering and counts but can never display a stale price.
+
+> **Correction (source-verified, 2026-08).** Both halves of that sentence are wrong about Shopware,
+> though the design goal is still worth wanting. `_source` is not disabled — the indexed document is
+> attached to the entity as the `search` extension by `ProductListingLoader::addExtensions()`. And
+> the property fails even with ids-only hydration: the price-filter slider bounds come from a
+> `StatsAggregation` over `product.cheapestPrice`, hydrated as raw index numbers and rendered
+> directly, so a stale index *does* display a stale price. Counts and aggregations are not the same
+> risk class — **an aggregation over a resolved field is itself a displayed value.** See the
+> correction in [data-sources.md](data-sources.md) for the rule we keep instead.
 
 Its fallback, though, is a trap: **any throwable is caught, logged, and silently delegated to SQL.**
 The SQL path must then support every facet — and the price script has no SQL equivalent, so the

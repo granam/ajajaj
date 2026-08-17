@@ -139,6 +139,26 @@ but it can never display a stale price.** Presentation always comes from the aut
 It also keeps the seam narrow. If a source returned entities, every source would need to know about
 hydration, translations, media and price resolution — and each would get it subtly differently.
 
+> **Correction (source-verified, 2026-08): IDs alone do not buy that property, and Shopware does not
+> have it.** A later pass read the Shopware source directly and refuted two halves of the paragraph
+> above. `_source` is **not** disabled — `ProductListingLoader::addExtensions()` attaches the whole
+> indexed document to the entity as the `search` extension. And the id-then-rehydrate pipeline is
+> real (`resolveIds()` → `searchIds()`, then `resolveData()` re-reads through the DAL, whose only
+> `EntityReaderInterface` implementation is the DBAL one) yet still renders a stale price:
+> `PriceListingFilterHandler` registers a `StatsAggregation` over `product.cheapestPrice`, which
+> with Elasticsearch active is hydrated as raw index numbers and rendered directly as the
+> price-filter slider bounds.
+>
+> **The rule that survives is narrower and sharper: an aggregation over a resolved field is a
+> displayed value too.** Returning IDs prevents a stale *row* being shown; it does nothing about a
+> stale *number* computed inside the engine. So the guarantee has to be stated about what the
+> storefront renders, not about what `matching()` returns — nothing derived from the index may
+> become a number a client sees.
+>
+> Medusa is the design that holds: its index query forces ids-only down into the generated SQL, then
+> re-runs the live query with the pricing context attached. Nothing else was found in six cores that
+> keeps the property under aggregation.
+
 ## Where each stage sits
 
 Mapping onto the four stages, this is what the seam changes:
