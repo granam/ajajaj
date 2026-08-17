@@ -2,9 +2,13 @@
 # `direnv allow`. Everything here is host-specific, which is why .envrc is gitignored
 # and only this template is tracked.
 
-# Docker wrappers: `console`, `composer`, `php`, `bash` then run inside the container
-# without a ./bin/ prefix.
-export PATH="$PWD/bin:$PATH"
+# Docker wrappers: `php`, `composer`, `sf`, `phpunit` and `docker-bash` then run inside
+# the container without a ./bin/ prefix.
+#
+# bin-docker rather than bin: bin/console is Symfony's own entry point, executed *inside*
+# the container, so putting bin on PATH would shadow the host's `console`. bin-docker holds
+# only host-side shortcuts, each forwarding to its counterpart in bin/.
+export PATH="$PWD/bin-docker:$PATH"
 
 # Build the dev image with the current user's UID/GID so files created through the
 # bind mount (var/cache, var/log, composer output) are owned by you rather than root.
