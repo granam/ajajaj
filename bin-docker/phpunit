@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+# Host-side shortcut so `phpunit …` runs in the container once direnv has put this
+# directory on PATH. The wrapper itself lives in bin/, which the Makefile calls by
+# explicit path; this only forwards, so there is one implementation.
+
+set -euo pipefail
+IFS=$'\n\t'
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+exec "${DIR}/../bin/phpunit" "$@"
