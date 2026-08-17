@@ -28,7 +28,7 @@ final class UnreadableCursor extends BadRequestHttpException implements Provides
             type: 'unreadable-cursor',
             title: 'Unreadable pagination cursor',
             status: 400,
-            metadata: new ProblemMetadata(parameter: 'after'),
+            metadata: ProblemMetadata::forParameter('after'),
         );
     }
 }

@@ -32,7 +32,7 @@ final class CurrencyNotPriced extends NotAcceptableHttpException implements Prov
             type: 'currency-not-priced',
             title: 'Currency not priced',
             status: 406,
-            metadata: new ProblemMetadata(parameter: 'currency', value: $this->currency),
+            metadata: ProblemMetadata::forParameter('currency', $this->currency),
         );
     }
 }

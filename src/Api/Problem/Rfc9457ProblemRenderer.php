@@ -20,10 +20,18 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
 {
-    public function __construct(
-        private string $typeBaseUrl,
-    ) {
-    }
+    /**
+     * A relative reference, which RFC 9457 permits: `type` is a URI *reference*, not
+     * necessarily absolute. Deliberately carries no host, because an absolute URI built from
+     * a per-deployment base gave one error kind a different identity per environment — and
+     * the RFC calls a changed type URI a new problem type, so stage and production were
+     * publishing what a client had to read as two unrelated errors.
+     *
+     * It is an identifier, not a link. §3.1.1 tells consumers not to dereference it
+     * automatically, so it does not need to resolve anywhere; documentation, if it is ever
+     * published per deployment, belongs in a member of its own.
+     */
+    private const TYPE_BASE_PATH = '/errors';
 
     public function render(\Throwable $exception, bool $includeInternals): array
     {
@@ -47,12 +55,34 @@ final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
         // Deliberately not named `errors`: this body carries exactly one error. RFC 9457's
         // `errors` extension is an array of *distinct* failures, which is a different thing
         // and is what the write API will publish when one request fails in several places.
-        $metadata = $problem->metadata?->toArray() ?? [];
+        //
+        // Always published, empty when the problem has no circumstances to report. An absent
+        // member reads as "this build stripped something"; an empty object answers the
+        // question, so nobody goes looking for what they might be missing.
+        $body['metadata'] = (object) ($problem->metadata?->toArray() ?? []);
 
-        if ($metadata !== []) {
-            $body['metadata'] = $metadata;
+        // Only when the request genuinely failed in several places. RFC 9457 defines `errors`
+        // as an array describing each validation error, so a single failure published under
+        // it would say the wrong thing — and every client would unwrap a one-element array
+        // forever. Each member is a whole problem, carrying the `type` a client branches on,
+        // because the envelope's own type can only name one of several distinct failures.
+        if ($exception instanceof MultipleProblems) {
+            $body['errors'] = \array_map(
+                fn (array $each): array => [
+                    'type' => $this->typeUri($each['problem']->type),
+                    'title' => $each['problem']->title,
+                    'status' => $each['problem']->status,
+                    'detail' => $each['detail'],
+                    'metadata' => (object) ($each['problem']->metadata?->toArray() ?? []),
+                ],
+                $exception->apiProblems(),
+            );
         }
 
+        // Debug adds members; it never removes one and never changes a member a client is
+        // allowed to branch on. `detail` is the sole exception, and only because RFC 9457
+        // defines it as prose consumers must not parse — which is what lets a 5xx reduce it
+        // to a generic line without changing the contract.
         if ($includeInternals) {
             $body['exception'] = [
                 'class' => $exception::class,
@@ -85,7 +115,7 @@ final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
 
     private function typeUri(string $slug): string
     {
-        return \rtrim($this->typeBaseUrl, '/') . '/' . $slug;
+        return self::TYPE_BASE_PATH . '/' . $slug;
     }
 
     /**

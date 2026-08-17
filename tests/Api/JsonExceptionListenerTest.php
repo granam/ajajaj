@@ -23,8 +23,6 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 final class JsonExceptionListenerTest extends TestCase
 {
-    private const TYPE_BASE_URL = 'https://ajajaj.example/errors';
-
     /**
      * @return array<string, mixed>
      */
@@ -37,7 +35,7 @@ final class JsonExceptionListenerTest extends TestCase
             $exception,
         );
 
-        (new JsonExceptionListener(new Rfc9457ProblemRenderer(self::TYPE_BASE_URL), $debug))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(), $debug))($event);
 
         return \json_decode($event->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
     }
@@ -109,6 +107,43 @@ final class JsonExceptionListenerTest extends TestCase
     }
 
     /**
+     * The rule that makes one published schema describe both builds: debug is production
+     * plus members, never minus one and never with a branchable member altered. Without this
+     * the two shapes could drift apart silently — a `metadata` member gated on debug would
+     * pass every other test here while making the documentation wrong in production, which is
+     * the one environment nothing else exercises.
+     *
+     * `detail` is excluded on purpose rather than overlooked. RFC 9457 defines it as prose
+     * consumers must not parse, which is exactly what lets a 5xx reduce it to a generic line
+     * without breaking a client — and reducing it is what keeps a DSN out of a public body.
+     */
+    #[Test]
+    public function debug_only_adds_members_and_alters_nothing_a_client_branches_on(): void
+    {
+        foreach ([
+            'http exception' => new BadRequestHttpException('Cannot sort products by "price".'),
+            'unexpected exception' => new \RuntimeException('Something specific broke.'),
+        ] as $case => $exception) {
+            $production = $this->render($exception, debug: false);
+            $debug = $this->render($exception, debug: true);
+
+            self::assertSame(
+                \array_keys($production),
+                \array_values(\array_diff(\array_keys($debug), ['exception'])),
+                \sprintf('%s: debug published a different set of members', $case),
+            );
+
+            foreach (\array_diff_key($production, ['detail' => null]) as $member => $publishedValue) {
+                self::assertSame(
+                    $publishedValue,
+                    $debug[$member],
+                    \sprintf('%s: debug altered `%s`, which a client branches on', $case, $member),
+                );
+            }
+        }
+    }
+
+    /**
      * RFC 9457 asks for this media type specifically. A client distinguishing an error
      * body from a resource body reads the content type, not the shape.
      */
@@ -122,7 +157,7 @@ final class JsonExceptionListenerTest extends TestCase
             new BadRequestHttpException('No.'),
         );
 
-        (new JsonExceptionListener(new Rfc9457ProblemRenderer(self::TYPE_BASE_URL), false))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(), false))($event);
 
         self::assertSame(
             'application/problem+json',

@@ -44,10 +44,12 @@ final class UnsupportedApiVersion extends NotAcceptableHttpException implements 
             type: 'unsupported-api-version',
             title: 'Unsupported API version',
             status: 406,
-            // The version travels in Accept, so it is a header rather than a parameter.
-            metadata: new ProblemMetadata(
-                value: $this->requestedVersion,
-                extra: ['header' => 'Accept', 'supported' => $this->supportedMediaTypes],
+            // The version travels in Accept, so `given` names a header rather than a
+            // parameter — the reason that key varies by kind instead of being flattened.
+            metadata: ProblemMetadata::forHeader(
+                'Accept',
+                $this->requestedVersion,
+                ['supported' => $this->supportedMediaTypes],
             ),
         );
     }

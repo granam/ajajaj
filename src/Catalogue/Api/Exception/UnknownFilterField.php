@@ -31,11 +31,7 @@ final class UnknownFilterField extends BadRequestHttpException implements Provid
             type: 'unknown-filter-field',
             title: 'Unknown filter field',
             status: 400,
-            metadata: new ProblemMetadata(
-                parameter: 'filter',
-                value: $this->field,
-                extra: ['allowed' => $this->allowed],
-            ),
+            metadata: ProblemMetadata::forParameter('filter', $this->field, ['allowed' => $this->allowed]),
         );
     }
 }

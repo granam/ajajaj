@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
@@ -97,6 +98,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             products: \array_values($pipelineContext->resources()),
             next: $matches->nextAfter,
             total: $matches->total,
+            totalIsExact: $matches->totalIsExact,
         );
     }
 
@@ -142,11 +144,22 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         return $ordered;
     }
 
+    /**
+     * Every parameter is checked before anything is thrown.
+     *
+     * Failing on the first meant `?limit=5000&countMode=maybe` reported only `limit`, so a client
+     * fixing what it was told still got a 400 — once per mistake, a round trip each. The
+     * failures are collected and published together, as `errors`, which is the member RFC
+     * 9457 defines for exactly this.
+     */
     private function criteriaFrom(?Request $request): Criteria
     {
         if ($request === null) {
             return new Criteria();
         }
+
+        /** @var list<InvalidQueryParameter> $problems */
+        $problems = [];
 
         $limit = $request->query->getInt('limit', 30);
 
@@ -154,7 +167,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             // Refused rather than clamped: silently returning 100 rows to a client that
             // asked for 5000 looks like the whole answer, and its paging logic never learns
             // otherwise.
-            throw new InvalidQueryParameter(
+            $problems[] = new InvalidQueryParameter(
                 'limit',
                 $limit,
                 ['minimum' => 1, 'maximum' => self::MAXIMUM_LIMIT],
@@ -163,22 +176,17 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         }
 
         $allowedCounts = \array_column(CountMode::cases(), 'value');
+        $requestedCount = $request->query->getString('countMode', 'none');
+        $countMode = CountMode::tryFrom($requestedCount);
 
-        $requestedCount = $request->query->getString('count', 'none');
-
-        $countMode = CountMode::tryFrom($requestedCount)
-            ?? throw new InvalidQueryParameter(
-                'count',
+        if ($countMode === null) {
+            $problems[] = new InvalidQueryParameter(
+                'countMode',
                 $requestedCount,
                 ['allowed' => $allowedCounts],
                 \sprintf('count must be one of: %s.', \implode(', ', $allowedCounts)),
             );
-
-        $criteria = new Criteria(
-            limit: $limit,
-            after: $request->query->getString('after') ?: null,
-            countMode: $countMode,
-        );
+        }
 
         $allowedDirections = \array_column(SortDirection::cases(), 'value');
 
@@ -187,14 +195,32 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         // the exact "unknown parameter accepted quietly" failure this API refuses
         // everywhere else.
         $requestedDirection = $request->query->getString('direction', 'asc');
+        $direction = SortDirection::tryFrom($requestedDirection);
 
-        $direction = SortDirection::tryFrom($requestedDirection)
-            ?? throw new InvalidQueryParameter(
+        if ($direction === null) {
+            $problems[] = new InvalidQueryParameter(
                 'direction',
                 $requestedDirection,
                 ['allowed' => $allowedDirections],
                 \sprintf('direction must be one of: %s.', \implode(', ', $allowedDirections)),
             );
+        }
+
+        // One failure stays one problem. Wrapping it would make every client unwrap a
+        // single-element array forever, for the common case.
+        if (\count($problems) === 1) {
+            throw $problems[0];
+        }
+
+        if ($problems !== []) {
+            throw new MultipleProblems($problems);
+        }
+
+        $criteria = new Criteria(
+            limit: $limit,
+            after: $request->query->getString('after') ?: null,
+            countMode: $countMode,
+        );
 
         $sortField = $request->query->getString('sort');
 

@@ -22,6 +22,11 @@ services:
         Ajajaj\Pipeline\PipelineHook:
             tags: [ 'ajajaj.pipeline_hook' ]
 
+        # Same reasoning: a module documents its own problem types by implementing the
+        # interface, and an untagged one would simply vanish from /docs with nothing failing.
+        Ajajaj\Api\Problem\DocumentsProblemType:
+            tags: [ 'ajajaj.api.problem_type_documentation' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -39,13 +44,10 @@ services:
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
 
-    # The base for RFC 9457 `type` URIs. Configurable because it differs per deployment —
-    # localhost, ajajaj.drdplus.info, or a downstream shop's own domain — and a type URI is
-    # published in every error body, so it cannot be a compile-time constant of the core.
+    # `type` URIs are relative and deployment-independent, so there is nothing to configure:
+    # the identifier of an error kind is a fact about the error, not about the host serving it.
     ajajaj.api.problem_renderer:
         class: Ajajaj\Api\Problem\Rfc9457ProblemRenderer
-        arguments:
-            $typeBaseUrl: '%env(AJAJAJ_ERROR_TYPE_BASE_URL)%'
     Ajajaj\Api\Problem\ProblemRenderer:
         alias: ajajaj.api.problem_renderer
 
@@ -57,6 +59,7 @@ services:
         decorates: api_platform.openapi.factory
         arguments:
             $decorated: '@.inner'
+            $problemTypeDocumentation: !tagged_iterator ajajaj.api.problem_type_documentation
 
 
     # P0 pricing: single currency, VAT-inclusive. Replaced wholesale — not edited — when
@@ -68,6 +71,13 @@ services:
             $taxRate: '%env(float:AJAJAJ_DEFAULT_TAX_RATE)%'
     Ajajaj\Pricing\Price\PriceResolver:
         alias: ajajaj.pricing.price_resolver
+
+    # P0 stock: a merchant-set flag, no quantity. Replaced wholesale — not edited — by a
+    # resolver summing the append-only ledger when real counts arrive (docs/priorities.md).
+    ajajaj.stock.availability_resolver:
+        class: Ajajaj\Stock\Availability\FlagAvailabilityResolver
+    Ajajaj\Stock\Availability\AvailabilityResolver:
+        alias: ajajaj.stock.availability_resolver
 
     ajajaj.catalogue.translation_resolver:
         class: Ajajaj\Catalogue\Translation\LocaleChainTranslationResolver

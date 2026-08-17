@@ -19,6 +19,24 @@ namespace Ajajaj\Api\Problem;
  * `exception` member — closing it would fail validation in exactly the environment where
  * the contract test runs.
  *
+ * That is the whole difference between the two builds, and it is one-directional: debug adds
+ * members, never removes one and never alters one a client branches on. So this schema
+ * describes production exactly and debug by extension, and a body valid against it in one
+ * environment is valid in the other.
+ *
+ * It describes the **envelope and the vocabulary**, never one problem type's own data.
+ * `given` and `expected` are documented because every problem type uses them identically;
+ * a product's `code` is not, because this is core and `product` is the catalogue's word. A
+ * central list of every member any problem type can publish would be exactly the mapping
+ * table this project refuses elsewhere — stale the first time someone adds an exception and
+ * forgets the entry, and wrong for every problem that does not carry it, since this same
+ * definition is used for the envelope *and* for each member of `errors`.
+ *
+ * A module documents its own types instead, through DocumentsProblemType, and those are
+ * published as separate components. What keeps that honest for a client is `propertyNames`
+ * plus `additionalProperties`: the schema states that unknown members are expected and how
+ * they will be named, rather than implying the documented set is exhaustive.
+ *
  * There is deliberately no `errors` member. RFC 9457 defines that extension as an array
  * describing *each* validation error, so it belongs to a body reporting several distinct
  * failures — which the write API will produce and these read endpoints never do. Publishing
@@ -44,14 +62,16 @@ final class ProblemSchema
             'type' => 'object',
             'description' => 'An error, per RFC 9457. Branch on `type`, never on `detail` — '
                 . 'detail is prose and may be reworded at any time.',
-            'required' => ['type', 'title', 'status', 'detail'],
+            'required' => ['type', 'title', 'status', 'detail', 'metadata'],
             'additionalProperties' => true,
             'properties' => [
                 'type' => [
                     'type' => 'string',
-                    'format' => 'uri',
-                    'description' => 'Stable identifier for the error kind. Resolves to documentation.',
-                    'example' => 'https://ajajaj.drdplus.info/errors/unknown-sort-field',
+                    'format' => 'uri-reference',
+                    'description' => 'Stable identifier for the error kind — the member to branch '
+                        . 'on. Relative and the same in every deployment, so it identifies the '
+                        . 'error rather than the host; do not dereference it.',
+                    'example' => '/errors/unknown-sort-field',
                 ],
                 'title' => [
                     'type' => 'string',
@@ -68,20 +88,87 @@ final class ProblemSchema
                     'description' => 'What went wrong on this occasion. Prose — do not parse.',
                     'example' => 'Cannot sort products by "price". Available: code, createdAt.',
                 ],
-                'metadata' => [
+                'metadata' => self::metadataDefinition(),
+                'errors' => [
+                    'type' => 'array',
+                    'description' => 'Present only when the request failed in several distinct '
+                        . 'ways. Each member is a whole problem with its own `type` to branch on, '
+                        . 'so a client handles each failure on its own terms; the envelope above '
+                        . 'only summarises. Absent for a single failure — the common case is not '
+                        . 'wrapped in a one-element array.',
+                    'items' => [
+                        'type' => 'object',
+                        'required' => ['type', 'title', 'status', 'detail', 'metadata'],
+                        'additionalProperties' => true,
+                        'properties' => [
+                            'type' => [
+                                'type' => 'string',
+                                'format' => 'uri-reference',
+                                'example' => '/errors/invalid-query-parameter',
+                            ],
+                            'title' => ['type' => 'string', 'example' => 'Invalid query parameter'],
+                            'status' => ['type' => 'integer', 'example' => 400],
+                            'detail' => [
+                                'type' => 'string',
+                                'example' => 'limit must be between 1 and 100, got 5000.',
+                            ],
+                            'metadata' => self::metadataDefinition(),
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Shared by the envelope and by each member of `errors`, because they are the same thing:
+     * a member of that array is a whole problem, not a reduced one.
+     *
+     * @return array<string, mixed>
+     */
+    private static function metadataDefinition(): array
+    {
+        return [
+            'type' => 'object',
+            'description' => 'The machine-readable circumstances of this problem. `given` and '
+                . '`expected` mean the same thing on every problem type and are documented here. '
+                . 'Beyond them, members are specific to `type` — branch on that first, then read '
+                . 'the schema published for that type (components named Problem<Type>). Members '
+                . 'you do not recognise are normal and must be ignored rather than treated as an '
+                . 'error, per RFC 9457 §3.2. Kept out of the top level so domain data is never '
+                . 'mistaken for part of the envelope. Always present, empty when there is nothing '
+                . 'to report.',
+            'additionalProperties' => true,
+            // RFC 9457 §4's own naming rule, published as a constraint rather than as prose:
+            // a letter first, then ALPHA/DIGIT/underscore, three characters or more. It bounds
+            // the openness above — an unrecognised member will still be named like this — and
+            // it states that a punctuated key is not one, so `product.code` cannot come back
+            // as a flat name pretending to be a nesting.
+            //
+            // Documentation, not enforcement: league/openapi-psr7-validator ignores
+            // propertyNames, verified by feeding it a body with a dotted member, which it
+            // accepted. So ApiMatchesDocumentationTest will not catch a violation of this —
+            // the rule is asserted directly instead, and a client generator that does honour
+            // the keyword gets the constraint.
+            'propertyNames' => ['pattern' => '^[A-Za-z][A-Za-z0-9_]{2,}$'],
+            'properties' => [
+                'given' => [
                     'type' => 'object',
-                    'description' => 'The machine-readable circumstances of this problem. Which '
-                        . 'members it carries depends on `type` — read them only after branching '
-                        . 'on that. Kept out of the top level so domain data is never mistaken for '
-                        . 'part of the envelope.',
+                    'description' => 'Where the offending input came from and what it was. The '
+                        . 'location key names the kind — `parameter`, `header`, or `pointer` for '
+                        . 'a field of a request body — so a client never has to guess which '
+                        . 'addressing scheme it received.',
                     'additionalProperties' => true,
                     'properties' => [
                         'parameter' => [
                             'type' => 'string',
-                            'description' => 'The query parameter at fault, when one is. Absent '
-                                . 'when the problem concerns something else — a path segment, a '
-                                . 'header, or the request as a whole.',
+                            'description' => 'The query parameter at fault, when one is.',
                             'example' => 'sort',
+                        ],
+                        'header' => [
+                            'type' => 'string',
+                            'description' => 'The header at fault, when the input travelled in one.',
+                            'example' => 'Accept',
                         ],
                         'value' => [
                             // Both types, because this echoes back whatever the client sent:
@@ -92,18 +179,24 @@ final class ProblemSchema
                             'description' => 'The rejected value, when the problem concerns one.',
                             'example' => 'price',
                         ],
+                    ],
+                ],
+                'expected' => [
+                    'type' => 'object',
+                    'description' => 'What the value had to satisfy. Always describes the single '
+                        . '`given` beside it — a request breaking several rules is several '
+                        . 'problems in `errors`, each with its own pair, so this never needs a '
+                        . 'multi-parameter form.',
+                    'additionalProperties' => true,
+                    'properties' => [
                         'allowed' => [
                             'type' => 'array',
                             'items' => ['type' => 'string'],
                             'description' => 'The values that would have been accepted, when enumerable.',
                             'example' => ['code', 'createdAt'],
                         ],
-                        'productCode' => [
-                            'type' => 'string',
-                            'description' => 'The product code that was not found. Named productCode, '
-                                . 'not code, so it cannot be read as a status or error code.',
-                            'example' => '1560',
-                        ],
+                        'minimum' => ['type' => 'integer', 'example' => 1],
+                        'maximum' => ['type' => 'integer', 'example' => 100],
                     ],
                 ],
             ],

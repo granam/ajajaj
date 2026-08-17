@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -30,7 +31,7 @@ final class ProblemTypeTest extends WebTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->persist(new Locale('cs', default: true));
 
-        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
         $entityManager->persist($product);
         $entityManager->flush();
@@ -51,12 +52,12 @@ final class ProblemTypeTest extends WebTestCase
     {
         $problem = $this->problemFor('/products?sort=price');
 
-        self::assertStringEndsWith('/errors/unknown-sort-field', $problem['type']);
+        self::assertSame('/errors/unknown-sort-field', $problem['type']);
         self::assertSame('Unknown sort field', $problem['title']);
         self::assertSame(400, $problem['status']);
-        self::assertSame('sort', $problem['metadata']['parameter']);
-        self::assertSame('price', $problem['metadata']['value']);
-        self::assertSame(['code', 'createdAt'], $problem['metadata']['allowed']);
+        self::assertSame('sort', $problem['metadata']['given']['parameter']);
+        self::assertSame('price', $problem['metadata']['given']['value']);
+        self::assertSame(['code', 'createdAt'], $problem['metadata']['expected']['allowed']);
     }
 
     /**
@@ -70,8 +71,8 @@ final class ProblemTypeTest extends WebTestCase
         $badCursor = $this->problemFor('/products?after=not-a-cursor');
         $badSort = $this->problemFor('/products?sort=price');
 
-        self::assertStringEndsWith('/errors/unreadable-cursor', $badCursor['type']);
-        self::assertSame('after', $badCursor['metadata']['parameter']);
+        self::assertSame('/errors/unreadable-cursor', $badCursor['type']);
+        self::assertSame('after', $badCursor['metadata']['given']['parameter']);
         self::assertNotSame($badSort['type'], $badCursor['type']);
     }
 
@@ -80,35 +81,36 @@ final class ProblemTypeTest extends WebTestCase
     {
         $problem = $this->problemFor('/products?limit=5000');
 
-        self::assertStringEndsWith('/errors/invalid-query-parameter', $problem['type']);
-        self::assertSame('limit', $problem['metadata']['parameter']);
-        self::assertSame(5000, $problem['metadata']['value']);
-        self::assertSame(1, $problem['metadata']['minimum']);
-        self::assertSame(100, $problem['metadata']['maximum']);
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('limit', $problem['metadata']['given']['parameter']);
+        self::assertSame(5000, $problem['metadata']['given']['value']);
+        self::assertSame(1, $problem['metadata']['expected']['minimum']);
+        self::assertSame(100, $problem['metadata']['expected']['maximum']);
     }
 
     #[Test]
     public function an_invalid_count_mode_publishes_the_values_it_accepts(): void
     {
-        $problem = $this->problemFor('/products?count=maybe');
+        $problem = $this->problemFor('/products?countMode=maybe');
 
-        self::assertSame('count', $problem['metadata']['parameter']);
-        self::assertSame('maybe', $problem['metadata']['value']);
-        self::assertSame(['none', 'estimate', 'exact'], $problem['metadata']['allowed']);
+        self::assertSame('countMode', $problem['metadata']['given']['parameter']);
+        self::assertSame('maybe', $problem['metadata']['given']['value']);
+        self::assertSame(['none', 'estimate', 'exact'], $problem['metadata']['expected']['allowed']);
     }
 
     /**
-     * Named productCode inside metadata, not code at the top level: beside `status`, a bare
-     * `code` reads as a response or error code, which it is not.
+     * Nested under `product` inside metadata, never a bare `code` at the top level: beside
+     * `status`, `code` reads as a response or error code, which it is not. The object is what
+     * qualifies it, so the name stays `code` and the path says whose.
      */
     #[Test]
     public function a_missing_product_publishes_the_code_that_was_not_found(): void
     {
         $problem = $this->problemFor('/products/9999');
 
-        self::assertStringEndsWith('/errors/product-not-found', $problem['type']);
+        self::assertSame('/errors/product-not-found', $problem['type']);
         self::assertSame(404, $problem['status']);
-        self::assertSame('9999', $problem['metadata']['productCode']);
+        self::assertSame(['code' => '9999'], $problem['metadata']['product']);
     }
 
     #[Test]
@@ -116,9 +118,9 @@ final class ProblemTypeTest extends WebTestCase
     {
         $problem = $this->problemFor('/products/1560?currency=EUR');
 
-        self::assertStringEndsWith('/errors/currency-not-priced', $problem['type']);
+        self::assertSame('/errors/currency-not-priced', $problem['type']);
         self::assertSame(406, $problem['status']);
-        self::assertSame('EUR', $problem['metadata']['value']);
+        self::assertSame('EUR', $problem['metadata']['given']['value']);
     }
 
     /**
@@ -133,7 +135,7 @@ final class ProblemTypeTest extends WebTestCase
         $fromList = $this->problemFor('/products?currency=EUR');
 
         self::assertSame($fromDetail['type'], $fromList['type']);
-        self::assertSame($fromDetail['metadata']['value'], $fromList['metadata']['value']);
+        self::assertSame($fromDetail['metadata']['given']['value'], $fromList['metadata']['given']['value']);
     }
 
     /**
@@ -146,11 +148,11 @@ final class ProblemTypeTest extends WebTestCase
         foreach ([
             '/products?sort=price' => 'sort',
             '/products?limit=5000' => 'limit',
-            '/products?count=maybe' => 'count',
+            '/products?countMode=maybe' => 'countMode',
             '/products?direction=sideways' => 'direction',
             '/products?after=not-a-cursor' => 'after',
         ] as $uri => $expectedParameter) {
-            self::assertSame($expectedParameter, $this->problemFor($uri)['metadata']['parameter'] ?? null, $uri);
+            self::assertSame($expectedParameter, $this->problemFor($uri)['metadata']['given']['parameter'] ?? null, $uri);
         }
     }
 
@@ -163,10 +165,10 @@ final class ProblemTypeTest extends WebTestCase
     {
         foreach ([
             '/products?sort=price' => 'price',
-            '/products?count=maybe' => 'maybe',
+            '/products?countMode=maybe' => 'maybe',
             '/products?direction=sideways' => 'sideways',
         ] as $uri => $rejected) {
-            self::assertSame($rejected, $this->problemFor($uri)['metadata']['value'] ?? null, $uri);
+            self::assertSame($rejected, $this->problemFor($uri)['metadata']['given']['value'] ?? null, $uri);
         }
     }
 
@@ -222,14 +224,89 @@ final class ProblemTypeTest extends WebTestCase
     }
 
     /**
-     * A type URI is only useful if it is absolute — a client storing or logging it must be
-     * able to resolve it later, away from the request that produced it.
+     * A type URI carries no host, so one error kind has one identity everywhere it is served.
+     * An absolute URI built from a per-deployment base gave stage and production different
+     * identifiers for the same error — which RFC 9457 §3.1.1 treats as two distinct problem
+     * types, so a client branching correctly against one environment branched wrongly against
+     * the other. The URI identifies; it is not a link, and nothing dereferences it.
      */
     #[Test]
-    public function type_uris_are_absolute(): void
+    public function type_uris_carry_no_host_so_they_do_not_vary_per_deployment(): void
     {
         $problem = $this->problemFor('/products?sort=price');
 
-        self::assertStringStartsWith('https://', $problem['type']);
+        self::assertStringStartsWith('/errors/', $problem['type']);
+    }
+
+    /**
+     * Two bad parameters are two problems, not one problem with plural metadata.
+     *
+     * The envelope can only carry one `type`, so a client branching on it would handle the
+     * first failure and never learn about the second. Each member of `errors` therefore
+     * carries its own type, and its own singular given/expected pair — which is why
+     * `expected` never needs a multi-parameter form.
+     */
+    #[Test]
+    public function a_request_wrong_in_several_ways_reports_every_failure(): void
+    {
+        $problem = $this->problemFor('/products?limit=5000&countMode=maybe&direction=sideways');
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame(400, $problem['status']);
+        self::assertCount(3, $problem['errors']);
+
+        $parameters = \array_map(
+            static fn (array $each): string => $each['metadata']['given']['parameter'],
+            $problem['errors'],
+        );
+
+        self::assertSame(['limit', 'countMode', 'direction'], $parameters, 'each member names its own parameter');
+    }
+
+    /**
+     * Each member is a whole problem, so a client reads it exactly as it reads a single-error
+     * body — same members, same meanings, no reduced variant to learn.
+     */
+    #[Test]
+    public function every_member_of_the_errors_array_is_a_whole_problem(): void
+    {
+        $problem = $this->problemFor('/products?limit=5000&countMode=maybe');
+
+        foreach ($problem['errors'] as $index => $each) {
+            self::assertSame(
+                ['type', 'title', 'status', 'detail', 'metadata'],
+                \array_keys($each),
+                \sprintf('errors[%d]', $index),
+            );
+            self::assertStringStartsWith('/errors/', $each['type']);
+            self::assertArrayHasKey('given', $each['metadata']);
+            self::assertArrayHasKey('expected', $each['metadata']);
+        }
+    }
+
+    /**
+     * One failure stays one problem. Wrapping it would make every client unwrap a
+     * single-element array forever, for what is overwhelmingly the common case.
+     */
+    #[Test]
+    public function a_single_failure_is_not_wrapped_in_an_errors_array(): void
+    {
+        $problem = $this->problemFor('/products?limit=5000');
+
+        self::assertArrayNotHasKey('errors', $problem);
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+    }
+
+    /**
+     * Always published, so a client never has to distinguish "no circumstances" from "this
+     * build omitted them", and an object even when empty, since the schema types it as one.
+     */
+    #[Test]
+    public function every_error_publishes_metadata_even_when_it_has_none(): void
+    {
+        $this->client->request('GET', '/no-such-route');
+        $body = $this->client->getResponse()->getContent();
+
+        self::assertStringContainsString('"metadata":{}', $body);
     }
 }

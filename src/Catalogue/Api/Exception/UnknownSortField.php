@@ -37,11 +37,7 @@ final class UnknownSortField extends BadRequestHttpException implements Provides
             type: 'unknown-sort-field',
             title: 'Unknown sort field',
             status: 400,
-            metadata: new ProblemMetadata(
-                parameter: 'sort',
-                value: $this->field,
-                extra: ['allowed' => $this->allowed],
-            ),
+            metadata: ProblemMetadata::forParameter('sort', $this->field, ['allowed' => $this->allowed]),
         );
     }
 }

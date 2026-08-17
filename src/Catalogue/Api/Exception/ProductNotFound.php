@@ -12,8 +12,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class ProductNotFound extends NotFoundHttpException implements ProvidesApiProblem
 {
     /**
-     * Named productCode, not code: Exception already has a non-readonly $code, and a
-     * promoted readonly property of that name is a fatal redeclaration.
+     * The property is named productCode, not code: Exception already has a non-readonly
+     * $code, and a promoted readonly property of that name is a fatal redeclaration. The
+     * published member has no such constraint and is `product.code`.
      */
     public function __construct(
         private readonly string $productCode,
@@ -28,8 +29,11 @@ final class ProductNotFound extends NotFoundHttpException implements ProvidesApi
             type: 'product-not-found',
             title: 'Product not found',
             status: 404,
-            // No parameter: the code came from the URI path, not a query parameter.
-            metadata: new ProblemMetadata(extra: ['productCode' => $this->productCode]),
+            // No `given`: the code came from the URI path, and it identifies what was looked
+            // for rather than being a value that failed a rule. Nested under `product` so the
+            // member reads as that entity's code — `metadata.product.code` — instead of a
+            // flat `productCode` prefixing its way to the same meaning.
+            metadata: new ProblemMetadata(extra: ['product' => ['code' => $this->productCode]]),
         );
     }
 }
