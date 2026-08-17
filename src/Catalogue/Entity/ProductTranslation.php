@@ -49,11 +49,11 @@ class ProductTranslation
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $description = null;
 
-    public function __construct(Product $product, string $locale)
+    public function __construct(Product $product, string $locale, \DateTimeImmutable $createdAt)
     {
         $this->product = $product;
         $this->locale = $locale;
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt($createdAt);
     }
 
     public function getProduct(): Product

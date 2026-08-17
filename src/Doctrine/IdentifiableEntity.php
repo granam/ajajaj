@@ -29,6 +29,18 @@ use Symfony\Component\Uid\Uuid;
  * primary key couples every consumer to the key format, and would break silently if the
  * key strategy ever changed. The timestamp is the answer to "when"; v7's ordering is an
  * optimisation nothing depends on.
+ *
+ * **The instant is passed in, never read from the wall clock here.** Every entity using
+ * this trait takes its `createdAt` as a required constructor argument, supplied by a caller
+ * that got it from `Psr\Clock\ClockInterface`. An entity is not DI-managed and cannot hold
+ * the clock — but it does not need to: an instant is a value, and passing a value couples
+ * nothing.
+ *
+ * It is required rather than defaulted for the reason a nullable default always fails: a
+ * caller that forgets it would silently get wall-clock time, so the test seam would apply
+ * only where someone remembered it. Required, the compiler asks the question. The payoff is
+ * that `createdAt` becomes controllable and therefore assertable — ordering by it is a
+ * published sort field, and it cannot be tested at all when every row is stamped "now".
  */
 trait IdentifiableEntity
 {
@@ -45,6 +57,15 @@ trait IdentifiableEntity
     // time before it is ever flushed — and so tests can construct one without a database.
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
+
+    /**
+     * Called by each entity's own constructor. Exists so the assignment lives beside the
+     * column it fills, rather than being repeated in four constructors that could drift.
+     */
+    private function createdAt(\DateTimeImmutable $createdAt): void
+    {
+        $this->createdAt = $createdAt;
+    }
 
     public function getId(): ?Uuid
     {

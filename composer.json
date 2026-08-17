@@ -16,6 +16,7 @@
         "doctrine/orm": "^3.6",
         "phpdocumentor/type-resolver": "^2.0",
         "phpstan/phpdoc-parser": "^2.3",
+        "symfony/clock": "7.4.*",
         "symfony/console": "7.4.*",
         "symfony/doctrine-bridge": ">=7.4,<7.4.14",
         "symfony/dotenv": "7.4.*",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Entity;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,7 +25,7 @@ final class ProductValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem');
 
         self::assertCount(0, $this->validator()->validate($product));
@@ -42,11 +43,11 @@ final class ProductValidationTest extends KernelTestCase
         self::bootKernel();
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $existing = new Product('1560', new Money(47000, 'CZK'));
+        $existing = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $entityManager->persist($existing);
         $entityManager->flush();
 
-        $duplicate = new Product('1560', new Money(9900, 'CZK'));
+        $duplicate = new Product('1560', new Money(9900, 'CZK'), FixedClock::instant());
 
         $violations = $this->validator()->validate($duplicate);
 
@@ -60,7 +61,7 @@ final class ProductValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = new Product($code, new Money(47000, 'CZK'));
+        $product = new Product($code, new Money(47000, 'CZK'), FixedClock::instant());
 
         self::assertGreaterThan(0, \count($this->validator()->validate($product)));
     }
@@ -87,7 +88,7 @@ final class ProductValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = new Product($code, new Money(47000, 'CZK'));
+        $product = new Product($code, new Money(47000, 'CZK'), FixedClock::instant());
         $product->translate('cs', 'Název', 'nazev');
 
         self::assertCount(0, $this->validator()->validate($product));
@@ -109,7 +110,7 @@ final class ProductValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $product->translate('cs', 'Kolagenový krém', 'Kolagenový Krém');
 
         self::assertGreaterThan(0, \count($this->validator()->validate($product)));

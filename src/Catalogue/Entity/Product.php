@@ -87,16 +87,18 @@ class Product
      * connection, which is exactly the persistence leak the interface-first rule exists
      * to prevent.
      */
-    public function __construct(string $code, Money $price, ?string $sku = null)
+    public function __construct(string $code, Money $price, \DateTimeImmutable $createdAt, ?string $sku = null)
     {
         $this->code = $code;
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt($createdAt);
         $this->variants = new ArrayCollection();
         $this->translations = new ArrayCollection();
 
         // Falls back to the product code so a single-variant product has one obvious
         // identifier rather than two. A deliberately added variant always names its own.
-        $this->variants->add(new ProductVariant($this, $sku ?? $code, $price));
+        // The instant travels down rather than being read again: a product and the variant
+        // created with it share one creation time, which two clock reads cannot guarantee.
+        $this->variants->add(new ProductVariant($this, $sku ?? $code, $price, $createdAt));
     }
 
     public function getCode(): string
@@ -143,10 +145,22 @@ class Product
         return $this->translations;
     }
 
-    public function translate(string $locale, string $name, string $slug, ?string $description = null): void
-    {
+    /**
+     * `$createdAt` stamps a translation added later than the product itself, and is only
+     * read when one is actually created — re-translating an existing locale is an edit, not
+     * a creation, and must not restamp it. It defaults to the product's own creation time so
+     * the common case (translating at construction) needs no clock at the call site and
+     * still never reads a wall clock.
+     */
+    public function translate(
+        string $locale,
+        string $name,
+        string $slug,
+        ?string $description = null,
+        ?\DateTimeImmutable $createdAt = null,
+    ): void {
         $translation = $this->translations->get($locale)
-            ?? new ProductTranslation($this, $locale);
+            ?? new ProductTranslation($this, $locale, $createdAt ?? $this->createdAt);
 
         $translation->setName($name);
         $translation->setSlug($slug);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Translation;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -37,7 +38,7 @@ final class LocaleChainTranslationResolverTest extends KernelTestCase
 
     private function product(): Product
     {
-        return new Product('1560', new Money(47000, 'CZK'));
+        return new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
     }
 
     #[Test]

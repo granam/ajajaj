@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Pipeline;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -40,7 +41,7 @@ final class PipelineRunsForCollectionTest extends WebTestCase
         $entityManager->persist(new Locale('cs', default: true));
 
         foreach ($codes as $code) {
-            $product = new Product($code, new Money(47000, 'CZK'));
+            $product = new Product($code, new Money(47000, 'CZK'), FixedClock::instant());
             $product->translate('cs', 'Krém ' . $code, 'krem-' . $code, 'Popis.');
             $entityManager->persist($product);
         }

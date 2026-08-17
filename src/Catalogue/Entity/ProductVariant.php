@@ -14,9 +14,15 @@ use Symfony\Component\Validator\Constraints as Assert;
  * seven surveyed cores follow — Vendure and Medusa hold no money on the product at all
  * (docs/core-code-study.md).
  *
- * Stock is deliberately absent: it is an append-only ledger in its own right, not a
- * mutable column here. A warehouse adjustment and an order-driven change must travel the
- * same path, or one of them orphans the other (docs/priorities.md).
+ * Stock *quantity* is deliberately absent: it is an append-only ledger in its own right,
+ * not a mutable column here. A warehouse adjustment and an order-driven change must travel
+ * the same path, or one of them orphans the other (docs/priorities.md).
+ *
+ * What is here is `available`, a merchant-set flag answering only "may this be sold" — the
+ * P0 scope, and the same single boolean the incumbent exposes (docs/shoptet-audit.md). It is
+ * read through Ajajaj\Stock, never directly: when the ledger lands, the flag stops being the
+ * answer and the resolver starts summing entries, with no caller changed. Nothing may treat
+ * it as a count, because it is not one.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product_variant')]
@@ -45,12 +51,37 @@ class ProductVariant
     #[ORM\Embedded(class: Money::class)]
     private Money $price;
 
-    public function __construct(Product $product, string $sku, Money $price)
-    {
+    /**
+     * Sellable or not — never a quantity, however tempting the column is to reuse later.
+     *
+     * Defaults to true: a variant created without an opinion is one a merchant means to
+     * sell, and defaulting to false would hide every imported product until someone noticed.
+     */
+    #[ORM\Column(options: ['default' => true])]
+    private bool $available = true;
+
+    public function __construct(
+        Product $product,
+        string $sku,
+        Money $price,
+        \DateTimeImmutable $createdAt,
+        bool $available = true,
+    ) {
         $this->product = $product;
         $this->sku = $sku;
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt($createdAt);
         $this->price = $price;
+        $this->available = $available;
+    }
+
+    public function isAvailable(): bool
+    {
+        return $this->available;
+    }
+
+    public function setAvailable(bool $available): void
+    {
+        $this->available = $available;
     }
 
     public function getProduct(): Product

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Persistence;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\Factory\ProductFactory;
@@ -31,7 +32,7 @@ final class ProductPersistenceTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = new Product('1560', new Money(47000, 'CZK'));
+        $product = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
 
         $entityManager = $this->entityManager();
@@ -53,10 +54,10 @@ final class ProductPersistenceTest extends KernelTestCase
         self::bootKernel();
 
         $entityManager = $this->entityManager();
-        $entityManager->persist(new Product('1560', new Money(47000, 'CZK')));
+        $entityManager->persist(new Product('1560', new Money(47000, 'CZK'), FixedClock::instant()));
         $entityManager->flush();
 
-        $entityManager->persist(new Product('1560', new Money(9900, 'CZK')));
+        $entityManager->persist(new Product('1560', new Money(9900, 'CZK'), FixedClock::instant()));
 
         $this->expectException(UniqueConstraintViolationException::class);
 
@@ -74,12 +75,12 @@ final class ProductPersistenceTest extends KernelTestCase
 
         $entityManager = $this->entityManager();
 
-        $first = new Product('1560', new Money(47000, 'CZK'));
+        $first = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $first->translate('cs', 'První', 'stejny-slug');
         $entityManager->persist($first);
         $entityManager->flush();
 
-        $second = new Product('1350', new Money(9900, 'CZK'));
+        $second = new Product('1350', new Money(9900, 'CZK'), FixedClock::instant());
         $second->translate('cs', 'Druhý', 'stejny-slug');
         $entityManager->persist($second);
 

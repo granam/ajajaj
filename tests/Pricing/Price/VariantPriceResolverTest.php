@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Pricing\Price;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
@@ -22,7 +23,7 @@ final class VariantPriceResolverTest extends TestCase
 
     private function variantPriced(int $amount, string $currency = 'CZK'): \Ajajaj\Catalogue\Entity\ProductVariant
     {
-        return (new Product('1560', new Money($amount, $currency)))->getDefaultVariant();
+        return (new Product('1560', new Money($amount, $currency), FixedClock::instant()))->getDefaultVariant();
     }
 
     #[Test]
