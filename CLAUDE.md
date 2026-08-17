@@ -237,6 +237,25 @@ derived from PHP constructor parameters by reflection, so they are camelCase by 
 Picking snake_case for parameters would mean maintaining a second convention the serializer
 fights, for a preference no source can justify.
 
+**An unknown parameter name is refused, in every mode.** Unknown *values* were already
+refused; unknown *names* were silently ignored, so `?limitt=5` returned the default page size
+and `?countmode=exact` a page with no total — both with a 200, both looking like the API had
+answered the question. That is the same failure `UnknownCriteriaField` exists to prevent for
+filter fields, and casing makes it sharper: names are case-sensitive, so a slip is a
+*different valid parameter* rather than an obvious error.
+
+Not debug-only, for the reason debug is additive everywhere else: a request that 400s in dev
+and 200s in production means developing against one contract and deploying another.
+
+Each endpoint publishes its own accepted set in `expected.allowed`, so a client correcting a
+typo is not offered names another endpoint takes. **That set is complete by construction, not
+by audit** — `PipelineContext` carries criteria, locale and currency, so a hook cannot read
+the request at all, and the provider is the only thing that reads a query parameter. When a
+plugin first needs one it will *declare* it, making the accepted set a union of declarations —
+the same shape as `DocumentsProblemType`, and additive, so nothing breaks. A wildcard prefix
+was considered and refused: an API that accepts input it cannot describe has stopped being
+able to publish its own contract.
+
 **Name a parameter for what it takes, not for what it concerns.** `?count=exact` read as
 though `count` wanted a number — it is the shape most APIs give it. The mode is the value, so
 `countMode` is the name, matching `CountMode` and `Criteria::countMode()` internally. Query

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Problem\MultipleProblems;
+use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
@@ -41,6 +43,20 @@ use Symfony\Component\HttpFoundation\RequestStack;
 final readonly class ProductCollectionProvider implements ProviderInterface
 {
     private const MAXIMUM_LIMIT = 100;
+
+    /**
+     * Every query parameter this endpoint accepts.
+     *
+     * **This list is complete, and structurally so** — not because someone audited the
+     * codebase. `PipelineContext` carries only criteria, locale and currency, so a hook
+     * cannot read the request at all; this provider is by construction the only thing that
+     * reads a query parameter here. The day a plugin needs one, it declares it and the
+     * accepted set becomes the union of declarations rather than this constant.
+     *
+     * Kept beside the code that reads them: a parameter added below and forgotten here
+     * would be refused before it could be read, which fails loudly rather than silently.
+     */
+    private const ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency'];
 
     public function __construct(
         private ProductSource $productSource,
@@ -145,6 +161,27 @@ final readonly class ProductCollectionProvider implements ProviderInterface
     }
 
     /**
+     * One problem per parameter name this endpoint does not accept.
+     *
+     * Collected rather than thrown, so a request with two typos reports both — the same
+     * reasoning as the value checks below.
+     *
+     * @return list<UnknownQueryParameter>
+     */
+    private function unknownParameters(Request $request): array
+    {
+        $unknown = [];
+
+        foreach (\array_keys($request->query->all()) as $parameter) {
+            if (!\in_array($parameter, self::ACCEPTED_PARAMETERS, true)) {
+                $unknown[] = new UnknownQueryParameter((string) $parameter, self::ACCEPTED_PARAMETERS);
+            }
+        }
+
+        return $unknown;
+    }
+
+    /**
      * Every parameter is checked before anything is thrown.
      *
      * Failing on the first meant `?limit=5000&countMode=maybe` reported only `limit`, so a client
@@ -158,8 +195,8 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             return new Criteria();
         }
 
-        /** @var list<InvalidQueryParameter> $problems */
-        $problems = [];
+        /** @var list<ProvidesApiProblem&\Throwable> $problems */
+        $problems = $this->unknownParameters($request);
 
         $limit = $request->query->getInt('limit', 30);
 

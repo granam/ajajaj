@@ -99,6 +99,63 @@ final class ProblemTypeTest extends WebTestCase
     }
 
     /**
+     * The failure this exists to prevent is silent: `?limitt=5` returned the default page
+     * size and `?countmode=exact` a page with no total, both with a 200, so the API looked
+     * like it had answered. Casing matters because query parameter names are case-sensitive
+     * per RFC 3986 — a slip is a *different valid parameter*, not an obvious error.
+     */
+    #[Test]
+    public function a_parameter_this_endpoint_does_not_accept_is_refused(): void
+    {
+        foreach ([
+            // Each endpoint publishes its *own* accepted set — the detail endpoint takes a
+            // currency and nothing else, so a client correcting a typo is not offered names
+            // that would be refused here.
+            '/products?nonsense=1' => ['nonsense', 'limit'],
+            '/products?limitt=5' => ['limitt', 'limit'],
+            '/products?countmode=exact' => ['countmode', 'countMode'],
+            '/products/1560?nonsense=1' => ['nonsense', 'currency'],
+        ] as $uri => [$expectedParameter, $expectedAllowed]) {
+            $problem = $this->problemFor($uri);
+
+            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $uri);
+            self::assertSame(400, $problem['status'], $uri);
+            self::assertSame($expectedParameter, $problem['metadata']['given']['parameter'], $uri);
+            self::assertContains($expectedAllowed, $problem['metadata']['expected']['allowed'], $uri);
+        }
+    }
+
+    /**
+     * An unknown name is a malformed request whether or not the product exists, so it must
+     * not be answered with 404 — that would tell a client its typo was a missing product.
+     */
+    #[Test]
+    public function an_unknown_parameter_outranks_an_unknown_product(): void
+    {
+        $problem = $this->problemFor('/products/9999?nonsense=1');
+
+        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+    }
+
+    /**
+     * Two typos are two problems, for the same reason two bad values are.
+     */
+    #[Test]
+    public function several_unknown_parameters_are_all_reported(): void
+    {
+        $problem = $this->problemFor('/products?nonsense=1&alsoWrong=2');
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame(
+            ['nonsense', 'alsoWrong'],
+            \array_map(
+                static fn (array $each): string => $each['metadata']['given']['parameter'],
+                $problem['errors'],
+            ),
+        );
+    }
+
+    /**
      * Nested under `product` inside metadata, never a bare `code` at the top level: beside
      * `status`, `code` reads as a response or error code, which it is not. The object is what
      * qualifies it, so the name stays `code` and the path says whose.

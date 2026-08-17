@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
+use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Pricing\Price\PriceContext;
@@ -28,6 +29,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 final readonly class ProductProvider implements ProviderInterface
 {
+    /**
+     * Every query parameter this endpoint accepts. Locale travels in Accept-Language, which
+     * is a header rather than a parameter and so is not listed here.
+     */
+    private const ACCEPTED_PARAMETERS = ['currency'];
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private TranslationResolver $translationResolver,
@@ -41,6 +48,11 @@ final readonly class ProductProvider implements ProviderInterface
 
     public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ?ProductResource
     {
+        // Before the lookup: a request naming a parameter this endpoint does not accept is
+        // malformed whether or not the product exists, and answering 404 first would tell a
+        // client its typo was a missing product.
+        $this->refuseUnknownParameters();
+
         $product = $this->entityManager
             ->getRepository(Product::class)
             ->findOneBy(['code' => $uriVariables['code'] ?? null]);
@@ -107,5 +119,31 @@ final readonly class ProductProvider implements ProviderInterface
     {
         return $this->requestStack->getCurrentRequest()?->query->getString('currency')
             ?: $this->defaultCurrency;
+    }
+
+    /**
+     * Refuses a parameter this endpoint does not accept, rather than ignoring it.
+     *
+     * The accepted set is complete by construction, not by audit: nothing but this provider
+     * reads a query parameter on this route. See ProductCollectionProvider for the same rule
+     * and why a plugin will declare its own rather than being exempted from this one.
+     *
+     * Only the first unknown name is reported — unlike the collection endpoint, which
+     * collects, because that one validates values too and a client fixing them one round
+     * trip at a time is the cost this avoids. One accepted parameter cannot produce two.
+     */
+    private function refuseUnknownParameters(): void
+    {
+        $request = $this->requestStack->getCurrentRequest();
+
+        if ($request === null) {
+            return;
+        }
+
+        foreach (\array_keys($request->query->all()) as $parameter) {
+            if (!\in_array($parameter, self::ACCEPTED_PARAMETERS, true)) {
+                throw new UnknownQueryParameter((string) $parameter, self::ACCEPTED_PARAMETERS);
+            }
+        }
     }
 }
