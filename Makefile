@@ -26,6 +26,7 @@ export DOCKER_BUILDKIT
 
 init:
 	which docker > /dev/null || (echo "Please install docker binary" && exit 1)
+	[ -e .env ] || cp .env.dist .env
 	[ -e .envrc ] || cp .envrc.dist .envrc
 	@if command -v direnv > /dev/null 2>&1; then \
 		direnv allow; \
