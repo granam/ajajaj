@@ -13,6 +13,7 @@ use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceResolver;
+use Ajajaj\Stock\Availability\AvailabilityResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -31,6 +32,7 @@ final readonly class ProductProvider implements ProviderInterface
         private EntityManagerInterface $entityManager,
         private TranslationResolver $translationResolver,
         private PriceResolver $priceResolver,
+        private AvailabilityResolver $availabilityResolver,
         private RequestStack $requestStack,
         private string $defaultLocale,
         private string $defaultCurrency,
@@ -81,6 +83,7 @@ final readonly class ProductProvider implements ProviderInterface
             price: $price->gross->amount,
             currency: $price->gross->currency,
             priceIncludesTax: true,
+            availability: $this->availabilityResolver->resolve($product->getDefaultVariant())->value,
             fallback: $fallback,
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -27,13 +28,15 @@ final class ProductEndpointTest extends WebTestCase
         $entityManager->persist(new Locale('sk', parent: $czech));
         $entityManager->persist(new Locale('pl'));
 
-        $translated = new Product('1560', new Money(47000, 'CZK'));
+        $translated = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $translated->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
         $translated->translate('pl', 'Krem kolagenowy', 'krem-kolagenowy');
         $entityManager->persist($translated);
 
-        $czechOnly = new Product('1350', new Money(62000, 'CZK'));
+        $czechOnly = new Product('1350', new Money(62000, 'CZK'), FixedClock::instant());
         $czechOnly->translate('cs', 'Liftingový krém', 'liftingovy-krem', 'Popis.');
+        // Unsellable, so both availability states are reachable from these fixtures.
+        $czechOnly->getDefaultVariant()->setAvailable(false);
         $entityManager->persist($czechOnly);
 
         $entityManager->flush();
@@ -57,6 +60,17 @@ final class ProductEndpointTest extends WebTestCase
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
         self::assertSame('1560', $product['code']);
         self::assertArrayNotHasKey('id', $product);
+    }
+
+    /**
+     * A string enum value, never a boolean or a count. P0 knows only these two states, and
+     * publishing `true`/`false` would have to break every client the day backorder arrives.
+     */
+    #[Test]
+    public function it_publishes_availability_as_a_state_not_a_flag(): void
+    {
+        self::assertSame('in_stock', $this->get('/products/1560')['availability']);
+        self::assertSame('out_of_stock', $this->get('/products/1350')['availability']);
     }
 
     #[Test]

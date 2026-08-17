@@ -16,6 +16,17 @@ use Doctrine\DBAL\Connection;
  *
  * The visible consequence of that safety is gaps — a rolled-back create burns its number.
  * That is correct: a code is an identifier, not a count of products.
+ *
+ * **These sequences are invisible to Doctrine's schema tooling**, because they are created
+ * here at runtime and mapped to no entity. Two consequences, both expected and neither a
+ * fault to fix:
+ *
+ *  - `doctrine:migrations:diff` believes the sequence is an orphan and emits
+ *    `DROP SEQUENCE product_code_seq CASCADE` into every generated migration. Dropping it
+ *    stops product creation dead — delete that line before committing the migration;
+ *  - `doctrine:schema:validate` reports the database as out of sync for the same reason, and
+ *    will keep doing so. Read its output rather than its exit code: the only legitimate
+ *    difference is that DROP SEQUENCE line.
  */
 final readonly class SequenceCodeGenerator implements CodeGenerator
 {

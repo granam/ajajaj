@@ -10,6 +10,7 @@ use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
+use Ajajaj\Stock\Availability\AvailabilityResolver;
 
 /**
  * Turns stored products into published representations.
@@ -27,6 +28,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
     public function __construct(
         private TranslationResolver $translationResolver,
         private PriceResolver $priceResolver,
+        private AvailabilityResolver $availabilityResolver,
     ) {
     }
 
@@ -54,11 +56,18 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
             throw new CurrencyNotPriced($currency, $noPrice->getMessage(), $noPrice);
         }
 
+        // Resolved for the page in one call, for the same reason as prices: per product it
+        // is N+1 against whatever the ledger becomes once quantities land.
+        $availabilities = \iterator_to_array($this->availabilityResolver->resolveMany(
+            \array_map(static fn (Product $product) => $product->getDefaultVariant(), $products),
+        ));
+
         $resources = [];
 
         foreach ($products as $product) {
             $translation = $this->translationResolver->resolve($product, $locale);
-            $price = $prices[(string) $product->getDefaultVariant()->getId()];
+            $variantId = (string) $product->getDefaultVariant()->getId();
+            $price = $prices[$variantId];
 
             // Only fields that actually fell back are reported, and the key is omitted
             // entirely when nothing did — a client should not have to distinguish "no
@@ -75,6 +84,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
                 price: $price->gross->amount,
                 currency: $price->gross->currency,
                 priceIncludesTax: true,
+                availability: $availabilities[$variantId]->value,
                 fallback: $fallback,
             );
         }
