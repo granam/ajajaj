@@ -24,8 +24,12 @@ use ArrayObject;
  */
 final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
 {
+    /**
+     * @param iterable<DocumentsProblemType> $problemTypeDocumentation
+     */
     public function __construct(
         private OpenApiFactoryInterface $decorated,
+        private iterable $problemTypeDocumentation = [],
     ) {
     }
 
@@ -35,6 +39,12 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
 
         $schemas = $openApi->getComponents()->getSchemas() ?? new ArrayObject();
         $schemas[ProblemSchema::NAME] = new ArrayObject(ProblemSchema::definition());
+
+        foreach ($this->problemTypeDocumentation as $documentation) {
+            $schemas[self::componentNameFor($documentation->typeSlug())] = new ArrayObject(
+                self::specificDefinition($documentation),
+            );
+        }
 
         $openApi = $openApi->withComponents($openApi->getComponents()->withSchemas($schemas));
 
@@ -54,6 +64,50 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
         }
 
         return $openApi;
+    }
+
+    /**
+     * `product-not-found` becomes `ProblemProductNotFound`, so the components list groups the
+     * problem schemas together and a reader who has branched on a type can find its schema by
+     * name without a lookup table.
+     */
+    private static function componentNameFor(string $typeSlug): string
+    {
+        return ProblemSchema::NAME . \str_replace(' ', '', \ucwords(\str_replace('-', ' ', $typeSlug)));
+    }
+
+    /**
+     * One problem type, as the base schema plus what only it publishes.
+     *
+     * `allOf` rather than a copy: the envelope is defined once, so a change to the standard
+     * members reaches every type's schema. The second member narrows `metadata` alone —
+     * `given` and `expected` still come from the base, and stay open, because a type may
+     * publish either alongside its own data.
+     *
+     * @return array<string, mixed>
+     */
+    private static function specificDefinition(DocumentsProblemType $documentation): array
+    {
+        return [
+            'allOf' => [
+                ['$ref' => ProblemSchema::REF],
+                [
+                    'type' => 'object',
+                    'properties' => [
+                        'metadata' => [
+                            'type' => 'object',
+                            'additionalProperties' => true,
+                            'properties' => $documentation->metadataProperties(),
+                        ],
+                    ],
+                ],
+            ],
+            'description' => \sprintf(
+                '%s Published with `type` "/errors/%s".',
+                $documentation->description(),
+                $documentation->typeSlug(),
+            ),
+        ];
     }
 
     /**

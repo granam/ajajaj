@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Stock\Availability\Availability;
 use Doctrine\ORM\EntityManagerInterface;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -38,7 +40,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         $entityManager->persist($czech);
         $entityManager->persist(new Locale('pl'));
 
-        $translated = new Product('1560', new Money(47000, 'CZK'));
+        $translated = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $translated->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
         $entityManager->persist($translated);
 
@@ -141,7 +143,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
             '/products?sort=price' => 'unknown sort field',
             '/products?after=not-a-cursor' => 'unreadable cursor',
             '/products?limit=5000' => 'out-of-range limit',
-            '/products?count=maybe' => 'invalid count mode',
+            '/products?countMode=maybe' => 'invalid count mode',
             '/products?direction=sideways' => 'invalid direction',
             '/products?currency=EUR' => 'unpriced currency',
         ] as $uri => $kind) {
@@ -169,8 +171,85 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     #[Test]
     public function a_counted_page_with_a_cursor_matches_its_published_schema(): void
     {
-        $this->client->request('GET', '/products?limit=1&count=exact');
+        $this->client->request('GET', '/products?limit=1&countMode=exact');
 
         $this->validateResponseAgainstSpec('get', '/products', $this->client->getResponse());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function publishedSchemas(): array
+    {
+        $specification = \json_decode($this->publishedSpecification(), true, flags: \JSON_THROW_ON_ERROR);
+
+        return $specification['components']['schemas'];
+    }
+
+    /**
+     * The catalogue documents its own problem type, and the core envelope stays free of it.
+     *
+     * Asserted together because the two halves are one decision: if `product` reappeared in
+     * the base schema the first assertion would still pass, and the split would have been
+     * quietly undone.
+     */
+    #[Test]
+    public function a_module_documents_its_own_problem_type_without_the_core_schema_naming_it(): void
+    {
+        $schemas = $this->publishedSchemas();
+
+        self::assertArrayHasKey('ProblemProductNotFound', $schemas);
+
+        $specific = $schemas['ProblemProductNotFound'];
+
+        self::assertSame(['$ref' => '#/components/schemas/Problem'], $specific['allOf'][0]);
+        self::assertArrayHasKey(
+            'code',
+            $specific['allOf'][1]['properties']['metadata']['properties']['product']['properties'],
+        );
+
+        self::assertArrayNotHasKey(
+            'product',
+            $schemas['Problem']['properties']['metadata']['properties'],
+            'the core envelope must not name a catalogue concept',
+        );
+    }
+
+    /**
+     * Reflection sees `string` and would publish exactly that, which tells a client nothing
+     * it can branch on. The two future states are published deliberately: a client written
+     * against today's documentation must already handle them when the ledger starts returning
+     * them, or adding a state becomes a breaking change.
+     */
+    #[Test]
+    public function availability_publishes_every_state_a_client_must_handle(): void
+    {
+        $availability = $this->publishedSchemas()['Product']['properties']['availability'];
+
+        // Compared against the enum itself, not a second hand-written list: a case added to
+        // Availability and forgotten in the attribute must fail here rather than ship as a
+        // state the documentation denies exists.
+        self::assertSame(
+            \array_column(Availability::cases(), 'value'),
+            $availability['enum'],
+        );
+    }
+
+    /**
+     * The base schema says openness is expected and bounded, rather than implying the members
+     * it lists are all there are.
+     */
+    #[Test]
+    public function the_problem_schema_states_that_unknown_metadata_members_are_expected(): void
+    {
+        $metadata = $this->publishedSchemas()['Problem']['properties']['metadata'];
+
+        self::assertTrue($metadata['additionalProperties']);
+        self::assertSame('^[A-Za-z][A-Za-z0-9_]{2,}$', $metadata['propertyNames']['pattern']);
+
+        // The naming rule is what refuses a punctuated key, so it is asserted as behaviour
+        // rather than trusted as a string: `product.code` must not match it.
+        self::assertSame(0, \preg_match('/' . $metadata['propertyNames']['pattern'] . '/', 'product.code'));
+        self::assertSame(1, \preg_match('/' . $metadata['propertyNames']['pattern'] . '/', 'productCode'));
     }
 }
