@@ -28,6 +28,13 @@ final readonly class DoctrineProductSource implements ProductSource
      * An allow-list rather than passing the field through: an unchecked field name reaches
      * DQL, and a client could both probe the schema and sort by an unindexed column. Both
      * are refused by name below.
+     *
+     * **Only stored facts belong in these maps.** `code` and `createdAt` qualify: nothing
+     * resolves them, so the column is the answer. `price` and `available` do not — a
+     * resolver owns each, the column is merely its input, and mapping one here would make
+     * this listing disagree with the product page as soon as that resolver stops being a
+     * passthrough. Filtering on a resolved value means materialising the resolver's answer;
+     * see the filtering rule in CLAUDE.md.
      */
     private const SORTABLE = [
         'code' => 'product.code',
@@ -81,10 +88,17 @@ final readonly class DoctrineProductSource implements ProductSource
         $hasMore = \count($rows) > $criteria->limit();
         $rows = \array_slice($rows, 0, $criteria->limit());
 
+        $total = $this->countIfAsked($criteria);
+
         return new ProductMatches(
             ids: \array_map(static fn (array $row): string => (string) $row['id'], $rows),
             nextAfter: $hasMore && $rows !== [] ? $this->encodeCursor(\end($rows), $sorting) : null,
-            total: $this->countIfAsked($criteria),
+            total: $total,
+            // Always exact when there is a total at all, because this implementation runs a
+            // real COUNT for both `estimate` and `exact` (see countIfAsked). Reported rather
+            // than assumed: an implementation that probes reltuples or reads a capped engine
+            // count answers false here, and no caller changes.
+            totalIsExact: $total === null ? null : true,
         );
     }
 

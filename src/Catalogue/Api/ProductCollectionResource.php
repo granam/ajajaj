@@ -30,6 +30,17 @@ final readonly class ProductCollectionResource
         public ?string $next = null,
         /** Present only when `count` asked for it. */
         public ?int $total = null,
+        /**
+         * Whether `total` is a precise figure or a lower bound, absent whenever `total` is.
+         *
+         * Published from the start, while it is always true, because adding it later is the
+         * breaking change: once clients read `total` as a plain number, telling them it might
+         * be a floor is a change of meaning they cannot detect. A flag beside the number
+         * rather than an object around it — Elasticsearch's `{value, relation}` shape is more
+         * honest but makes every client unwrap a total forever, including the exact case
+         * where the relation says nothing. Algolia's `exhaustive` flags are this shape.
+         */
+        public ?bool $totalIsExact = null,
     ) {
     }
 }

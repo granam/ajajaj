@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
@@ -48,6 +49,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     because counting a filtered catalogue costs a scan that most callers
                     never read. `exact` returns `total`.
 
+                    When a total is present so is **`totalIsExact`**, saying whether the
+                    number is precise or a lower bound. Branch on that member, never on the
+                    mode you requested: `estimate` answers precisely today, and an
+                    implementation reading a capped search-engine count would not.
+
                     **Locale and currency** behave exactly as on a single product, including
                     per-field `fallback` disclosure.
                     MARKDOWN,
@@ -81,9 +87,12 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                         schema: ['type' => 'string', 'enum' => ['asc', 'desc'], 'default' => 'asc'],
                     ),
                     new ParameterModel(
-                        name: 'count',
+                        name: 'countMode',
                         in: 'query',
-                        description: 'none, estimate or exact. Defaults to none.',
+                        description: 'none, estimate or exact. Defaults to none, because counting a '
+                            . 'filtered catalogue costs a scan most callers never read. When a total '
+                            . 'is returned, read `totalIsExact` rather than assuming: `estimate` may '
+                            . 'answer precisely, and a future implementation may cap or approximate.',
                         required: false,
                         schema: ['type' => 'string', 'enum' => ['none', 'estimate', 'exact'], 'default' => 'none'],
                     ),
@@ -176,6 +185,26 @@ final readonly class ProductResource
         public string $currency,
         /** What a consumer is quoted. B2B net pricing arrives with customer groups. */
         public bool $priceIncludesTax,
+        /**
+         * Whether this can be bought.
+         *
+         * A string enum value, never a quantity and never a boolean. A number would be a
+         * promise this shop cannot keep — nothing counts anything yet — and a boolean could
+         * not grow the cases without breaking every client that stored it.
+         *
+         * The enum is listed in the schema explicitly. Reflection sees only `string`, so
+         * without this a client would be told to expect any string and could not branch
+         * safely; `on_backorder` and `pre_order` are published now precisely so a client
+         * written today already handles them when the stock ledger starts returning them.
+         */
+        #[ApiProperty(openapiContext: [
+            'enum' => ['in_stock', 'out_of_stock', 'on_backorder', 'pre_order'],
+            'example' => 'in_stock',
+            'description' => 'Whether the product can be bought. Only in_stock and out_of_stock '
+                . 'occur today; on_backorder and pre_order are part of the contract and will '
+                . 'occur once stock is tracked as quantities. Branch on all four.',
+        ])]
+        public string $availability,
         /**
          * Only present when a field fell back to another locale, and then only for the
          * fields that did. Every core surveyed falls back silently, which makes a

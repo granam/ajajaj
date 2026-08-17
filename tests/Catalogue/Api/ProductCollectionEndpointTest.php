@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -27,7 +28,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
         $this->entityManager->persist(new Locale('pl'));
 
         foreach (['1001', '1002', '1003', '1004', '1005'] as $code) {
-            $product = new Product($code, new Money(47000, 'CZK'));
+            $product = new Product($code, new Money(47000, 'CZK'), FixedClock::instant());
             $product->translate('cs', 'Krém ' . $code, 'krem-' . $code, 'Popis.');
             $this->entityManager->persist($product);
         }
@@ -70,15 +71,50 @@ final class ProductCollectionEndpointTest extends WebTestCase
         $page = $this->get('/products');
 
         self::assertArrayNotHasKey('total', $page);
+        self::assertArrayNotHasKey('totalIsExact', $page, 'a claim about a number that was not produced');
     }
 
     #[Test]
     public function it_counts_the_whole_collection_when_asked(): void
     {
-        $page = $this->get('/products?limit=2&count=exact');
+        $page = $this->get('/products?limit=2&countMode=exact');
 
         self::assertCount(2, $page['products']);
         self::assertSame(5, $page['total']);
+    }
+
+    /**
+     * A total never travels without saying how much to trust it.
+     *
+     * Published while it is still always true, because the day something caps or estimates a
+     * count, a client that learned to read `total` as a plain number cannot tell. Asserted as
+     * a *pairing* rather than for its value: what must hold forever is that the two members
+     * appear and vanish together, not that the flag is currently true.
+     */
+    #[Test]
+    public function a_total_always_says_whether_it_is_exact(): void
+    {
+        foreach (['exact', 'estimate'] as $mode) {
+            $page = $this->get(\sprintf('/products?limit=2&countMode=%s', $mode));
+
+            self::assertArrayHasKey('total', $page, $mode);
+            self::assertArrayHasKey('totalIsExact', $page, $mode);
+            self::assertIsBool($page['totalIsExact'], $mode);
+        }
+    }
+
+    /**
+     * `estimate` runs a real COUNT today — at this size a planner estimate would be less
+     * accurate for no gain — so it answers precisely and says so. The mode a client asked for
+     * is therefore not what tells it whether the number is exact; the flag is.
+     */
+    #[Test]
+    public function an_estimate_that_happens_to_be_precise_says_it_is_exact(): void
+    {
+        $page = $this->get('/products?limit=2&countMode=estimate');
+
+        self::assertSame(5, $page['total']);
+        self::assertTrue($page['totalIsExact']);
     }
 
     #[Test]
@@ -134,7 +170,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     {
         $first = $this->get('/products?limit=2&sort=code');
 
-        $inserted = new Product('1000', new Money(47000, 'CZK'));
+        $inserted = new Product('1000', new Money(47000, 'CZK'), FixedClock::instant());
         $inserted->translate('cs', 'Vsunutý krém', 'vsunuty-krem', 'Popis.');
         $this->entityManager->persist($inserted);
         $this->entityManager->flush();
