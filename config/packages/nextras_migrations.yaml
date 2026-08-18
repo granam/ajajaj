@@ -1,0 +1,17 @@
+nextras_migrations:
+    dir: '%kernel.project_dir%/migrations'
+
+    # Statements listed in this file are subtracted from every generated diff. The
+    # catalogue's code sequences are created at runtime by SequenceCodeGenerator and belong
+    # to no entity, so SchemaTool reports them as orphans and offers to drop them — which
+    # would stop product creation dead. Doctrine Migrations has no such exclusion, so that
+    # line had to be deleted by hand from every generated migration by whoever remembered.
+    #
+    # The file holds bare statements and no comments: it is split on ";\n" and matched
+    # against the generated SQL as whole strings, so a comment line becomes part of the
+    # statement, matches nothing, and silently ignores nothing.
+    ignored_queries_file: '%kernel.project_dir%/migrations/ignored.sql'
+
+    driver: pgsql
+    php_params:
+        dbal: '@nextras_migrations.dbal'

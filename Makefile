@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate ci init-test clean-cache
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations ci init-test clean-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -103,7 +103,7 @@ test:
 # Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
 # containers and rebuilding the image, so a green run means the code is good rather than
 # that some cached artefact still happens to fit it.
-ci: clean-cache build init-test test static prod-cache
+ci: clean-cache build init-test test static check-missing-migrations prod-cache
 
 # Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
 # fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
@@ -111,8 +111,7 @@ ci: clean-cache build init-test test static prod-cache
 # where the error is harder to read.
 init-test:
 	./bin/sf --env=test doctrine:database:create --if-not-exists
-	./bin/sf --env=test doctrine:schema:drop --force --full-database
-	./bin/sf --env=test doctrine:migrations:migrate --no-interaction
+	./bin/sf --env=test migrations:reset --no-interaction
 	./bin/sf --env=test doctrine:fixtures:load --no-interaction
 
 # Warms the production container last. It is the one environment nothing else exercises,
@@ -125,7 +124,26 @@ prod-cache:
 	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup'
 
 migrate:
-	./bin/sf doctrine:migrations:migrate --no-interaction
+	./bin/sf migrations:continue
+
+# Writes a migration holding the difference between the entities and a fully-migrated
+# database, then deletes it again when that difference is empty — an empty file is the
+# answer "nothing to migrate", not a migration to commit.
+#
+# Runs against the test database because it resets it first: generating a diff from a
+# database that is behind the migrations would describe the gap between the entities and
+# whatever state the dev database happens to be in.
+migrations-diff:
+	./bin/sf --env=test migrations:reset --no-interaction
+	./bin/sf --env=test migrations:create structures rename-me
+	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -exec echo 'No entity changes; removing empty {}' \;
+	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -delete
+
+# Fails when an entity change has no migration behind it. The same check as
+# migrations-diff, but as a gate rather than a generator.
+check-missing-migrations:
+	./bin/sf --env=test doctrine:database:create --if-not-exists
+	./bin/docker-bash bin/check-missing-migrations.sh
 
 # Purges and reloads the development catalogue. The fixtures bundle is registered for
 # dev and test only, so this command does not exist in prod — the guard is the bundle's

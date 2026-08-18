@@ -18,15 +18,12 @@ use Doctrine\DBAL\Connection;
  * That is correct: a code is an identifier, not a count of products.
  *
  * **These sequences are invisible to Doctrine's schema tooling**, because they are created
- * here at runtime and mapped to no entity. Two consequences, both expected and neither a
- * fault to fix:
+ * here at runtime and mapped to no entity, so SchemaTool reports each one as an orphan and
+ * offers to drop it. `migrations/ignored.sql` subtracts those statements from every
+ * generated diff — a new prefix means a new sequence, and a new line in that file.
  *
- *  - `doctrine:migrations:diff` believes the sequence is an orphan and emits
- *    `DROP SEQUENCE product_code_seq CASCADE` into every generated migration. Dropping it
- *    stops product creation dead — delete that line before committing the migration;
- *  - `doctrine:schema:validate` reports the database as out of sync for the same reason, and
- *    will keep doing so. Read its output rather than its exit code: the only legitimate
- *    difference is that DROP SEQUENCE line.
+ * `doctrine:schema:update --dump-sql` has no such filter and still reports the drop. It is
+ * not the tool this project generates migrations with; `make migrations-diff` is.
  */
 final readonly class SequenceCodeGenerator implements CodeGenerator
 {

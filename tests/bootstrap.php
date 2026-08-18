@@ -22,5 +22,6 @@ if ($_SERVER['APP_DEBUG']) {
 $console = \sprintf('php "%s/bin/console" --env=test --quiet', dirname(__DIR__));
 
 passthru($console . ' doctrine:database:create --if-not-exists');
-passthru($console . ' doctrine:schema:drop --force --full-database');
-passthru($console . ' doctrine:migrations:migrate --no-interaction');
+// migrations:reset drops the schema and replays every migration onto it, so the two
+// steps Doctrine needed are one command here.
+passthru($console . ' migrations:reset --no-interaction');

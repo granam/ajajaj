@@ -76,6 +76,7 @@ evidence, and the evidence is cited there.
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
+| Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | this file, below |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
 | Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
 | Scope belongs to the **role assignment**, not the permission | [docs/auth.md](docs/auth.md) |
@@ -92,23 +93,59 @@ cores**, and that pain concentrates in the framework and extension layers. A bra
 support in a year buys features we do not need at a cost we would keep paying. Symfony 8.1 was the
 initial install and was moved off deliberately.
 
-### Pinned: symfony/doctrine-bridge < 7.4.14
+### The `symfony/doctrine-bridge < 7.4.14` pin is gone, with its cause
 
-A workaround for an upstream break, not a preference. **Remove it once `doctrine/dbal` 4.5 is
-released.**
+It was a workaround for `DoctrineDbalCacheAdapterSchemaListener` calling
+`GenerateSchemaEventArgs::setSchema()`, which `doctrine/orm` guards behind an API DBAL has not
+released — every schema command threw before doing any work
+([symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617)). Those commands were
+Doctrine Migrations' `diff`. Nextras generates a diff through `SchemaTool` directly and never
+raises that event, so the constraint had nothing left to protect and the bridge tracks `7.4.*`
+again. Verified on 7.4.16, not assumed.
 
-From **7.4.14** onward (and throughout 8.x) the bridge's `DoctrineDbalCacheAdapterSchemaListener`
-calls `GenerateSchemaEventArgs::setSchema()`, which `doctrine/orm` guards behind
-`method_exists(Schema::class, 'edit')` — an API its own source comment labels *"unreleased"*. The
-newest published DBAL is 4.4.4 and the guard demands `^4.5`, so **every schema command
-(`doctrine:migrations:diff`, `doctrine:schema:update`, `doctrine:schema:validate`) throws before
-doing any work.**
+## Migrations: Nextras, and an `ignored.sql` for what a diff must not touch
 
-Two details that make this hard to diagnose: the listener's own guard is
-`method_exists($event, 'setSchema')`, which *passes* — the method exists, it just throws inside. And
-it fires even with **zero** DBAL cache adapters registered, so no cache configuration avoids it.
-Bisected: 7.4.13 is clean, 7.4.14 is not. Upstream:
-[symfony/symfony#64617](https://github.com/symfony/symfony/pull/64617).
+**Migrations are timestamped SQL files run by `nextras/migrations`, not Doctrine Migrations.**
+`migrations/structures/` holds schema, `basic-data/` holds data every environment needs, and
+`dummy-data/` is unused. The same stack as other projects the author works on, so the workflow
+transfers.
+
+```bash
+make migrate                   # apply what is pending          (migrations:continue)
+make migrations-diff           # write a migration for entity changes, then rename it
+make check-missing-migrations   # fail if an entity change has no migration
+```
+
+The reason for the switch is **`ignored.sql`**, which Doctrine Migrations has no equivalent of.
+`StructureDiffGenerator` subtracts the statements in that file from every generated diff, so a
+schema object the ORM cannot know about stops reappearing as a proposed `DROP`. Ours is the
+catalogue's code sequences: `SequenceCodeGenerator` creates them at runtime and maps them to no
+entity, so SchemaTool called each one an orphan and emitted `DROP SEQUENCE product_code_seq
+CASCADE` into every generated migration. Applying that stops product creation dead. The previous
+answer was a docblock asking whoever generated the migration to delete the line by hand, forever.
+
+**The file holds bare statements and no comments.** It is split on `;\n` and matched against the
+generated SQL by whole-string equality, so a comment line becomes part of the statement, matches
+nothing, and silently ignores nothing — the failure is invisible, because the result looks exactly
+like a diff that had nothing to ignore. Explanation goes in `config/packages/nextras_migrations.yaml`
+instead. Verified by parsing the file, not by reading the option's name.
+
+**The runner's own bookkeeping is excluded by `schema_filter`, not by `ignored.sql`.** The
+`migrations` table and its `migrations_id_seq` are not entities either, so they would drift in as
+proposed drops as well; `doctrine.dbal.schema_filter` hides them at the source. That keeps
+`ignored.sql` meaning "exceptions this project chose", rather than mixing them with the tool's own
+furniture. Note the sequence needs naming separately — the filter matches asset names, and a
+table's sequence is a separate asset.
+
+**`make check-missing-migrations` is the guard that makes this safe**, and it runs in `make ci`. It
+resets the test database from the migration history, asks for a migration, and fails if the
+generated file is non-empty — an entity change nobody wrote a migration for. Because `ignored.sql`
+is subtracted first, the check stays quiet about the sequences while still catching real drift.
+Borrowed from a script that guards several of the author's other projects.
+
+The trap it introduces, learned in those projects: schema an SQL migration adds but the mapping does not
+declare — an index, most often — is proposed for dropping on the next diff and fails the check.
+Declare it on the entity too.
 
 ## API Platform: providers and DTOs, not entity-as-resource
 
@@ -550,7 +587,7 @@ generator supplies the value before the INSERT, so a default would never fire an
 make ci          # everything, from nothing — what to run before pushing
 make test        # phpunit alone
 make fixtures    # purge and reload the development catalogue
-make migrate     # run migrations
+make migrate     # apply pending migrations
 ```
 
 **`make ci` starts from zero on purpose**: `clean-cache` deletes `var/cache` and `build` outright,
@@ -574,6 +611,8 @@ DoctrineTestBundle**, with fixtures loaded through a console command.
 transaction and rolls it back, so each test still sees a clean database without paying for a rebuild.
 Bootstrap runs **migrations**, not `schema:create` — a migration that only works against a freshly
 generated schema is one that fails on deploy, and running them here is what catches that.
+`migrations:reset` drops the schema and replays every migration onto it, so that is one command
+rather than the drop-then-migrate pair Doctrine needed.
 
 Fixtures live in `src/<Module>/DataFixtures/` and load via plain `doctrine:fixtures:load`.
 
