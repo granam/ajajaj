@@ -20,8 +20,8 @@ if [ -z "${RUNNER_TOKEN:-}" ]; then
     exit 1
 fi
 
-# A dedicated unprivileged user. The runner is not a security boundary, so it must not
-# be root: a workflow step runs as this user with whatever it can reach.
+# The runner is not a security boundary, so it must not be root: a workflow step runs
+# as this user with whatever it can reach.
 id "${RUNNER_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash \
     -c "GitHub Actions self-hosted runner" "${RUNNER_USER}"
 
