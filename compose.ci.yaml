@@ -1,0 +1,54 @@
+# Replaces compose.override.yaml on the CI runner, which publishes host ports this
+# server has no room for — drdplus.info already runs the live stack, and two Postgres
+# containers cannot both bind 19432. Nothing here maps a port: CI reaches every service
+# over the compose network by name, so none needs to be reachable from the host.
+#
+# The memory limits are the whole isolation mechanism, not tuning. This VPS is a
+# vpsAdminOS (LXC) guest with 4 GB and **no swap** — vpsFree does not give guests swap
+# on purpose, since paging a guest to disk only moves pages into the 256 GB host's RAM
+# through an extra layer, and a swapfile is impossible here anyway (ZFS root).
+#
+# Without swap the kernel cannot page under pressure; it OOM-kills. Uncapped, it picks
+# a victim by badness score across the whole VPS, which can be the *live* ajajaj-app-1
+# or its Postgres — CI would take production down. A cgroup limit per container makes
+# the victim deterministic: the container that overshot dies, inside its own cgroup,
+# and production never enters the calculation.
+#
+# Budget: ~800 MB is genuinely resident on this box (the live stack is only 146 MB of
+# it; most is PHP-FPM, MariaDB and Caddy serving other sites). MemAvailable sits near
+# 1.2 GB because ZFS ARC holds ~3.5 GB of reclaimable cache. These caps total ~2.2 GB,
+# which fits once ARC gives cache back — the conservative figure, since ARC does not
+# always shrink fast enough for a sudden spike and there is no swap to cover the gap.
+services:
+    app:
+        mem_limit: 768m
+        # No ports and no bind mount of the source: the runner checks the repo out into
+        # its own _work directory, and the image is built from it each run.
+        ports: !reset []
+
+    postgres:
+        mem_limit: 512m
+        ports: !reset []
+
+    valkey:
+        mem_limit: 128m
+        ports: !reset []
+        # Valkey grows until told not to. Unbounded it would be the first thing to push
+        # the VPS into an OOM, and a test-run cache has nothing worth keeping.
+        command: valkey-server --maxmemory 96mb --maxmemory-policy allkeys-lru
+
+    opensearch:
+        # The single largest consumer, and the reason this file is tight. 256 MB heap
+        # rather than the dev stack's 512 MB; the JVM needs roughly as much again for
+        # metaspace, thread stacks and direct buffers, hence a 640 MB container cap.
+        mem_limit: 640m
+        ports: !reset []
+        environment:
+            OPENSEARCH_JAVA_OPTS: -Xms256m -Xmx256m
+            # A single node can never allocate replicas, so every index sits at yellow.
+            # Left alone, a health check waiting for green waits forever.
+            cluster.routing.allocation.disk.threshold_enabled: "false"
+
+    mailpit:
+        mem_limit: 64m
+        ports: !reset []

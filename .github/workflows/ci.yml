@@ -1,0 +1,52 @@
+name: CI
+
+# Pull requests only. Pushes to main are already built by the Deploy workflow, and
+# running both would build the same commit twice on one 4 GB server.
+on:
+    pull_request:
+
+concurrency:
+    # One CI run per branch; a new push cancels the run it superseded. This is load
+    # management, not tidiness — the runner has one Docker daemon and one set of
+    # container names, so two concurrent runs of this job would fight over both.
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    ci:
+        name: make ci
+        # Self-hosted on drdplus.info, which also runs this project's production stack.
+        # The runner's own .env sets COMPOSE_PROJECT_NAME=ajajaj-ci and pins
+        # COMPOSE_FILE to compose.yaml:compose.ci.yaml, so this job cannot address the
+        # live containers even if a step forgets to.
+        runs-on: [self-hosted, linux, docker]
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v6
+
+            # The dev image builds as a named user so files are not written as root.
+            # On the runner that user is github-runner, not the 1000 the Makefile
+            # defaults to, and a mismatch leaves root-owned var/cache the next run
+            # cannot delete.
+            - name: Resolve build user
+              run: |
+                  echo "USER_ID=$(id -u)" >> "$GITHUB_ENV"
+                  echo "GROUP_ID=$(id -g)" >> "$GITHUB_ENV"
+
+            # Bring the stack up once. Without this the bin/ wrappers fall back to
+            # `docker compose run --rm` and each of the four console commands in
+            # `make ci` pays a fresh container start; --wait also means a service that
+            # never becomes healthy fails here, with its own logs, rather than as an
+            # opaque connection error inside a later step.
+            - name: Start stack
+              run: docker compose up -d --wait
+
+            - name: make ci
+              run: make ci
+
+            # Always, so a failed run does not leave five containers holding ~2 GB on a
+            # server with no swap. `down` without -v: the volumes are recreated next run
+            # and removing them here would race the cleanup timer for no benefit.
+            - name: Tear down
+              if: always()
+              run: docker compose down --remove-orphans
