@@ -15,6 +15,34 @@ set -euo pipefail
 KEEP_DEPLOY_IMAGES=5   # current release plus four rollback targets
 IMAGE_REPO=ghcr.io/granam/ajajaj
 
+# Pruning while a build is in flight destroys the containerd leases that build is
+# holding, and it dies with "failed to export layer: ... lease does not exist". The
+# build cache and dangling-image prunes are what do it — they operate on exactly the
+# intermediate layers a running build owns. Observed, not theorised: a hand-run cleanup
+# killed a CI build at the same second.
+#
+# Waiting rather than pruning anyway: this timer runs daily and the disk it reclaims is
+# not urgent, so losing one night's cleanup costs nothing, while losing a CI run costs
+# someone their pull request.
+# The check is on the runner's worker process rather than on a CI container, because
+# the build phase is the vulnerable one and no ajajaj-ci-* container exists yet while
+# it runs. Runner.Worker exists only for the duration of a job; Runner.Listener is the
+# always-running service and would make this skip forever.
+#
+# Matched on the executable name, not with `pgrep -f`: the latter matches whole command
+# lines, so any shell that merely mentions the pattern — this script being read, an
+# admin's ssh command — counts as a running job, and the cleanup then skips every night
+# without ever saying why.
+if pgrep --exact 'Runner.Worker' >/dev/null 2>&1; then
+    echo "a CI job is running; skipping cleanup until the next timer firing"
+    exit 0
+fi
+
+if docker ps --format '{{.Names}}' | grep --quiet '^ajajaj-ci-'; then
+    echo "a CI stack is up; skipping cleanup until the next timer firing"
+    exit 0
+fi
+
 echo "=== before ==="
 docker system df
 
@@ -33,8 +61,17 @@ docker network prune --force --filter 'label=com.docker.compose.project=ajajaj-c
 
 # CI volumes, likewise label-scoped. The production volumes ajajaj_postgres-data and
 # ajajaj_valkey-data carry the live database and must never match here.
+#
+# A volume belonging to a CI run happening right now is in use and cannot be removed;
+# that is expected, not an error, so it must not abort the rest of this script. Without
+# the guard `docker volume rm` exits 123 through xargs, `set -e` ends the run, and the
+# deploy-image pruning below never happens — the cleanup would then quietly do nothing
+# on exactly the busy days it is needed.
 docker volume ls --quiet --filter 'label=com.docker.compose.project=ajajaj-ci' \
-    | xargs --no-run-if-empty docker volume rm --force
+    | while read -r volume; do
+        docker volume rm "$volume" >/dev/null 2>&1 \
+            || echo "skipping $volume, still in use"
+    done
 
 # Old deploy images, newest first, skipping the ones worth keeping. The currently
 # running image is protected regardless of position: it is read from the live container
