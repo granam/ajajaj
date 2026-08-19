@@ -19,15 +19,23 @@
 # 1.2 GB because ZFS ARC holds ~3.5 GB of reclaimable cache. These caps total ~2.2 GB,
 # which fits once ARC gives cache back — the conservative figure, since ARC does not
 # always shrink fast enough for a sudden spike and there is no swap to cover the gap.
+#
+# The individual limits come from measuring the stack on this server rather than from
+# guessing: OpenSearch needs roughly double its heap, and everything else needs far less
+# than first allocated. Re-measure with `docker stats` before tightening any of them.
 services:
     app:
-        mem_limit: 768m
+        # Measured at 46 MB idle. The cap is generous because PHPUnit and the Symfony
+        # container compile are the peak, not serving requests.
+        mem_limit: 640m
         # No ports and no bind mount of the source: the runner checks the repo out into
         # its own _work directory, and the image is built from it each run.
         ports: !reset []
 
     postgres:
-        mem_limit: 512m
+        # Measured at 33 MB running the suite's schema and fixtures; 256 MB is already
+        # an order of magnitude of headroom.
+        mem_limit: 256m
         ports: !reset []
 
     valkey:
@@ -39,9 +47,13 @@ services:
 
     opensearch:
         # The single largest consumer, and the reason this file is tight. 256 MB heap
-        # rather than the dev stack's 512 MB; the JVM needs roughly as much again for
-        # metaspace, thread stacks and direct buffers, hence a 640 MB container cap.
-        mem_limit: 640m
+        # rather than the dev stack's 512 MB — but the JVM needs substantially more than
+        # its heap for metaspace, thread stacks, direct buffers and GC structures.
+        # Measured at 563 MB resident with a 256 MB heap and an idle cluster, so a
+        # 640 MB cap left only 12% for a GC spike under test load. 832 MB is that
+        # measurement plus room, funded by the caps below that measurement showed are
+        # far larger than anything actually uses.
+        mem_limit: 832m
         ports: !reset []
         environment:
             OPENSEARCH_JAVA_OPTS: -Xms256m -Xmx256m

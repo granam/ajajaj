@@ -33,6 +33,14 @@ jobs:
                   echo "USER_ID=$(id -u)" >> "$GITHUB_ENV"
                   echo "GROUP_ID=$(id -g)" >> "$GITHUB_ENV"
 
+            # compose.yaml bind-mounts ./var, and var/ is gitignored — so it does not
+            # exist in a fresh checkout. Docker then creates the missing mount point
+            # itself, as root, and the container (which runs as the build user) cannot
+            # write into it: every console command dies on "Unable to create the cache
+            # directory". Creating it first means the runner owns it.
+            - name: Prepare var/
+              run: mkdir -p var/cache var/log var/tmp
+
             # Bring the stack up once. Without this the bin/ wrappers fall back to
             # `docker compose run --rm` and each of the four console commands in
             # `make ci` pays a fresh container start; --wait also means a service that
