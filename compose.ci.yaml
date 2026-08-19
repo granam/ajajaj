@@ -16,9 +16,10 @@
 #
 # Budget: ~800 MB is genuinely resident on this box (the live stack is only 146 MB of
 # it; most is PHP-FPM, MariaDB and Caddy serving other sites). MemAvailable sits near
-# 1.2 GB because ZFS ARC holds ~3.5 GB of reclaimable cache. These caps total ~2.2 GB,
-# which fits once ARC gives cache back — the conservative figure, since ARC does not
-# always shrink fast enough for a sudden spike and there is no swap to cover the gap.
+# 1.2 GB because ZFS ARC holds ~3.5 GB of reclaimable cache. These caps total 1920 MB,
+# which fits once ARC gives cache back — sized against MemAvailable rather than against
+# free memory, since ARC does not always shrink fast enough for a sudden spike and
+# there is no swap to cover the gap.
 #
 # The individual limits come from measuring the stack on this server rather than from
 # guessing: OpenSearch needs roughly double its heap, and everything else needs far less
@@ -57,8 +58,11 @@ services:
         ports: !reset []
         environment:
             OPENSEARCH_JAVA_OPTS: -Xms256m -Xmx256m
-            # A single node can never allocate replicas, so every index sits at yellow.
-            # Left alone, a health check waiting for green waits forever.
+            # This server sits at 33% disk, but the watermarks are evaluated against
+            # free bytes as well as percentages, and a cluster that trips one goes
+            # read-only — which surfaces as tests failing to index rather than as a
+            # disk error. CI writes a throwaway index, so the protection is pointless
+            # here and its failure mode is misleading.
             cluster.routing.allocation.disk.threshold_enabled: "false"
 
     mailpit:

@@ -24,10 +24,10 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            # The dev image builds as a named user so files are not written as root.
-            # On the runner that user is github-runner, not the 1000 the Makefile
-            # defaults to, and a mismatch leaves root-owned var/cache the next run
-            # cannot delete.
+            # The Makefile derives these from `id -u`/`id -g`, which is the runner
+            # user here rather than the developer's 1000. Passing them explicitly means
+            # the image's baked-in user matches whoever owns the checkout, so nothing
+            # the container writes through the bind mount lands under the wrong owner.
             - name: Resolve build user
               run: |
                   echo "USER_ID=$(id -u)" >> "$GITHUB_ENV"
