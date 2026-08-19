@@ -125,10 +125,16 @@ ENV FRANKENPHP_CONFIG=""
 
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
+# Skippable because CI has no use for a step debugger, and compiling it costs ~22s on
+# every run: the layer sits after the source COPY, so it is rebuilt for every commit
+# rather than cached. Default 1, so a developer gets Xdebug without asking.
+ARG WITH_XDEBUG=1
 RUN set -eux; \
-	install-php-extensions \
-		xdebug \
-	;
+	if [ "$WITH_XDEBUG" = "1" ]; then \
+		install-php-extensions \
+			xdebug \
+		; \
+	fi
 
 # Development runs as a user whose UID/GID match the host's, so files written through
 # the bind mount (var/cache, var/log, anything composer or bin/console creates) belong

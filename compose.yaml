@@ -12,6 +12,7 @@ services:
                 # container writes files owned by the developer, not root.
                 USER_ID: ${USER_ID:-1000}
                 GROUP_ID: ${GROUP_ID:-1000}
+                WITH_XDEBUG: ${WITH_XDEBUG:-1}
         restart: unless-stopped
         working_dir: /app
         environment:

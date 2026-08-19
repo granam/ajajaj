@@ -38,8 +38,13 @@ init:
 	docker compose up -d --wait
 	@make var
 
+# WITH_XDEBUG=0 skips the step debugger, which CI has no use for and which costs ~22s
+# per build because its layer sits after the source COPY and never caches.
+WITH_XDEBUG ?= 1
+export WITH_XDEBUG
+
 build:
-	docker build --target frankenphp_dev --build-arg USER_ID=$(USER_ID) --build-arg GROUP_ID=$(GROUP_ID) -t ajajaj-app:dev .
+	docker build --target frankenphp_dev --build-arg USER_ID=$(USER_ID) --build-arg GROUP_ID=$(GROUP_ID) --build-arg WITH_XDEBUG=$(WITH_XDEBUG) -t ajajaj-app:dev .
 
 build-prod:
 	docker build --target frankenphp_prod -t ajajaj-app:prod .
