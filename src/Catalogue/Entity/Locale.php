@@ -31,7 +31,7 @@ class Locale
      */
     #[ORM\ManyToOne(targetEntity: self::class)]
     #[ORM\JoinColumn(name: 'parent_code', referencedColumnName: 'code', nullable: true, onDelete: 'SET NULL')]
-    private ?self $parent = null;
+    private ?self $parent;
 
     /**
      * Exactly one locale is the shop's default: the last resort when neither the
@@ -41,7 +41,7 @@ class Locale
     // Doctrine quotes it in its own DDL, tools that build SQL themselves (the fixtures
     // purger, hand-written diagnostics) do not.
     #[ORM\Column(name: 'is_default')]
-    private bool $default = false;
+    private bool $default;
 
     public function __construct(string $code, ?self $parent = null, bool $default = false)
     {

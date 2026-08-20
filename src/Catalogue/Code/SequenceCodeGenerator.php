@@ -41,8 +41,11 @@ final readonly class SequenceCodeGenerator implements CodeGenerator
         // requiring a migration for it would make adding one a deployment.
         $this->connection->executeStatement(\sprintf('CREATE SEQUENCE IF NOT EXISTS %s', $sequence));
 
-        $next = (int) $this->connection->fetchOne(\sprintf('SELECT nextval(%s)', $this->connection->quote($sequence)));
+        // nextval() is a bigint, which pdo_pgsql hands back as a string on a 32-bit
+        // platform and as an int otherwise; both cast to the same number here.
+        $next = $this->connection->fetchOne(\sprintf('SELECT nextval(%s)', $this->connection->quote($sequence)));
+        \assert(\is_int($next) || \is_string($next));
 
-        return \str_pad((string) $next, $this->width, '0', \STR_PAD_LEFT);
+        return \str_pad((string) (int) $next, $this->width, '0', \STR_PAD_LEFT);
     }
 }

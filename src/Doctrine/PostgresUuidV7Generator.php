@@ -25,6 +25,9 @@ final class PostgresUuidV7Generator extends AbstractIdGenerator
 {
     public function generateId(EntityManagerInterface $em, ?object $entity): Uuid
     {
-        return Uuid::fromString($em->getConnection()->fetchOne('SELECT uuidv7()'));
+        $uuid = $em->getConnection()->fetchOne('SELECT uuidv7()');
+        \assert(\is_string($uuid));
+
+        return Uuid::fromString($uuid);
     }
 }

@@ -26,10 +26,10 @@ use Symfony\Component\Routing\Attribute\Route;
  * clients (Doctrine, Valkey, OpenSearch) that are not installed yet.
  */
 #[AsController]
-final class HealthController
+final readonly class HealthController
 {
     public function __construct(
-        private readonly KernelInterface $kernel,
+        private KernelInterface $kernel,
     ) {}
 
     #[Route('/health', name: 'health', methods: ['GET'])]

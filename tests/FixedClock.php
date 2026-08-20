@@ -19,9 +19,9 @@ use Psr\Clock\ClockInterface;
  * care which — one obvious constant, so a fixture's timestamps are readable in a failure
  * message rather than being today's date.
  */
-final class FixedClock implements ClockInterface
+final readonly class FixedClock implements ClockInterface
 {
-    public const INSTANT = '2026-01-15 10:00:00';
+    public const string INSTANT = '2026-01-15 10:00:00';
 
     private \DateTimeImmutable $now;
 

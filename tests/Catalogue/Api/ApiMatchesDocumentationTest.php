@@ -65,9 +65,9 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         // issues another request through the same client, which replaces the client's
         // current response — so doing it the other way round silently validates the
         // OpenAPI document against the Product schema and fails for the wrong reason.
-        $psrResponse = (new PsrHttpFactory())->createResponse($response);
+        $psrResponse = new PsrHttpFactory()->createResponse($response);
 
-        $validator = (new ValidatorBuilder())
+        $validator = new ValidatorBuilder()
             ->fromJson($this->publishedSpecification())
             ->getResponseValidator();
 

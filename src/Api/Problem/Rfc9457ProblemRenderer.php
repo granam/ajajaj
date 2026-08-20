@@ -31,7 +31,7 @@ final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
      * automatically, so it does not need to resolve anywhere; documentation, if it is ever
      * published per deployment, belongs in a member of its own.
      */
-    private const TYPE_BASE_PATH = '/errors';
+    private const string TYPE_BASE_PATH = '/errors';
 
     public function render(\Throwable $exception, bool $includeInternals): array
     {

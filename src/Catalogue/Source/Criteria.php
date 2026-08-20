@@ -29,8 +29,8 @@ final class Criteria
          * Keyset cursor: the last row of the previous page, encoded. Null for the first
          * page. Not an offset — see KeysetPage for why.
          */
-        private ?string $after = null,
-        private CountMode $countMode = CountMode::None,
+        private readonly ?string $after = null,
+        private readonly CountMode $countMode = CountMode::None,
     ) {}
 
     public function filterBy(string $field, string|int|float|bool $value): void

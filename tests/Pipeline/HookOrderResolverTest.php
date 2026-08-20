@@ -19,7 +19,7 @@ final class HookOrderResolverTest extends TestCase
      */
     private function hook(string $name, array $after = [], array $before = []): PipelineHook
     {
-        return new class ($name, $after, $before) implements PipelineHook {
+        return new readonly class ($name, $after, $before) implements PipelineHook {
             /**
              * @param list<string> $after
              * @param list<string> $before
@@ -68,7 +68,7 @@ final class HookOrderResolverTest extends TestCase
     {
         return \array_map(
             static fn(PipelineHook $hook): string => $hook->name(),
-            (new HookOrderResolver())->order($hooks),
+            new HookOrderResolver()->order($hooks),
         );
     }
 

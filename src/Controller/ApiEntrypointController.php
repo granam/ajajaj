@@ -20,10 +20,10 @@ use Symfony\Component\Routing\Attribute\Route;
  * so that resource URLs stay stable when a new version ships.
  */
 #[AsController]
-final class ApiEntrypointController
+final readonly class ApiEntrypointController
 {
     public function __construct(
-        private readonly ApiVersionNegotiator $versionNegotiator,
+        private ApiVersionNegotiator $versionNegotiator,
     ) {}
 
     #[Route('/', name: 'api_entrypoint', methods: ['GET'])]

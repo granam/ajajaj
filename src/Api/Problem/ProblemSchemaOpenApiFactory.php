@@ -6,6 +6,7 @@ namespace Ajajaj\Api\Problem;
 
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\MediaType as MediaTypeModel;
+use ApiPlatform\OpenApi\Model\Response as ResponseModel;
 use ApiPlatform\OpenApi\OpenApi;
 use ArrayObject;
 
@@ -122,6 +123,12 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
             if ((int) $status < 400) {
                 continue;
             }
+
+            // API Platform builds these itself and puts a Response model in every slot.
+            // Asserted rather than skipped: an entry that is not one means the upstream
+            // shape changed, and silently leaving that response undocumented is precisely
+            // the failure this factory exists to prevent.
+            \assert($response instanceof ResponseModel);
 
             // Both media types: RFC 9457 asks for application/problem+json, which is what
             // we send, but a client generated for application/json would otherwise find no

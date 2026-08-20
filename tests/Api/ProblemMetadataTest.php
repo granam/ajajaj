@@ -41,7 +41,7 @@ final class ProblemMetadataTest extends TestCase
             }
         };
 
-        $body = (new Rfc9457ProblemRenderer())->render($exception, includeInternals: false);
+        $body = new Rfc9457ProblemRenderer()->render($exception, includeInternals: false);
 
         return \json_decode(\json_encode($body, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
     }
@@ -127,7 +127,7 @@ final class ProblemMetadataTest extends TestCase
     #[Test]
     public function empty_metadata_is_published_as_an_object_not_an_array(): void
     {
-        $body = (new Rfc9457ProblemRenderer())->render(
+        $body = new Rfc9457ProblemRenderer()->render(
             new BadRequestHttpException('Something is wrong.'),
             includeInternals: false,
         );

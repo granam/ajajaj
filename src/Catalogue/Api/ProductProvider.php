@@ -33,7 +33,7 @@ final readonly class ProductProvider implements ProviderInterface
      * Every query parameter this endpoint accepts. Locale travels in Accept-Language, which
      * is a header rather than a parameter and so is not listed here.
      */
-    private const ACCEPTED_PARAMETERS = ['currency'];
+    private const array ACCEPTED_PARAMETERS = ['currency'];
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -56,12 +56,15 @@ final readonly class ProductProvider implements ProviderInterface
         // client its typo was a missing product.
         $this->refuseUnknownParameters();
 
+        $code = $uriVariables['code'] ?? null;
+        $code = \is_scalar($code) ? (string) $code : '';
+
         $product = $this->entityManager
             ->getRepository(Product::class)
-            ->findOneBy(['code' => $uriVariables['code'] ?? null]);
+            ->findOneBy(['code' => $code]);
 
         if ($product === null) {
-            throw new ProductNotFound((string) ($uriVariables['code'] ?? ''));
+            throw new ProductNotFound($code);
         }
 
         return $this->present($product);

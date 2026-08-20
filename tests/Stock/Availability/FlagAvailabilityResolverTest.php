@@ -34,7 +34,7 @@ final class FlagAvailabilityResolverTest extends TestCase
     {
         self::assertSame(
             Availability::InStock,
-            (new FlagAvailabilityResolver())->resolve($this->variant(true)),
+            new FlagAvailabilityResolver()->resolve($this->variant(true)),
         );
     }
 
@@ -43,7 +43,7 @@ final class FlagAvailabilityResolverTest extends TestCase
     {
         self::assertSame(
             Availability::OutOfStock,
-            (new FlagAvailabilityResolver())->resolve($this->variant(false)),
+            new FlagAvailabilityResolver()->resolve($this->variant(false)),
         );
     }
 
@@ -87,7 +87,7 @@ final class FlagAvailabilityResolverTest extends TestCase
     {
         $variant = $this->variant(true);
 
-        $resolved = \iterator_to_array((new FlagAvailabilityResolver())->resolveMany([$variant]));
+        $resolved = \iterator_to_array(new FlagAvailabilityResolver()->resolveMany([$variant]));
 
         self::assertSame([(string) $variant->getId() => Availability::InStock], $resolved);
     }

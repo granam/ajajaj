@@ -42,7 +42,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 final readonly class ProductCollectionProvider implements ProviderInterface
 {
-    private const MAXIMUM_LIMIT = 100;
+    private const int MAXIMUM_LIMIT = 100;
 
     /**
      * Every query parameter this endpoint accepts.
@@ -56,7 +56,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      * Kept beside the code that reads them: a parameter added below and forgotten here
      * would be refused before it could be read, which fails loudly rather than silently.
      */
-    private const ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency'];
+    private const array ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency'];
 
     public function __construct(
         private ProductSource $productSource,

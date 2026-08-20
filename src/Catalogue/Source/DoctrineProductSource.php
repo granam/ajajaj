@@ -6,6 +6,7 @@ namespace Ajajaj\Catalogue\Source;
 
 use Ajajaj\Catalogue\Entity\Product;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The default source: PostgreSQL through Doctrine.
@@ -36,12 +37,12 @@ final readonly class DoctrineProductSource implements ProductSource
      * passthrough. Filtering on a resolved value means materialising the resolver's answer;
      * see the filtering rule in CLAUDE.md.
      */
-    private const SORTABLE = [
+    private const array SORTABLE = [
         'code' => 'product.code',
         'createdAt' => 'product.createdAt',
     ];
 
-    private const FILTERABLE = [
+    private const array FILTERABLE = [
         'code' => 'product.code',
     ];
 
@@ -79,18 +80,29 @@ final readonly class DoctrineProductSource implements ProductSource
         // One row more than asked for: if it comes back, there is a next page. Asking the
         // database "is there more?" this way costs nothing, where a second COUNT query
         // would cost a full scan to answer a yes/no question.
+        /** @var list<array<string, mixed>> $rows */
         $rows = $queryBuilder
             ->setMaxResults($criteria->limit() + 1)
             ->getQuery()
             ->getArrayResult();
 
         $hasMore = \count($rows) > $criteria->limit();
-        $rows = \array_values(\array_slice($rows, 0, $criteria->limit()));
+        $rows = \array_slice($rows, 0, $criteria->limit());
 
         $total = $this->countIfAsked($criteria);
 
         return new ProductMatches(
-            ids: \array_map(static fn(array $row): string => (string) $row['id'], $rows),
+            ids: \array_map(
+                static function (array $row): string {
+                    // A Uuid object, not a string: the id column is mapped, so Doctrine
+                    // hydrates it even in an array result.
+                    $id = $row['id'] ?? null;
+                    \assert($id instanceof Uuid);
+
+                    return (string) $id;
+                },
+                $rows,
+            ),
             nextAfter: $hasMore && $rows !== [] ? $this->encodeCursor(\end($rows), $sorting) : null,
             total: $total,
             // Always exact when there is a total at all, because this implementation runs a
@@ -187,10 +199,23 @@ final readonly class DoctrineProductSource implements ProductSource
         $values = [];
 
         foreach ($sorting as $sort) {
-            $value = $row[$sort->field];
-            $values[] = $value instanceof \DateTimeInterface
-                ? $value->format(\DateTimeInterface::RFC3339_EXTENDED)
-                : (string) $value;
+            $value = $row[$sort->field] ?? null;
+
+            if ($value instanceof \DateTimeInterface) {
+                $values[] = $value->format(\DateTimeInterface::RFC3339_EXTENDED);
+
+                continue;
+            }
+
+            if (!\is_scalar($value)) {
+                throw new \LogicException(\sprintf(
+                    'Cannot build a cursor from %s "%s": a sort field must be scalar or a date.',
+                    \get_debug_type($value),
+                    $sort->field,
+                ));
+            }
+
+            $values[] = (string) $value;
         }
 
         // Opaque on purpose. A cursor that looks like data invites clients to construct
@@ -222,7 +247,10 @@ final readonly class DoctrineProductSource implements ProductSource
 
         foreach ($sorting as $index => $sort) {
             if ($sort->field === 'createdAt') {
-                $values[$index] = new \DateTimeImmutable((string) $values[$index]);
+                $encoded = $values[$index];
+                \assert(\is_string($encoded));
+
+                $values[$index] = new \DateTimeImmutable($encoded);
             }
         }
 

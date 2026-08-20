@@ -23,7 +23,7 @@ final class VariantPriceResolverTest extends TestCase
 
     private function variantPriced(int $amount, string $currency = 'CZK'): \Ajajaj\Catalogue\Entity\ProductVariant
     {
-        return (new Product('1560', new Money($amount, $currency), FixedClock::instant()))->getDefaultVariant();
+        return new Product('1560', new Money($amount, $currency), FixedClock::instant())->getDefaultVariant();
     }
 
     #[Test]

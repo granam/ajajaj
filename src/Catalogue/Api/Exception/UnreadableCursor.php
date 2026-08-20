@@ -17,11 +17,6 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final class UnreadableCursor extends BadRequestHttpException implements ProvidesApiProblem
 {
-    public function __construct(string $message, ?\Throwable $previous = null)
-    {
-        parent::__construct($message, $previous);
-    }
-
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(

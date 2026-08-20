@@ -44,14 +44,14 @@ namespace Ajajaj\Api\Problem;
  */
 final class ProblemSchema
 {
-    public const NAME = 'Problem';
+    public const string NAME = 'Problem';
 
     /**
      * Written out rather than concatenated from NAME: this is read inside an #[ApiResource]
      * attribute argument, and PHP rejects even constant concatenation there
      * ("Constant expression contains invalid operations").
      */
-    public const REF = '#/components/schemas/Problem';
+    public const string REF = '#/components/schemas/Problem';
 
     /**
      * @return array<string, mixed>

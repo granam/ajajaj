@@ -58,7 +58,7 @@ class ProductVariant
      * sell, and defaulting to false would hide every imported product until someone noticed.
      */
     #[ORM\Column(options: ['default' => true])]
-    private bool $available = true;
+    private bool $available;
 
     public function __construct(
         Product $product,
