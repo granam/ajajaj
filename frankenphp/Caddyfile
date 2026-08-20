@@ -1,6 +1,19 @@
 {
 	{$CADDY_GLOBAL_OPTIONS}
 
+	# Empty unless the dev stage fills them in, where Caddy runs as the host user and
+	# cannot write /config and /data — the base image creates both root-owned. Neither
+	# writer has anything to do here anyway: persist_config saves the running config for
+	# the admin API to reload, and storage_clean sweeps expired certificates out of a
+	# store that stays empty, since SERVER_NAME is a bare ":80" in every environment and
+	# a bare port keeps Caddy from provisioning a local CA at all.
+	#
+	# One directive per variable, because a Caddyfile separates global options by
+	# newline and a Dockerfile ENV cannot hold one — a literal "\n" reaches Caddy
+	# unescaped and fails the config parse outright.
+	{$CADDY_PERSIST_CONFIG}
+	{$CADDY_STORAGE_CLEAN}
+
 	frankenphp {
 		{$FRANKENPHP_CONFIG}
 	}

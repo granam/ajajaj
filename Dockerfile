@@ -148,6 +148,13 @@ ENV XDEBUG_MODE=off
 # not be picked up until the worker recycled.
 ENV FRANKENPHP_CONFIG=""
 
+# Silences three Caddy storage errors this stage would otherwise log on every start,
+# because it drops to the host user below and both directories belong to root. See
+# frankenphp/Caddyfile for why switching the writers off is the fix rather than
+# granting write access. Prod sets neither and keeps writing both as root.
+ENV CADDY_PERSIST_CONFIG="persist_config off"
+ENV CADDY_STORAGE_CLEAN="storage_clean_interval off"
+
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
 # Skippable because CI has no use for a step debugger, and compiling it costs ~22s on
