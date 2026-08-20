@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan composer-lint say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations ci init-test clean-cache
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations ci init-test clean-cache prod-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -151,14 +151,53 @@ check-missing-migrations:
 fixtures:
 	./bin/sf doctrine:fixtures:load --no-interaction
 
+# Every check that can fail a build without running the application. `make ci` calls
+# this, so a tool added here is a tool CI runs — there is no second entry point to
+# remember.
+#
+# Ordered cheapest-first: a syntax or config error should not wait behind PHPStan.
 static: static-only
 
 static-only:
 	@make composer-lint
+	@make lint-yaml
+	@make ecs
+	@make phpstan
+	@make composer-audit
 	@make say-ok
 
 composer-lint:
 	./bin/composer validate --no-check-lock
+
+# A known-vulnerable dependency fails the build rather than waiting for someone to look.
+# --locked audits what is actually installed, not what the constraints would allow.
+composer-audit:
+	./bin/composer audit --locked
+
+# config/ is where a typo costs the most: a malformed service file only surfaces when the
+# container compiles, which in prod is during a deploy.
+lint-yaml:
+	./bin/sf lint:yaml config --parse-tags
+
+# Check mode. `make fix` is what rewrites.
+ecs:
+	./bin/php vendor/bin/ecs check --no-progress-bar
+
+# Level 9 with a baseline that holds only test code; see phpstan.dist.neon. The container
+# XML it reads is a build artefact, so this needs the test cache warmed — which `make ci`
+# has already done by the time it gets here, via init-test.
+phpstan:
+	./bin/php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+# Applies what the checkers can fix on their own: formatting, then Rector's safe rules.
+# Deliberately not part of `make static` — a check that rewrites code is not a check.
+fix:
+	./bin/php vendor/bin/ecs check --fix --no-progress-bar
+	./bin/php vendor/bin/rector process --no-progress-bar
+
+# What `make fix` would do, without doing it.
+rector-dry:
+	./bin/php vendor/bin/rector process --dry-run --no-progress-bar
 
 say-ok:
 	@echo "✅ OK ✅"
