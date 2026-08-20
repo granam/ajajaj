@@ -77,6 +77,7 @@ evidence, and the evidence is cited there.
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | this file, below |
+| Code sequences are **declared and migrated**, never filtered or ignored | this file, below |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
 | Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
 | Scope belongs to the **role assignment**, not the permission | [docs/auth.md](docs/auth.md) |
@@ -117,13 +118,17 @@ make migrations-diff           # write a migration for entity changes, then rena
 make check-missing-migrations   # fail if an entity change has no migration
 ```
 
-The reason for the switch is **`ignored.sql`**, which Doctrine Migrations has no equivalent of.
+The reason for the switch was **`ignored.sql`**, which Doctrine Migrations has no equivalent of.
 `StructureDiffGenerator` subtracts the statements in that file from every generated diff, so a
-schema object the ORM cannot know about stops reappearing as a proposed `DROP`. Ours is the
+schema object the ORM cannot know about stops reappearing as a proposed `DROP`. Ours was the
 catalogue's code sequences: `SequenceCodeGenerator` creates them at runtime and maps them to no
 entity, so SchemaTool called each one an orphan and emitted `DROP SEQUENCE product_code_seq
-CASCADE` into every generated migration. Applying that stops product creation dead. The previous
-answer was a docblock asking whoever generated the migration to delete the line by hand, forever.
+CASCADE` into every generated migration. Applying that stops product creation dead.
+
+**The file is now empty, and that is the finished state** — see the code-sequence section below.
+Subtracting the `DROP` kept it out of migrations but left `doctrine:schema:validate` failing on
+every database that had created a product, so the exclusion was traded for a description. The
+option stays configured because the next such object may be one we genuinely cannot describe.
 
 **The file holds bare statements and no comments.** It is split on `;\n` and matched against the
 generated SQL by whole-string equality, so a comment line becomes part of the statement, matches
@@ -140,13 +145,45 @@ table's sequence is a separate asset.
 
 **`make check-missing-migrations` is the guard that makes this safe**, and it runs in `make ci`. It
 resets the test database from the migration history, asks for a migration, and fails if the
-generated file is non-empty — an entity change nobody wrote a migration for. Because `ignored.sql`
-is subtracted first, the check stays quiet about the sequences while still catching real drift.
+generated file is non-empty — an entity change nobody wrote a migration for.
 Borrowed from a script that guards several of the author's other projects.
 
 The trap it introduces, learned in those projects: schema an SQL migration adds but the mapping does not
 declare — an index, most often — is proposed for dropping on the next diff and fails the check.
 Declare it on the entity too.
+
+### Code sequences are declared, so the schema tooling can be believed
+
+`SequenceCodeGenerator` draws product codes from a PostgreSQL sequence and creates it with
+`CREATE SEQUENCE IF NOT EXISTS` at runtime. Because it maps to no entity, Doctrine called it an
+orphan: `doctrine:schema:validate` failed with `DROP SEQUENCE product_code_seq CASCADE` on every
+database that had ever created a product — which is every real one — and executing that drop stops
+product creation dead.
+
+**A module declares its sequences (`DeclaresCodeSequences`) and a migration builds them.**
+`CodeSequenceSchemaListener` adds each declared prefix to the schema Doctrine expects, so the
+validator and `schema:update --dump-sql` both describe the database that actually exists.
+
+**Describing beats filtering, which is why `schema_filter` was refused here.** The filter would
+silence the command just as well, but it says the object does not exist rather than that it is
+expected — so a *genuine* problem with that sequence would be invisible too. That is the line
+between the two mechanisms: `schema_filter` hides the migration runner's own furniture, which is
+another tool's business; this is ours.
+
+**The `IF NOT EXISTS` at runtime stays, and is not redundant.** It is what keeps an
+as-yet-unmigrated database creating products instead of erroring; the migration is what lets
+Doctrine expect the sequence. Neither is load-bearing alone.
+
+**The cost, paid deliberately:** a new prefix now needs a migration, which the generator's original
+comment argued against — *"a new prefix is a code change, and requiring a migration for it would
+make adding one a deployment."* That property was already gone: a prefix has to be declared in code
+to be expected, and shipping that declaration *is* a deployment. So the migration adds a file to
+the same release rather than a new class of work.
+
+Both halves rot independently and each is tested (`tests/Catalogue/Code/CodeSequenceSchemaTest.php`):
+a declared sequence Doctrine does not expect brings the old failure back, and one no migration
+builds makes a correctly-migrated database report itself out of sync — the same false alarm from
+the other direction. Verified by removing each half and watching the matching test fail.
 
 **`make check-empty-migrations` guards the other direction**, and also runs in `make ci`: a
 committed migration that runs no SQL. The two find different failures and neither finds the other's
@@ -611,7 +648,7 @@ generator supplies the value before the INSERT, so a default would never fire an
 ## Code style and static analysis
 
 ```bash
-make static      # every check: composer validate, YAML lint, ECS, PHPStan, composer audit
+make static      # every check: composer validate, YAML lint, ECS, schema validate, PHPStan, composer audit
 make fix         # rewrites: ECS formatting, then Rector's safe rules
 make rector-dry  # what `make fix` would change, without changing it
 ```
@@ -619,6 +656,13 @@ make rector-dry  # what `make fix` would change, without changing it
 `make static` is called by `make ci`, so a tool added to `static-only` is a tool CI runs —
 there is no second entry point to remember. Ordered cheapest-first, so a config typo does
 not wait behind PHPStan.
+
+**`doctrine:schema:validate` runs here**, and is the only check that catches mapping
+drift — entities and database describing different schemas. It needs a migrated
+database, which `make ci` has by that point via `init-test`. It was unusable until the
+code sequences were declared rather than ignored (see the migrations section): a
+validator that fails on every real database is one nobody reads, and the noise trains
+people to ignore the one command whose whole purpose is to be believed.
 
 **PHPStan runs at level 9**, configured in `phpstan.dist.neon`. `src/` passes it with
 nothing ignored: every `mixed` crossing from Doctrine or the framework into typed code is

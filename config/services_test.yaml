@@ -14,7 +14,11 @@ services:
     test.ajajaj.catalogue.product_factory:
         alias: ajajaj.catalogue.product_factory
         public: true
+    test.ajajaj.catalogue.code_sequences.catalogue:
+        alias: ajajaj.catalogue.code_sequences.catalogue
+        public: true
     Doctrine\DBAL\Connection: '@doctrine.dbal.default_connection'
+    Doctrine\ORM\EntityManagerInterface: '@doctrine.orm.default_entity_manager'
 
     # One recording hook per stage, so a test can assert the endpoint really drives the
     # pipeline. Registered here rather than injected at runtime because the tagged iterator

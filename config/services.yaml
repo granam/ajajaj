@@ -27,6 +27,12 @@ services:
         Ajajaj\Api\Problem\DocumentsProblemType:
             tags: [ 'ajajaj.api.problem_type_documentation' ]
 
+        # And again: a module names the code sequences it draws from, and an untagged
+        # declaration would leave doctrine:schema:validate failing over a sequence that is
+        # in fact expected — the exact noise the declaration exists to remove.
+        Ajajaj\Catalogue\Code\DeclaresCodeSequences:
+            tags: [ 'ajajaj.catalogue.code_sequences' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -98,6 +104,23 @@ services:
         class: Ajajaj\Catalogue\Code\SequenceCodeGenerator
     Ajajaj\Catalogue\Code\CodeGenerator:
         alias: ajajaj.catalogue.code_generator
+
+    ajajaj.catalogue.code_sequences.catalogue:
+        class: Ajajaj\Catalogue\Code\CatalogueCodeSequences
+    Ajajaj\Catalogue\Code\CatalogueCodeSequences:
+        alias: ajajaj.catalogue.code_sequences.catalogue
+
+    # Makes the runtime-created code sequences part of the schema Doctrine expects, so
+    # `doctrine:schema:validate` describes the database that exists instead of offering to
+    # drop the sequence product creation draws from.
+    ajajaj.catalogue.code_sequence_schema_listener:
+        class: Ajajaj\Catalogue\Code\CodeSequenceSchemaListener
+        arguments:
+            $declarations: !tagged_iterator ajajaj.catalogue.code_sequences
+        tags:
+            - { name: doctrine.event_listener, event: postGenerateSchema }
+    Ajajaj\Catalogue\Code\CodeSequenceSchemaListener:
+        alias: ajajaj.catalogue.code_sequence_schema_listener
 
     ajajaj.catalogue.product_factory:
         class: Ajajaj\Catalogue\Code\ProductFactory

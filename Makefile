@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations ci init-test clean-cache prod-cache
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit schema-validate say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations ci init-test clean-cache prod-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -167,6 +167,7 @@ static-only:
 	@make composer-lint
 	@make lint-yaml
 	@make ecs
+	@make schema-validate
 	@make phpstan
 	@make composer-audit
 	@make say-ok
@@ -187,6 +188,17 @@ lint-yaml:
 # Check mode. `make fix` is what rewrites.
 ecs:
 	./bin/php vendor/bin/ecs check --no-progress-bar
+
+# Fails when the entities and the database describe different schemas — the one check that
+# catches mapping drift, which nothing else here looks for. It needs a migrated database,
+# which `make ci` has by this point via init-test.
+#
+# Believable only because the catalogue's code sequences are declared rather than ignored:
+# they are created at runtime and map to no entity, so this command used to report
+# `DROP SEQUENCE product_code_seq CASCADE` on every database that had created a product,
+# and a validator that always fails is one nobody reads.
+schema-validate:
+	./bin/sf --env=test doctrine:schema:validate
 
 # Level 9 with a baseline that holds only test code; see phpstan.dist.neon. The container
 # XML it reads is a build artefact, so this needs the test cache warmed — which `make ci`

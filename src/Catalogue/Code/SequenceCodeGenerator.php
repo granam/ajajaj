@@ -17,13 +17,12 @@ use Doctrine\DBAL\Connection;
  * The visible consequence of that safety is gaps — a rolled-back create burns its number.
  * That is correct: a code is an identifier, not a count of products.
  *
- * **These sequences are invisible to Doctrine's schema tooling**, because they are created
- * here at runtime and mapped to no entity, so SchemaTool reports each one as an orphan and
- * offers to drop it. `migrations/ignored.sql` subtracts those statements from every
- * generated diff — a new prefix means a new sequence, and a new line in that file.
- *
- * `doctrine:schema:update --dump-sql` has no such filter and still reports the drop. It is
- * not the tool this project generates migrations with; `make migrations-diff` is.
+ * **A prefix used here must be declared**, via {@see DeclaresCodeSequences}. These
+ * sequences are mapped to no entity, so Doctrine would otherwise report each one as an
+ * orphan and offer to drop it — which stops product creation dead.
+ * `CodeSequenceSchemaListener` turns the declaration into a sequence the expected schema
+ * contains, so `doctrine:schema:validate` passes on a database that has actually created
+ * something. An undeclared prefix fails that command, which is the intended way to find out.
  */
 final readonly class SequenceCodeGenerator implements CodeGenerator
 {
@@ -35,7 +34,7 @@ final readonly class SequenceCodeGenerator implements CodeGenerator
 
     public function generate(string $prefix): string
     {
-        $sequence = \sprintf('%s_code_seq', $prefix);
+        $sequence = CodeSequenceName::forPrefix($prefix);
 
         // Created on demand rather than in a migration: a new prefix is a code change, and
         // requiring a migration for it would make adding one a deployment.
