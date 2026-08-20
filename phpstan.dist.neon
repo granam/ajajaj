@@ -1,0 +1,18 @@
+parameters:
+    level: 10
+    paths:
+        - src
+        - tests
+
+    # Both analysers need a booted application, and both are pointed at the *test*
+    # environment because that is the one `make ci` has already built by the time
+    # `make static` runs — nothing here warms a container of its own.
+    symfony:
+        # build/, not var/cache/: this project splits Symfony's cache in two, and the
+        # compiled container is a read-only build artefact (see APP_BUILD_DIR in the
+        # Dockerfile). Pointing at var/cache/test finds nothing and phpstan-symfony
+        # then silently stops resolving service ids rather than failing.
+        containerXmlPath: build/test/Ajajaj_KernelTestDebugContainer.xml
+
+    doctrine:
+        objectManagerLoader: tests/phpstan/object-manager.php
