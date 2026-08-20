@@ -24,8 +24,7 @@ final class LocaleChainTranslationResolver implements TranslationResolver
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly string $defaultLocale,
-    ) {
-    }
+    ) {}
 
     public function resolve(Product $product, string $locale): ResolvedTranslation
     {

@@ -26,8 +26,7 @@ final class RecordingHook implements PipelineHook
 
     public function __construct(
         private readonly PipelineStage $stage,
-    ) {
-    }
+    ) {}
 
     public static function reset(): void
     {

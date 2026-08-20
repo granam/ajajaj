@@ -27,7 +27,7 @@ final class UnsupportedApiVersion extends NotAcceptableHttpException implements 
         array $supportedVersions,
     ) {
         $this->supportedMediaTypes = \array_map(
-            static fn (ApiVersion $version): string => $version->mediaType(),
+            static fn(ApiVersion $version): string => $version->mediaType(),
             $supportedVersions,
         );
 

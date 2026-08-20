@@ -65,7 +65,7 @@ final class MultipleProblems extends HttpException implements ProvidesApiProblem
     public function apiProblems(): array
     {
         return \array_map(
-            static fn (ProvidesApiProblem&\Throwable $problem): array => [
+            static fn(ProvidesApiProblem&\Throwable $problem): array => [
                 'problem' => $problem->apiProblem(),
                 'detail' => $problem->getMessage(),
             ],
@@ -86,7 +86,7 @@ final class MultipleProblems extends HttpException implements ProvidesApiProblem
     private function sharedStatus(array $problems): int
     {
         $statuses = \array_unique(\array_map(
-            static fn (ProvidesApiProblem $problem): int => $problem->apiProblem()->status,
+            static fn(ProvidesApiProblem $problem): int => $problem->apiProblem()->status,
             $problems,
         ));
 

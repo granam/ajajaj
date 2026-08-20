@@ -31,8 +31,7 @@ final class Criteria
          */
         private ?string $after = null,
         private CountMode $countMode = CountMode::None,
-    ) {
-    }
+    ) {}
 
     public function filterBy(string $field, string|int|float|bool $value): void
     {

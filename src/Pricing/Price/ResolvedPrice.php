@@ -32,8 +32,7 @@ final readonly class ResolvedPrice
         public ?Money $originalGross = null,
         /** When a validity window applies, so the API can expose a countdown. */
         public ?\DateTimeImmutable $validUntil = null,
-    ) {
-    }
+    ) {}
 
     public function isDiscounted(): bool
     {

@@ -9,6 +9,5 @@ final readonly class Sorting
     public function __construct(
         public string $field,
         public SortDirection $direction = SortDirection::Ascending,
-    ) {
-    }
+    ) {}
 }

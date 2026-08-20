@@ -24,8 +24,7 @@ final class OrderedPipeline implements Pipeline
         private readonly iterable $hooks,
         private readonly HookOrderResolver $orderResolver,
         private readonly HookActivation $activation,
-    ) {
-    }
+    ) {}
 
     public function run(PipelineStage $stage, PipelineContext $context): void
     {
@@ -52,7 +51,7 @@ final class OrderedPipeline implements Pipeline
         return $this->orderedByStage[$stage->value] ??= $this->orderResolver->order(
             \array_values(\array_filter(
                 \is_array($this->hooks) ? $this->hooks : \iterator_to_array($this->hooks, preserve_keys: false),
-                static fn (PipelineHook $hook): bool => $hook->stage() === $stage,
+                static fn(PipelineHook $hook): bool => $hook->stage() === $stage,
             )),
         );
     }

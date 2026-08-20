@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Kept as Flex generates it, for tooling that looks for it. NOT what the production
 // image preloads: it early-returns for the cli/phpdbg/embed SAPIs, and FrankenPHP's
 // preloading pass counts as one, so going through it preloads almost nothing.

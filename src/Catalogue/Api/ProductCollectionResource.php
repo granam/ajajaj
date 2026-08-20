@@ -41,6 +41,5 @@ final readonly class ProductCollectionResource
          * where the relation says nothing. Algolia's `exhaustive` flags are this shape.
          */
         public ?bool $totalIsExact = null,
-    ) {
-    }
+    ) {}
 }

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Translation;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\Exception\NoTranslation;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
+use Ajajaj\Tests\FixedClock;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;

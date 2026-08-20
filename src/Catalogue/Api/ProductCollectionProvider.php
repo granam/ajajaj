@@ -6,12 +6,12 @@ namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
-use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
-use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
+use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
 use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
+use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\InvalidCursor;
@@ -66,8 +66,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private RequestStack $requestStack,
         private string $defaultLocale,
         private string $defaultCurrency,
-    ) {
-    }
+    ) {}
 
     public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ProductCollectionResource
     {

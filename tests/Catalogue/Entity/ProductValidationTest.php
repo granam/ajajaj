@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Entity;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Tests\FixedClock;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

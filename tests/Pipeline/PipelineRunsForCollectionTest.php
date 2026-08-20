@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Pipeline;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pipeline\PipelineContext;
+use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;

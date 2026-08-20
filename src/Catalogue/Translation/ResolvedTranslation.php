@@ -22,8 +22,7 @@ final readonly class ResolvedTranslation
         public string $requestedLocale,
         /** The locale that actually supplied the text. */
         public string $actualLocale,
-    ) {
-    }
+    ) {}
 
     public function isFallback(): bool
     {

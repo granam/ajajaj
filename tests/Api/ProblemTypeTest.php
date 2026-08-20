@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Tests\FixedClock;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -149,7 +149,7 @@ final class ProblemTypeTest extends WebTestCase
         self::assertSame(
             ['nonsense', 'alsoWrong'],
             \array_map(
-                static fn (array $each): string => $each['metadata']['given']['parameter'],
+                static fn(array $each): string => $each['metadata']['given']['parameter'],
                 $problem['errors'],
             ),
         );
@@ -313,7 +313,7 @@ final class ProblemTypeTest extends WebTestCase
         self::assertCount(3, $problem['errors']);
 
         $parameters = \array_map(
-            static fn (array $each): string => $each['metadata']['given']['parameter'],
+            static fn(array $each): string => $each['metadata']['given']['parameter'],
             $problem['errors'],
         );
 

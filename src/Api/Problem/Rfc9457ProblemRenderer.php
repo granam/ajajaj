@@ -68,7 +68,7 @@ final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
         // because the envelope's own type can only name one of several distinct failures.
         if ($exception instanceof MultipleProblems) {
             $body['errors'] = \array_map(
-                fn (array $each): array => [
+                fn(array $each): array => [
                     'type' => $this->typeUri($each['problem']->type),
                     'title' => $each['problem']->title,
                     'status' => $each['problem']->status,

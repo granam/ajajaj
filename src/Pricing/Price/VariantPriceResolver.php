@@ -25,8 +25,7 @@ final readonly class VariantPriceResolver implements PriceResolver
     public function __construct(
         private string $defaultCurrency,
         private float $taxRate,
-    ) {
-    }
+    ) {}
 
     public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
     {

@@ -31,8 +31,7 @@ final readonly class SequenceCodeGenerator implements CodeGenerator
         private Connection $connection,
         /** Zero-padded width, so codes sort lexically as well as numerically. */
         private int $width = 6,
-    ) {
-    }
+    ) {}
 
     public function generate(string $prefix): string
     {

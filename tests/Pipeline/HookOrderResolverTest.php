@@ -19,7 +19,7 @@ final class HookOrderResolverTest extends TestCase
      */
     private function hook(string $name, array $after = [], array $before = []): PipelineHook
     {
-        return new class($name, $after, $before) implements PipelineHook {
+        return new class ($name, $after, $before) implements PipelineHook {
             /**
              * @param list<string> $after
              * @param list<string> $before
@@ -28,8 +28,7 @@ final class HookOrderResolverTest extends TestCase
                 private string $name,
                 private array $after,
                 private array $before,
-            ) {
-            }
+            ) {}
 
             public function stage(): PipelineStage
             {
@@ -56,9 +55,7 @@ final class HookOrderResolverTest extends TestCase
                 return true;
             }
 
-            public function handle(PipelineContext $context): void
-            {
-            }
+            public function handle(PipelineContext $context): void {}
         };
     }
 
@@ -70,7 +67,7 @@ final class HookOrderResolverTest extends TestCase
     private function orderedNames(array $hooks): array
     {
         return \array_map(
-            static fn (PipelineHook $hook): string => $hook->name(),
+            static fn(PipelineHook $hook): string => $hook->name(),
             (new HookOrderResolver())->order($hooks),
         );
     }

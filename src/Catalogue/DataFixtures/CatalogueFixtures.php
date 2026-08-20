@@ -21,8 +21,7 @@ final class CatalogueFixtures extends Fixture implements DependentFixtureInterfa
 {
     public function __construct(
         private readonly ClockInterface $clock,
-    ) {
-    }
+    ) {}
 
     /**
      * @return list<class-string>

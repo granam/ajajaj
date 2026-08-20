@@ -24,8 +24,7 @@ final class ApiEntrypointController
 {
     public function __construct(
         private readonly ApiVersionNegotiator $versionNegotiator,
-    ) {
-    }
+    ) {}
 
     #[Route('/', name: 'api_entrypoint', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
@@ -37,7 +36,7 @@ final class ApiEntrypointController
             'version' => $version->value,
             'media_type' => $version->mediaType(),
             'supported_versions' => \array_map(
-                static fn (ApiVersion $supported): string => $supported->mediaType(),
+                static fn(ApiVersion $supported): string => $supported->mediaType(),
                 ApiVersion::cases(),
             ),
             'resources' => new \stdClass(),

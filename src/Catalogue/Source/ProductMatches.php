@@ -28,8 +28,7 @@ final readonly class ProductMatches implements \IteratorAggregate, \Countable
         public ?string $nextAfter = null,
         public ?int $total = null,
         public ?bool $totalIsExact = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @return list<string>

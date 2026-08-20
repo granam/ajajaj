@@ -29,8 +29,7 @@ final readonly class PriceContext
          * and a backdated invoice both need a price that is not the current one.
          */
         public ?\DateTimeImmutable $at = null,
-    ) {
-    }
+    ) {}
 
     public function withCurrency(string $currency): self
     {

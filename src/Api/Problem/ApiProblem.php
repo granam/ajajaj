@@ -30,6 +30,5 @@ final readonly class ApiProblem
         public string $title,
         public int $status,
         public ?ProblemMetadata $metadata = null,
-    ) {
-    }
+    ) {}
 }

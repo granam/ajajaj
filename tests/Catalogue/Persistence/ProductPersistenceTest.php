@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Persistence;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\Factory\ProductFactory;
+use Ajajaj\Tests\FixedClock;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;

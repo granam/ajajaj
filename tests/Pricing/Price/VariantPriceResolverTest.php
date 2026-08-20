@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Pricing\Price;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceBasis;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\VariantPriceResolver;
+use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 

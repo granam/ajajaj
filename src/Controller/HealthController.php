@@ -30,8 +30,7 @@ final class HealthController
 {
     public function __construct(
         private readonly KernelInterface $kernel,
-    ) {
-    }
+    ) {}
 
     #[Route('/health', name: 'health', methods: ['GET'])]
     public function __invoke(): JsonResponse

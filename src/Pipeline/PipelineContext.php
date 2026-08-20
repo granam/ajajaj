@@ -32,8 +32,7 @@ final class PipelineContext
         public readonly Criteria $criteria,
         public readonly string $locale,
         public readonly string $currency,
-    ) {
-    }
+    ) {}
 
     public function matches(): ProductMatches
     {

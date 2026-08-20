@@ -6,7 +6,6 @@ namespace Ajajaj\Api;
 
 use Ajajaj\Api\Problem\ProblemRenderer;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -27,8 +26,7 @@ final class JsonExceptionListener
     public function __construct(
         private readonly ProblemRenderer $renderer,
         private readonly bool $debug,
-    ) {
-    }
+    ) {}
 
     public function __invoke(ExceptionEvent $event): void
     {

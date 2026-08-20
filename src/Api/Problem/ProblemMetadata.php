@@ -56,8 +56,7 @@ final readonly class ProblemMetadata
         public array $given = [],
         public array $expected = [],
         public array $extra = [],
-    ) {
-    }
+    ) {}
 
     /**
      * A problem about a query parameter, which is most of them.
@@ -69,7 +68,7 @@ final readonly class ProblemMetadata
         return new self(
             given: \array_filter(
                 ['parameter' => $parameter, 'value' => $value],
-                static fn (mixed $member): bool => $member !== null,
+                static fn(mixed $member): bool => $member !== null,
             ),
             expected: $expected,
         );
@@ -99,6 +98,6 @@ final readonly class ProblemMetadata
         return \array_filter([
             'given' => $this->given,
             'expected' => $this->expected,
-        ] + $this->extra, static fn (mixed $member): bool => $member !== [] && $member !== null);
+        ] + $this->extra, static fn(mixed $member): bool => $member !== [] && $member !== null);
     }
 }

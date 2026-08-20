@@ -30,8 +30,7 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
     public function __construct(
         private OpenApiFactoryInterface $decorated,
         private iterable $problemTypeDocumentation = [],
-    ) {
-    }
+    ) {}
 
     public function __invoke(array $context = []): OpenApi
     {

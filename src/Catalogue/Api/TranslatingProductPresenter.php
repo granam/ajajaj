@@ -29,8 +29,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
         private TranslationResolver $translationResolver,
         private PriceResolver $priceResolver,
         private AvailabilityResolver $availabilityResolver,
-    ) {
-    }
+    ) {}
 
     public function present(array $products, string $locale, string $currency): array
     {
@@ -45,7 +44,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
             // here the lookup below would silently see nothing, and a lazy resolver would
             // also throw PriceNotAvailable outside this try — as a 500 rather than a 406.
             $prices = \iterator_to_array($this->priceResolver->resolveMany(
-                \array_map(static fn (Product $product) => $product->getDefaultVariant(), $products),
+                \array_map(static fn(Product $product) => $product->getDefaultVariant(), $products),
                 $priceContext,
             ));
         } catch (PriceNotAvailable $noPrice) {
@@ -59,7 +58,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
         // Resolved for the page in one call, for the same reason as prices: per product it
         // is N+1 against whatever the ledger becomes once quantities land.
         $availabilities = \iterator_to_array($this->availabilityResolver->resolveMany(
-            \array_map(static fn (Product $product) => $product->getDefaultVariant(), $products),
+            \array_map(static fn(Product $product) => $product->getDefaultVariant(), $products),
         ));
 
         $resources = [];

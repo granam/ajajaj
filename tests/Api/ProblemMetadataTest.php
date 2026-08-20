@@ -29,7 +29,7 @@ final class ProblemMetadataTest extends TestCase
      */
     private function render(?ProblemMetadata $metadata): array
     {
-        $exception = new class($metadata) extends BadRequestHttpException implements ProvidesApiProblem {
+        $exception = new class ($metadata) extends BadRequestHttpException implements ProvidesApiProblem {
             public function __construct(private readonly ?ProblemMetadata $metadata)
             {
                 parent::__construct('Something is wrong.');

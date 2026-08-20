@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use ApiPlatform\Metadata\Operation as OperationMetadata;
-use ApiPlatform\State\ProviderInterface;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
-use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
 use Ajajaj\Stock\Availability\AvailabilityResolver;
+use ApiPlatform\Metadata\Operation as OperationMetadata;
+use ApiPlatform\State\ProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -43,8 +43,7 @@ final readonly class ProductProvider implements ProviderInterface
         private RequestStack $requestStack,
         private string $defaultLocale,
         private string $defaultCurrency,
-    ) {
-    }
+    ) {}
 
     public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ?ProductResource
     {

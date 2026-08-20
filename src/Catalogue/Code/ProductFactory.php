@@ -24,8 +24,7 @@ final readonly class ProductFactory
     public function __construct(
         private CodeGenerator $codeGenerator,
         private ClockInterface $clock,
-    ) {
-    }
+    ) {}
 
     /**
      * @param string|null $code an existing identifier from an ERP, a supplier feed or the

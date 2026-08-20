@@ -47,8 +47,7 @@ final readonly class DoctrineProductSource implements ProductSource
 
     public function __construct(
         private EntityManagerInterface $entityManager,
-    ) {
-    }
+    ) {}
 
     public function matching(Criteria $criteria): ProductMatches
     {
@@ -91,7 +90,7 @@ final readonly class DoctrineProductSource implements ProductSource
         $total = $this->countIfAsked($criteria);
 
         return new ProductMatches(
-            ids: \array_map(static fn (array $row): string => (string) $row['id'], $rows),
+            ids: \array_map(static fn(array $row): string => (string) $row['id'], $rows),
             nextAfter: $hasMore && $rows !== [] ? $this->encodeCursor(\end($rows), $sorting) : null,
             total: $total,
             // Always exact when there is a total at all, because this implementation runs a

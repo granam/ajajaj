@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Stock\Availability;
 
-use Ajajaj\Tests\FixedClock;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Stock\Availability\FlagAvailabilityResolver;
+use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
