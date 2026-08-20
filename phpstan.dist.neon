@@ -9,6 +9,7 @@ parameters:
     # lowering this number.
     level: 9
     paths:
+        - bin
         - src
         - tests
 

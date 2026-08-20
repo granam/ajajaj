@@ -148,6 +148,32 @@ The trap it introduces, learned in those projects: schema an SQL migration adds 
 declare — an index, most often — is proposed for dropping on the next diff and fails the check.
 Declare it on the entity too.
 
+**`make check-empty-migrations` guards the other direction**, and also runs in `make ci`: a
+committed migration that runs no SQL. The two find different failures and neither finds the other's
+— one is an entity change with no migration, the other a migration with no change.
+
+It matters because `make migrations-diff` writes a file whose name has to be changed by hand, so one
+committed before it was filled in — or emptied later by a bad merge — records itself as executed and
+is then skipped forever, on every database that saw it. Nextras refuses to run an empty migration at
+all (`SqlHandler::execute()` throws "… is empty"), so without this the failure lands on the first
+deploy that reaches the file instead of on the pull request.
+
+**"Empty" means what the runner means by it, which is not "zero bytes".** A file of nothing but
+comments is empty; a comment above a real statement is not — and this project writes migrations with
+long comment headers, so a size or line-count check would be wrong in both directions.
+`bin/list-empty-migrations.php` therefore reuses the `$space` pattern from Nextras'
+`BaseDriver::loadFile()` verbatim rather than inventing a second definition, and a file consisting
+only of that runs no query. Verified against the runner: a comment-only migration is flagged by this
+check *and* rejected by `migrations:reset`, and the comment-headed real migration in
+`migrations/structures/` passes both.
+
+It reads files and nothing else — no database, no container — which is why it is a separate target
+rather than another line in `check-missing-migrations`.
+
+Ported from another Symfony project, the only one of the author's projects compared that checks
+this direction. Its implementation does not transfer: that project is on Doctrine Migrations, so it
+reflects a `Version*.php` class and inspects the body of `up()`. Only the idea carries over.
+
 ## API Platform: providers and DTOs, not entity-as-resource
 
 API Platform 4 handles routing, content negotiation, serialization and OpenAPI. It does **not** drive

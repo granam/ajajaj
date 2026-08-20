@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations ci init-test clean-cache prod-cache
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations ci init-test clean-cache prod-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -103,7 +103,7 @@ test:
 # Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
 # containers and rebuilding the image, so a green run means the code is good rather than
 # that some cached artefact still happens to fit it.
-ci: clean-cache build init-test test static check-missing-migrations prod-cache
+ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations prod-cache
 
 # Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
 # fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
@@ -144,6 +144,11 @@ migrations-diff:
 check-missing-migrations:
 	./bin/sf --env=test doctrine:database:create --if-not-exists
 	./bin/docker-bash bin/check-missing-migrations.sh
+
+# The other direction: a committed migration that runs no SQL. Needs no database, so it
+# is not grouped with the check above — it reads the files and nothing else.
+check-empty-migrations:
+	./bin/docker-bash bin/check-empty-migrations.sh
 
 # Purges and reloads the development catalogue. The fixtures bundle is registered for
 # dev and test only, so this command does not exist in prod — the guard is the bundle's
