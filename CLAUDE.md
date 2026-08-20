@@ -80,6 +80,7 @@ evidence, and the evidence is cited there.
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
 | Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
 | Scope belongs to the **role assignment**, not the permission | [docs/auth.md](docs/auth.md) |
+| A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
 
 ## Symfony: LTS only
 

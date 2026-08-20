@@ -25,16 +25,41 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	git \
 	&& rm -rf /var/lib/apt/lists/*
 
+# intl, opcache, pdo_pgsql and zip ship inside the PHP source tree (/usr/src/php/ext)
+# and are compiled from it, so they never contact a registry and track whatever PHP the
+# base image carries. A version on them would pin nothing, so none is written.
+#
+# @composer is a phar download, pinned so a rebuild gets the Composer the last one had.
 RUN set -eux; \
 	install-php-extensions \
-		@composer \
-		apcu \
+		@composer-2.10.2 \
 		intl \
 		opcache \
 		pdo_pgsql \
-		redis \
 		zip \
 	;
+
+# apcu and redis are the two extensions here that PECL actually serves, so they are the
+# two exposed to a PECL outage — which has stopped every rebuild of this project once
+# already. See frankenphp/install-pecl-extension.sh for why a pinned version alone does
+# not remove that exposure and a second source does.
+COPY --link frankenphp/install-pecl-extension.sh /usr/local/bin/install-pecl-extension
+RUN chmod +x /usr/local/bin/install-pecl-extension
+
+RUN set -eux; \
+	install-pecl-extension apcu \
+		https://pecl.php.net/get/apcu-5.1.28.tgz \
+		ca9c1820810a168786f8048a4c3f8c9e3fd941407ad1553259fb2e30b5f057bf \
+		https://github.com/krakjoe/apcu/archive/refs/tags/v5.1.28.tar.gz \
+		0e60ba9d0fa4021c57a70c071f3d8f71de236275d084e560d5959fec4edd8c32; \
+	install-pecl-extension redis \
+		https://pecl.php.net/get/redis-6.3.0.tgz \
+		0d5141f634bd1db6c1ddcda053d25ecf2c4fc1c395430d534fd3f8d51dd7f0b5 \
+		https://github.com/phpredis/phpredis/archive/refs/tags/6.3.0.tar.gz \
+		cb8f81df1a275599e4f8ddcfec7e1f65ed1953e6f5673649149fd680ebff4cad \
+		liblzf \
+		https://github.com/nemequ/liblzf/archive/fb25820c3c0aeafd127956ae6c115063b47e459a.tar.gz \
+		8e425b5bf7a569543e29cb4a16a913445d80c4efe83b371760ca798ca9b819ed
 
 # https://getcomposer.org/doc/03-cli.md#composer-allow-superuser
 ENV COMPOSER_ALLOW_SUPERUSER=1
@@ -131,9 +156,11 @@ RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 ARG WITH_XDEBUG=1
 RUN set -eux; \
 	if [ "$WITH_XDEBUG" = "1" ]; then \
-		install-php-extensions \
-			xdebug \
-		; \
+		install-pecl-extension xdebug \
+			https://pecl.php.net/get/xdebug-3.5.3.tgz \
+			f073de91bea046106abf4d6071c963ea71e58571df6ce58948ceca89d121cb2d \
+			https://xdebug.org/files/xdebug-3.5.3.tgz \
+			f073de91bea046106abf4d6071c963ea71e58571df6ce58948ceca89d121cb2d; \
 	fi
 
 # Development runs as a user whose UID/GID match the host's, so files written through
