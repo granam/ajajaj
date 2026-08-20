@@ -40,7 +40,7 @@ init:
 	@make var
 
 # WITH_XDEBUG=0 skips the step debugger, which CI has no use for and which costs ~22s
-# per build because its layer sits after the source COPY and never caches.
+# to compile. Kept for a cold cache — a fresh runner, or a change to the layers below it.
 WITH_XDEBUG ?= 1
 export WITH_XDEBUG
 

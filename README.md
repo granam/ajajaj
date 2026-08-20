@@ -129,17 +129,34 @@ on purpose: a developer workstation here typically already runs several other pr
 the obvious ports (5432, 6379, 8080, 9200) are usually taken. Nothing in the tracked compose file
 binds a host port, so two stacks never fight over one.
 
-### Container layout: production is the base, development extends it
+### Container layout: one shared base, two siblings that cannot drift
 
 ```
-dunglas/frankenphp  →  frankenphp_prod  →  frankenphp_dev
+                                   ┌→  frankenphp_dev
+dunglas/frankenphp  →  frankenphp_base
+                                   └→  frankenphp_prod
 ```
 
-Deployment is a built image, so **production is the base stage and development is derived from
-it**. Every layer a production request touches is therefore also exercised in development; the
-dev image differs only by what it *adds*, never by what it replaces. The usual arrangement — a
-shared base with dev and prod as siblings — lets the two drift apart in exactly the layers that
-are hardest to test.
+**`frankenphp_base` carries every layer a production request touches** — the extensions, the ini
+files, the entrypoint and Caddyfiles, the vendor install — and both images are built from it. So
+the dev image still differs from prod only by what it *adds*, never by what it replaces, which is
+the property that matters: development exercises the production layers rather than a parallel set
+of its own.
+
+Development used to be derived from prod itself, to guarantee that. It does not need to be, and
+the guarantee survives the split because **the only thing `frankenphp_prod` adds below the base is
+the application source** — which the dev container gets from a bind mount over `/app` anyway, so
+the baked copy was shadowed and unused there.
+
+What the split buys is cache. A Docker layer invalidates every layer built on it, so while dev
+descended from that source copy, every commit rebuilt the whole dev stage — a ~22s Xdebug compile
+included — for steps that never read a source file. Branching before the copy, a source change
+rebuilds nothing in dev at all.
+
+The stage *order* in the Dockerfile is load-bearing for the same reason: the legacy builder
+(`DOCKER_BUILDKIT=0`, which the Makefile sets) builds every stage it reaches rather than only the
+one `--target` names, so `frankenphp_prod` comes last — otherwise every `make build` would also
+pay for a prod cache warmup it then throws away.
 
 `make build` builds dev, `make build-prod` builds prod, and `make run-prod` runs the production
 image against the dev stack's backing services so it can be exercised locally.
@@ -205,8 +222,9 @@ requests), re-enables assertions (`zend.assertions=1`, `assert.exception=1`) so 
 is loud where that is useful, and switches the inherited production settings back off —
 `validate_timestamps=1`, no preloading, no worker mode — because all three would otherwise serve a
 stale copy of a file you just edited. The mechanism is ini load order: `30-app.dev.ini` sorts after
-`20-app.prod.ini`, so the dev image reads both and the later one wins. The dev image still contains
-the baked-in source from the prod stage; the bind mount simply shadows it.
+`20-app.prod.ini`, which the base stage installs, so the dev image reads both and the later one
+wins. It carries no application source of its own; the bind mount over `/app` is where the code
+comes from.
 
 `.dockerignore` matters more than it looks: Docker does not read `.gitignore`, so without it every
 build copies `.git` and whatever scratch files are sitting in `var/` straight into the image.

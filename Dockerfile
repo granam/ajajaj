@@ -3,9 +3,11 @@
 # when every layer is cached locally. Nothing here needs a newer frontend than the one
 # built into BuildKit.
 
-# Production is the base image; development extends it. Every stage a request is
-# served from in production is therefore also exercised in development — the dev
-# image differs from prod only by what it adds on top, never by what it replaces.
+# Three stages, and both the shape and the order matter: frankenphp_base carries
+# everything a request is served from — extensions, ini files, entrypoint, vendors —
+# and frankenphp_dev and frankenphp_prod are siblings built from it, in that order. So
+# the dev image still differs from prod only by what it adds, never by what it replaces,
+# while neither sibling can invalidate the other's layers or make the other's work.
 #
 #   make build       -> ajajaj-app:dev  (target frankenphp_dev)
 #   make build-prod  -> ajajaj-app:prod (target frankenphp_prod)
@@ -13,7 +15,7 @@
 FROM dunglas/frankenphp:1-php8.4 AS frankenphp_upstream
 
 
-FROM frankenphp_upstream AS frankenphp_prod
+FROM frankenphp_upstream AS frankenphp_base
 
 WORKDIR /app
 
@@ -103,42 +105,18 @@ COPY --link composer.* symfony.* ./
 RUN set -eux; \
 	composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress
 
-COPY --link . ./
-
-# Warmed here, never at boot: a container that has to build its own cache starts
-# slow, and a replica that fails to build it starts broken. cache:warmup writes the
-# compiled container into APP_BUILD_DIR, leaving var/ for what changes at runtime.
-RUN set -eux; \
-	rm -Rf frankenphp/; \
-	mkdir -p var/cache var/log "$APP_BUILD_DIR"; \
-	composer dump-autoload --classmap-authoritative --no-dev; \
-	composer dump-env prod; \
-	composer run-script --no-dev post-install-cmd; \
-	bin/console cache:warmup; \
-	chmod +x bin/console; \
-	sync;
-
-# The two halves of Symfony's cache, deliberately kept apart:
-#
-#   /app/build  read-only  compiled container, warmed above, opcached, in the image
-#   /app/var    writable   cache pools, logs, sessions — a volume, never opcached
-#
-# Symfony's kernel reference is explicit that cache_dir "must be writable at runtime",
-# and framework-bundle puts the filesystem pools at %kernel.cache_dir%/pools/{system,app}.
-# With the default getBuildDir() (which just returns getCacheDir()) the compiled
-# container would sit in that same writable directory. Kernel::getBuildDir() reads
-# APP_BUILD_DIR to split them.
-#
-# That split is what keeps opcache.validate_timestamps=0 honest: everything opcache
-# caches is genuinely immutable, and everything mutable lives on the volume below.
-VOLUME /app/var
+# The shared stage ends here, and it ends before the source is copied — that is what
+# keeps development cached. A layer invalidates every layer built on it, so while dev
+# descended from the source copy it rebuilt its whole self on every commit, a ~22s
+# Xdebug compile included, for steps that never read a source file.
 
 
-FROM frankenphp_prod AS frankenphp_dev
+FROM frankenphp_base AS frankenphp_dev
 
-# The source is bind-mounted over /app in development, so the copy baked into the
-# prod stage above is shadowed. It stays in the image deliberately: it keeps the
-# two images one lineage rather than two, and costs only layer size locally.
+# Built from the base rather than from prod, so the source is never baked in — it
+# arrives through the bind mount over /app anyway, which shadowed the prod copy and
+# made it dead weight in this image. The two images still share one lineage: every
+# layer prod serves a request from is a layer this stage also has.
 
 ENV APP_ENV=dev
 ENV APP_DEBUG=1
@@ -157,9 +135,10 @@ ENV CADDY_STORAGE_CLEAN="storage_clean_interval off"
 
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
-# Skippable because CI has no use for a step debugger, and compiling it costs ~22s on
-# every run: the layer sits after the source COPY, so it is rebuilt for every commit
-# rather than cached. Default 1, so a developer gets Xdebug without asking.
+# Skippable because CI has no use for a step debugger and compiling it costs ~22s.
+# It caches across commits now that this stage branches before the source copy, so the
+# flag only pays on a build that misses the cache anyway. Default 1, so a developer
+# gets Xdebug without asking.
 ARG WITH_XDEBUG=1
 RUN set -eux; \
 	if [ "$WITH_XDEBUG" = "1" ]; then \
@@ -205,8 +184,46 @@ USER $USER_ID:$GROUP_ID
 # switched back on for development.
 COPY --link frankenphp/conf.d/30-app.dev.ini $PHP_INI_DIR/app.conf.d/
 
-# VOLUME /app/var is inherited from the prod stage. It is not repeated — and not
-# wanted locally, where var/ arrives through the bind mount so that logs and the
-# profiler cache stay readable from the host.
+# No VOLUME /app/var here, and none inherited: it is declared in the prod stage, which
+# this one no longer descends from. Not wanted locally either, where var/ arrives
+# through the bind mount so that logs and the profiler cache stay readable from the host.
 
 CMD [ "frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--watch" ]
+
+
+# Last on purpose, and this is the only stage that reads the application source.
+# The legacy builder (DOCKER_BUILDKIT=0, which the Makefile sets) executes every stage
+# it reaches rather than only the one --target names, so a stage placed before the dev
+# one is built by `make build` too: with prod first, every dev build paid for a prod
+# cache warmup it then discarded. Ordered last, the builder stops before it.
+FROM frankenphp_base AS frankenphp_prod
+
+COPY --link . ./
+
+# Warmed here, never at boot: a container that has to build its own cache starts
+# slow, and a replica that fails to build it starts broken. cache:warmup writes the
+# compiled container into APP_BUILD_DIR, leaving var/ for what changes at runtime.
+RUN set -eux; \
+	rm -Rf frankenphp/; \
+	mkdir -p var/cache var/log "$APP_BUILD_DIR"; \
+	composer dump-autoload --classmap-authoritative --no-dev; \
+	composer dump-env prod; \
+	composer run-script --no-dev post-install-cmd; \
+	bin/console cache:warmup; \
+	chmod +x bin/console; \
+	sync;
+
+# The two halves of Symfony's cache, deliberately kept apart:
+#
+#   /app/build  read-only  compiled container, warmed above, opcached, in the image
+#   /app/var    writable   cache pools, logs, sessions — a volume, never opcached
+#
+# Symfony's kernel reference is explicit that cache_dir "must be writable at runtime",
+# and framework-bundle puts the filesystem pools at %kernel.cache_dir%/pools/{system,app}.
+# With the default getBuildDir() (which just returns getCacheDir()) the compiled
+# container would sit in that same writable directory. Kernel::getBuildDir() reads
+# APP_BUILD_DIR to split them.
+#
+# That split is what keeps opcache.validate_timestamps=0 honest: everything opcache
+# caches is genuinely immutable, and everything mutable lives on the volume below.
+VOLUME /app/var
