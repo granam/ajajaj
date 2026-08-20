@@ -31,6 +31,15 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
         resource: '../src/'
+        exclude:
+            # Rector ships its own unprefixed copy of nikic/php-parser. Reflecting a rule
+            # class here would autoload it at container-compile time, so `PhpParser\...`
+            # resolves to Rector's copy and Symfony bakes that absolute path into the
+            # compiled container — then a request fatals with "Cannot declare interface
+            # PhpParser\NodeVisitor, because the name is already in use". Nothing lives
+            # under src/Rector/ yet; the exclusion is here so that adding the first custom
+            # rule does not break the container.
+            - '../src/Rector/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
