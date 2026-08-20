@@ -85,7 +85,7 @@ final readonly class DoctrineProductSource implements ProductSource
             ->getArrayResult();
 
         $hasMore = \count($rows) > $criteria->limit();
-        $rows = \array_slice($rows, 0, $criteria->limit());
+        $rows = \array_values(\array_slice($rows, 0, $criteria->limit()));
 
         $total = $this->countIfAsked($criteria);
 

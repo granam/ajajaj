@@ -23,7 +23,6 @@ use Ajajaj\Pricing\Exception\PriceNotAvailable;
 final readonly class VariantPriceResolver implements PriceResolver
 {
     public function __construct(
-        private string $defaultCurrency,
         private float $taxRate,
     ) {}
 

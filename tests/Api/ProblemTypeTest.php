@@ -8,6 +8,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -44,7 +45,7 @@ final class ProblemTypeTest extends WebTestCase
     {
         $this->client->request('GET', $uri);
 
-        return \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        return ResponseBody::json($this->client->getResponse());
     }
 
     #[Test]
@@ -362,7 +363,7 @@ final class ProblemTypeTest extends WebTestCase
     public function every_error_publishes_metadata_even_when_it_has_none(): void
     {
         $this->client->request('GET', '/no-such-route');
-        $body = $this->client->getResponse()->getContent();
+        $body = ResponseBody::of($this->client->getResponse());
 
         self::assertStringContainsString('"metadata":{}', $body);
     }

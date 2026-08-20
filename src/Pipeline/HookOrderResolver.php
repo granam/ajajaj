@@ -83,6 +83,7 @@ final class HookOrderResolver
      * @param array<string, PipelineHook>  $byName
      * @param array<string, string>        $state
      * @param list<PipelineHook>           $ordered
+     * @param list<string>                 $path
      */
     private function visit(
         string $name,
@@ -97,7 +98,12 @@ final class HookOrderResolver
         }
 
         if (($state[$name] ?? null) === 'visiting') {
-            $cycle = \array_slice($path, \array_search($name, $path, strict: true));
+            // $name is in $path: 'visiting' is set on entry and cleared on exit, so a
+            // name in that state is one this recursion is still inside.
+            $cycleStart = \array_search($name, $path, strict: true);
+            \assert(\is_int($cycleStart));
+
+            $cycle = \array_slice($path, $cycleStart);
             $cycle[] = $name;
 
             throw new \LogicException(\sprintf(

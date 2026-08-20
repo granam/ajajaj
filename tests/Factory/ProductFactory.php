@@ -46,7 +46,10 @@ final class ProductFactory extends PersistentObjectFactory
     protected function initialize(): static
     {
         return $this->afterInstantiate(function (Product $product): void {
-            $name = self::faker()->words(3, true);
+            $words = self::faker()->words(3);
+            \assert(\is_array($words));
+
+            $name = \implode(' ', $words);
 
             $product->translate(
                 'cs',

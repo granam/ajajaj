@@ -45,7 +45,11 @@ final readonly class ProductProvider implements ProviderInterface
         private string $defaultCurrency,
     ) {}
 
-    public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ?ProductResource
+    /**
+     * Never null, though the interface permits it: a product that is not found is a
+     * problem this endpoint reports, not an empty answer it returns.
+     */
+    public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ProductResource
     {
         // Before the lookup: a request naming a parameter this endpoint does not accept is
         // malformed whether or not the product exists, and answering 404 first would tell a

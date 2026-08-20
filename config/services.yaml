@@ -67,7 +67,6 @@ services:
     ajajaj.pricing.price_resolver:
         class: Ajajaj\Pricing\Price\VariantPriceResolver
         arguments:
-            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
             $taxRate: '%env(float:AJAJAJ_DEFAULT_TAX_RATE)%'
     Ajajaj\Pricing\Price\PriceResolver:
         alias: ajajaj.pricing.price_resolver

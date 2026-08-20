@@ -10,6 +10,7 @@ use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
+use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -79,7 +80,7 @@ final class PipelineRunsForCollectionTest extends WebTestCase
 
         $client->request('GET', '/products');
 
-        $page = \json_decode($client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $page = ResponseBody::json($client->getResponse());
 
         self::assertSame(['1002'], \array_column($page['products'], 'code'));
     }

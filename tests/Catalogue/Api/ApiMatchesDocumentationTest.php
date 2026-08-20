@@ -9,6 +9,7 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -55,7 +56,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     {
         $this->client->request('GET', '/docs.json');
 
-        return $this->client->getResponse()->getContent();
+        return ResponseBody::of($this->client->getResponse());
     }
 
     private function validateResponseAgainstSpec(string $method, string $path, Response $response): void
@@ -87,11 +88,13 @@ final class ApiMatchesDocumentationTest extends WebTestCase
                 \strtoupper($method),
                 $path,
                 \implode("\n  ", $reasons),
-                $response->getContent(),
+                ResponseBody::of($response),
             ));
         }
 
-        self::assertTrue(true, 'The response matched the published schema.');
+        // The validator reports a mismatch by throwing, so reaching this line is the pass.
+        // Counted explicitly, because a test that asserts nothing is reported as risky.
+        self::addToAssertionCount(1);
     }
 
     #[Test]

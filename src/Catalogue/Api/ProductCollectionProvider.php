@@ -110,11 +110,38 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $this->pipeline->run(PipelineStage::Render, $pipelineContext);
 
         return new ProductCollectionResource(
-            products: \array_values($pipelineContext->resources()),
+            products: $this->productResources($pipelineContext->resources()),
             next: $matches->nextAfter,
             total: $matches->total,
             totalIsExact: $matches->totalIsExact,
         );
+    }
+
+    /**
+     * The pipeline carries resources as `list<object>` because a Render hook may replace
+     * them with anything it likes. This endpoint publishes a product collection, so what
+     * comes back out has to be checked rather than assumed — a hook substituting some
+     * other resource is a wiring mistake, and one that would otherwise surface as a
+     * serialization error a long way from its cause.
+     *
+     * @param list<object> $resources
+     *
+     * @return list<ProductResource>
+     */
+    private function productResources(array $resources): array
+    {
+        foreach ($resources as $resource) {
+            if (!$resource instanceof ProductResource) {
+                throw new \LogicException(\sprintf(
+                    'The Render stage produced %s; this endpoint publishes %s.',
+                    \get_debug_type($resource),
+                    ProductResource::class,
+                ));
+            }
+        }
+
+        /** @var list<ProductResource> $resources */
+        return $resources;
     }
 
     /**
@@ -250,6 +277,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         if ($problems !== []) {
             throw new MultipleProblems($problems);
+        }
+
+        // Both are non-null here: a value that failed tryFrom() added a problem above, and
+        // no problem reaches this line unthrown. Stated as a guard rather than an
+        // assertion so the impossible case has a defined outcome instead of being
+        // stripped with assertions off.
+        if ($countMode === null || $direction === null) {
+            throw new \LogicException('An unparseable parameter must have been reported as a problem.');
         }
 
         $criteria = new Criteria(

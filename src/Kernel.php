@@ -12,14 +12,6 @@ class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * @return list<string> An array of allowed values for APP_ENV
-     */
-    private function getAllowedEnvs(): array
-    {
-        return ['prod', 'dev', 'test'];
-    }
-
-    /**
      * Read-only build artefacts: the compiled container, routing and metadata caches.
      * Baked into the production image and never written at runtime, which is what
      * lets opcache cache them under validate_timestamps=0.

@@ -8,6 +8,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -43,13 +44,15 @@ final class ProductEndpointTest extends WebTestCase
     }
 
     /**
+     * @param array<string, string> $server
+     *
      * @return array<string, mixed>
      */
     private function get(string $uri, array $server = []): array
     {
         $this->client->request('GET', $uri, server: $server);
 
-        return \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        return ResponseBody::json($this->client->getResponse());
     }
 
     #[Test]
@@ -146,7 +149,7 @@ final class ProductEndpointTest extends WebTestCase
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
 
-        $documentation = \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $documentation = ResponseBody::json($this->client->getResponse());
 
         self::assertArrayHasKey('/products/{code}', $documentation['paths']);
         self::assertArrayHasKey('Product', $documentation['components']['schemas']);
@@ -163,7 +166,7 @@ final class ProductEndpointTest extends WebTestCase
     {
         $this->client->request('GET', '/docs.json');
 
-        $operation = \json_decode($this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)
+        $operation = ResponseBody::json($this->client->getResponse())
             ['paths']['/products/{code}']['get'];
 
         $parameters = \array_column($operation['parameters'], 'in', 'name');

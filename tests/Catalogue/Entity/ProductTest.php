@@ -49,10 +49,16 @@ final class ProductTest extends TestCase
         $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
         $product->translate('pl', 'Krem kolagenowy', 'krem-kolagenowy');
 
-        self::assertSame('Kolagenový krém', $product->getTranslation('cs')?->getName());
-        self::assertSame('Krem kolagenowy', $product->getTranslation('pl')?->getName());
-        self::assertSame('Popis.', $product->getTranslation('cs')?->getDescription());
-        self::assertNull($product->getTranslation('pl')?->getDescription());
+        $czech = $product->getTranslation('cs');
+        $polish = $product->getTranslation('pl');
+
+        self::assertNotNull($czech);
+        self::assertNotNull($polish);
+
+        self::assertSame('Kolagenový krém', $czech->getName());
+        self::assertSame('Krem kolagenowy', $polish->getName());
+        self::assertSame('Popis.', $czech->getDescription());
+        self::assertNull($polish->getDescription());
     }
 
     #[Test]

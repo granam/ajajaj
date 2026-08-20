@@ -6,9 +6,11 @@ namespace Ajajaj\Tests\Api;
 
 use Ajajaj\Api\JsonExceptionListener;
 use Ajajaj\Api\Problem\Rfc9457ProblemRenderer;
+use Ajajaj\Tests\ResponseBody;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -37,7 +39,21 @@ final class JsonExceptionListenerTest extends TestCase
 
         (new JsonExceptionListener(new Rfc9457ProblemRenderer(), $debug))($event);
 
-        return \json_decode($event->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        return ResponseBody::json(self::responseOf($event));
+    }
+
+    /**
+     * The listener under test sets the response; an event without one means it declined to
+     * handle the exception, which is a failure of the case rather than something to narrow
+     * around.
+     */
+    private static function responseOf(ExceptionEvent $event): Response
+    {
+        $response = $event->getResponse();
+
+        self::assertNotNull($response, 'The listener set no response for this exception.');
+
+        return $response;
     }
 
     #[Test]
@@ -161,7 +177,7 @@ final class JsonExceptionListenerTest extends TestCase
 
         self::assertSame(
             'application/problem+json',
-            $event->getResponse()->headers->get('Content-Type'),
+            self::responseOf($event)->headers->get('Content-Type'),
         );
     }
 }

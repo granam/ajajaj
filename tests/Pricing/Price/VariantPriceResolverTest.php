@@ -18,7 +18,7 @@ final class VariantPriceResolverTest extends TestCase
 {
     private function resolver(): VariantPriceResolver
     {
-        return new VariantPriceResolver('CZK', 21.0);
+        return new VariantPriceResolver(21.0);
     }
 
     private function variantPriced(int $amount, string $currency = 'CZK'): \Ajajaj\Catalogue\Entity\ProductVariant
