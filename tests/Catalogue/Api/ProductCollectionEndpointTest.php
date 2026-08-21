@@ -16,6 +16,12 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class ProductCollectionEndpointTest extends WebTestCase
 {
+    /**
+     * How many products setUp() persists. Named because three assertions depend on it and
+     * none of them is about the number — adding a fixture should not mean hunting literals.
+     */
+    private const int CATALOGUE_SIZE = 6;
+
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
 
@@ -34,6 +40,15 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $this->entityManager->persist($product);
         }
 
+        // Everything above is translated, in stock and described alike, which is the one
+        // case where two assembly paths agree whatever they do. This one varies the fields
+        // that are conditional — fallback disclosure, availability, a null description —
+        // so that comparing the endpoints can actually fail.
+        $untranslated = new Product('1006', new Money(62000, 'CZK'), FixedClock::instant());
+        $untranslated->translate('cs', 'Liftingový krém', 'liftingovy-krem');
+        $untranslated->getDefaultVariant()->setAvailable(false);
+        $this->entityManager->persist($untranslated);
+
         $this->entityManager->flush();
     }
 
@@ -49,23 +64,91 @@ final class ProductCollectionEndpointTest extends WebTestCase
         return ResponseBody::json($this->client->getResponse());
     }
 
+    /**
+     * The products out of a page body, narrowed to the shape they are known to have.
+     *
+     * A decoded body is `array<string, mixed>` by construction, so reaching a product's
+     * `code` through it is an offset on mixed at every call site. The narrowing belongs
+     * where the shape is actually known — the same reasoning as ResponseBody::json(), one
+     * level further in — rather than repeated, or waved through per line.
+     *
+     * @param array<string, string> $server
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function productsOf(string $uri, array $server = []): array
+    {
+        $products = $this->get($uri, $server)['products'] ?? null;
+
+        self::assertIsList($products, 'A page body must carry a list of products.');
+
+        foreach ($products as $product) {
+            self::assertIsArray($product);
+        }
+
+        /** @var list<array<string, mixed>> $products */
+        return $products;
+    }
+
     #[Test]
     public function it_lists_products(): void
     {
         $page = $this->get('/products?sort=code');
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
-        self::assertCount(5, $page['products']);
+        self::assertCount(self::CATALOGUE_SIZE, $page['products']);
         self::assertSame('1001', $page['products'][0]['code']);
     }
 
+    /**
+     * The success-path counterpart to ProblemTypeTest's
+     * both_endpoints_refuse_an_unpriced_currency_identically, and the guard the presenter
+     * was extracted to make possible: the two endpoints must describe a product the same
+     * way, field for field, or a client cannot rely on either.
+     *
+     * Compared across products that differ in the *conditional* members, not just a
+     * fully-translated one — those are where a second assembly path drifts. A missing
+     * required argument crashes loudly; a fallback map built over a different field list
+     * or an availability resolved through a different call answers 200 and is wrong.
+     */
     #[Test]
     public function each_listed_product_carries_the_same_fields_as_the_detail_endpoint(): void
     {
-        $listed = $this->get('/products?sort=code')['products'][0];
-        $detailed = $this->get('/products/1001');
+        // Polish asks for a locale only one product has, so the same request produces a
+        // fallback for some products and not others.
+        $polish = ['HTTP_ACCEPT_LANGUAGE' => 'pl'];
 
-        self::assertSame($detailed, $listed);
+        foreach ([[], $polish] as $server) {
+            $listed = $this->productsOf('/products?sort=code&limit=100', $server);
+
+            self::assertNotSame([], $listed);
+
+            foreach ($listed as $product) {
+                $code = $product['code'];
+                self::assertIsString($code);
+
+                self::assertSame($this->get('/products/' . $code, $server), $product, $code);
+            }
+        }
+    }
+
+    /**
+     * Asserted separately from the comparison above, which would still pass if both
+     * endpoints omitted a member: it holds them to the shape as well as to each other.
+     */
+    #[Test]
+    public function the_listed_and_detailed_forms_of_a_fallen_back_product_agree_on_the_fallback(): void
+    {
+        $polish = ['HTTP_ACCEPT_LANGUAGE' => 'pl'];
+
+        $listed = \array_column($this->productsOf('/products?sort=code&limit=100', $polish), null, 'code')['1006'];
+
+        $fallback = $listed['fallback'];
+        self::assertIsArray($fallback);
+
+        self::assertSame('cs', $fallback['name']);
+        self::assertSame('out_of_stock', $listed['availability']);
+        self::assertSame($this->get('/products/1006', $polish), $listed);
     }
 
     #[Test]
@@ -83,7 +166,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
         $page = $this->get('/products?limit=2&countMode=exact');
 
         self::assertCount(2, $page['products']);
-        self::assertSame(5, $page['total']);
+        self::assertSame(self::CATALOGUE_SIZE, $page['total']);
     }
 
     /**
@@ -116,7 +199,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     {
         $page = $this->get('/products?limit=2&countMode=estimate');
 
-        self::assertSame(5, $page['total']);
+        self::assertSame(self::CATALOGUE_SIZE, $page['total']);
         self::assertTrue($page['totalIsExact']);
     }
 
@@ -160,7 +243,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $uri = '/products?limit=2&after=' . \urlencode($response['next']);
         }
 
-        self::assertSame(['1001', '1002', '1003', '1004', '1005'], $seen);
+        self::assertSame(['1001', '1002', '1003', '1004', '1005', '1006'], $seen);
     }
 
     /**
@@ -190,7 +273,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     {
         $page = $this->get('/products?sort=code&direction=desc');
 
-        self::assertSame(['1005', '1004', '1003', '1002', '1001'], \array_column($page['products'], 'code'));
+        self::assertSame(['1006', '1005', '1004', '1003', '1002', '1001'], \array_column($page['products'], 'code'));
     }
 
     /**

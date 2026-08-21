@@ -90,4 +90,12 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
 
         return $resources;
     }
+
+    public function presentOne(Product $product, string $locale, string $currency): ProductResource
+    {
+        // Straight through present(), never a second assembly: one product costs a
+        // generator drained over one element, and that is the whole price of the detail
+        // and list endpoints being unable to describe a product differently.
+        return $this->present([$product], $locale, $currency)[0];
+    }
 }

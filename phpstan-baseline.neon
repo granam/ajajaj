@@ -273,7 +273,7 @@ parameters:
 		-
 			message: '#^Cannot access offset 0 on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: tests/Catalogue/Api/ProductCollectionEndpointTest.php
 
 		-
