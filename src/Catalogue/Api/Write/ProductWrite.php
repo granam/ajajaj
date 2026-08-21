@@ -82,6 +82,49 @@ final readonly class ProductWrite
         return $this->patch->names('translations');
     }
 
+    /**
+     * Whether `translations` carries an object, which is the only shape it may take.
+     *
+     * Asked separately from {@see namesTranslations()} because the two failures differ: an
+     * absent member is left alone, while a member that is present and the wrong shape has to
+     * be refused. Without the distinction a non-object simply names no locales, and the
+     * request answers 200 having done nothing.
+     */
+    public function namesTranslationObject(): bool
+    {
+        $translations = $this->patch->value('translations');
+
+        // `[]` is accepted, and it is the one case where the list test is misleading:
+        // json_decode gives the same empty PHP array for `{}` and `[]`, and `{}` is a
+        // perfectly good patch that names no locale and changes nothing. Refusing it would
+        // reject a legitimate no-op to catch a mistake nobody makes.
+        return \is_array($translations) && ($translations === [] || !\array_is_list($translations));
+    }
+
+    public function translations(): mixed
+    {
+        return $this->patch->value('translations');
+    }
+
+    /**
+     * Whether one locale's value is an object, which is what a translation patch must be.
+     *
+     * The same question as {@see namesTranslationObject()} one level down, and needed for the
+     * same reason: a locale holding a string names no members, so it would apply nothing and
+     * report success.
+     */
+    public function namesTranslationObjectFor(string $locale): bool
+    {
+        $translation = $this->translationValue($locale);
+
+        return \is_array($translation) && ($translation === [] || !\array_is_list($translation));
+    }
+
+    public function translationValue(string $locale): mixed
+    {
+        return $this->patch->patchAt('translations')->value($locale);
+    }
+
     public function translation(string $locale): MergePatchDocument
     {
         return $this->patch->patchAt('translations')->patchAt($locale);
@@ -97,6 +140,18 @@ final readonly class ProductWrite
     public function clearsTranslation(string $locale): bool
     {
         return $this->patch->patchAt('translations')->clears($locale);
+    }
+
+    /**
+     * What the client sent for any top-level member, named or not.
+     *
+     * Generic on purpose, unlike the typed readers above: refusing an unknown member has to
+     * publish the value that came with it, and by definition there is no accessor for a name
+     * this resource does not have.
+     */
+    public function value(string $member): mixed
+    {
+        return $this->patch->value($member);
     }
 
     /**

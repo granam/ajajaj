@@ -40,7 +40,13 @@ final readonly class JsonMergePatchReader implements MergePatchReader
         // A JSON array, string or number is valid JSON and is not a patch. RFC 7386 defines a
         // merge patch as an object, and a client sending `[…]` has almost certainly sent the
         // collection it meant to patch one member of.
-        if (!\is_array($decoded) || \array_is_list($decoded)) {
+        //
+        // `[]` is the exception, and it has to be stated because the list test cannot see it:
+        // json_decode returns the same empty PHP array for `{}` and `[]`, and `{}` is a
+        // well-formed patch that names nothing and changes nothing. Refusing it would reject a
+        // legal no-op — which a client generating a patch from a diff will send whenever the
+        // diff is empty.
+        if (!\is_array($decoded) || ($decoded !== [] && \array_is_list($decoded))) {
             throw new UnreadableRequestBody(\sprintf(
                 'The request body must be a JSON object, got %s.',
                 \get_debug_type($decoded),

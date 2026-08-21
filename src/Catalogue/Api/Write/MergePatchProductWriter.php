@@ -54,7 +54,19 @@ final readonly class MergePatchProductWriter implements ProductWriter
         $amount = $write->namesPrice() ? $values->integer('price', $write->price()) : null;
         $currency = $this->currencyFrom($write, $values);
         $code = $write->namesCode() ? $values->string('code', $write->code()) : null;
+        $available = $write->namesAvailable() ? $values->boolean('available', $write->available()) : null;
 
+        // Every readable value is checked before a product exists, and the translations with
+        // them, so one bad body reports everything wrong with it at once. Throwing here and
+        // then collecting again afterwards would report the price, and only after the client
+        // fixed it and retried would it hear about the translation — one field per round
+        // trip, which is exactly what PatchedValues exists to stop.
+        //
+        // It also has to happen before the factory is asked for a product, because that draws
+        // from a PostgreSQL sequence: nextval() is deliberately not rolled back, so a client
+        // retrying a refused create would burn a code on every attempt and leave permanent
+        // gaps in the generated series.
+        $translations = $this->readTranslations($write, $values);
         $problems = [...$problems, ...$values->problems()];
 
         if ($problems !== []) {
@@ -67,14 +79,18 @@ final readonly class MergePatchProductWriter implements ProductWriter
 
         $product = $this->productFactory->create(new Money($amount, $currency), $code);
 
-        if ($write->namesAvailable()) {
-            $this->applyAvailability($write, $product, $values);
+        if ($available !== null) {
+            $product->getDefaultVariant()->setAvailable($available);
         }
 
-        $this->applyTranslations($write, $product, $values);
-
-        if ($values->problems() !== []) {
-            throw $this->asOneProblem($values->problems());
+        foreach ($translations as $locale => $translation) {
+            $product->translate(
+                $locale,
+                $translation['name'],
+                $translation['slug'],
+                $translation['description'],
+                $this->clock->now(),
+            );
         }
 
         return $this->validated($product);
@@ -170,6 +186,78 @@ final readonly class MergePatchProductWriter implements ProductWriter
     }
 
     /**
+     * A create's translations, read and checked while no product exists yet.
+     *
+     * Separate from applyTranslations() because a create has nothing to merge into: every
+     * value comes from the body, so reading them needs no entity — which is what lets the
+     * whole body be validated before the factory draws a code from the sequence.
+     *
+     * A locale sent as `null` is refused rather than treated as a removal: there is nothing
+     * to remove from a product being created, and silently accepting it would answer 201 for
+     * a locale the client believes it supplied.
+     *
+     * @return array<string, array{name: string, slug: string, description: string|null}>
+     */
+    private function readTranslations(ProductWrite $write, PatchedValues $values): array
+    {
+        if ($write->namesTranslations() && !$write->namesTranslationObject()) {
+            $this->refuseTranslationsShape($write, $values);
+
+            return [];
+        }
+
+        $translations = [];
+
+        foreach ($write->translatedLocales() as $locale) {
+            $pointer = '/translations/' . $locale;
+
+            if ($write->clearsTranslation($locale)) {
+                $values->refuseMember(
+                    'translations/' . $locale,
+                    null,
+                    \sprintf('There is no translation for "%s" to remove on a product being created.', $locale),
+                );
+
+                continue;
+            }
+
+            if (!$write->namesTranslationObjectFor($locale)) {
+                $this->refuseTranslationShape($write, $locale, $values);
+
+                continue;
+            }
+
+            $patch = $write->translation($locale);
+            $localeValues = new PatchedValues($pointer);
+
+            $this->refuseUnknownTranslationMembers($patch, $localeValues);
+
+            // Absent means the empty string here, which the entity's NotBlank then refuses by
+            // pointer — a caller creating a translation without a name has to be told which
+            // field is missing, and the constraint beside the column is what knows.
+            $name = $patch->names('name') ? $localeValues->string('name', $patch->value('name')) : '';
+            $slug = $patch->names('slug') ? $localeValues->string('slug', $patch->value('slug')) : '';
+            $description = $patch->names('description')
+                ? $localeValues->nullableString('description', $patch->value('description'))
+                : null;
+
+            foreach ($localeValues->problems() as $problem) {
+                $values->addProblem($problem);
+            }
+
+            if ($localeValues->problems() === []) {
+                $translations[$locale] = [
+                    'name' => $name ?? '',
+                    'slug' => $slug ?? '',
+                    'description' => $description,
+                ];
+            }
+        }
+
+        return $translations;
+    }
+
+    /**
      * Each named locale is patched independently, and a locale sent as `null` is removed.
      *
      * The nesting is what makes that possible: patching `cs` must leave `pl` alone, which is
@@ -177,9 +265,34 @@ final readonly class MergePatchProductWriter implements ProductWriter
      */
     private function applyTranslations(ProductWrite $write, Product $product, PatchedValues $values): void
     {
+        // A `translations` that is not an object names no locales, so the loop below would do
+        // nothing and answer 200 — a client asking to remove every translation, or sending an
+        // array by mistake, would be told it succeeded. Refused instead, for the same reason
+        // an unknown member is: silence is the one answer a write must never give.
+        //
+        // Including `"translations": null`. Merge-patch would read it as "remove them all",
+        // which is a real request and one this endpoint does not implement; answering it with
+        // a 200 that kept every translation would be worse than refusing it. Locales are
+        // removed one at a time, `{"translations": {"pl": null}}`.
+        if ($write->namesTranslations() && !$write->namesTranslationObject()) {
+            $this->refuseTranslationsShape($write, $values);
+
+            return;
+        }
+
         foreach ($write->translatedLocales() as $locale) {
             if ($write->clearsTranslation($locale)) {
                 $this->removeTranslation($product, $locale);
+
+                continue;
+            }
+
+            // The same silent no-op one level down: a locale holding a string or a list names
+            // no members, so applying it would change nothing and answer 200. Caught here
+            // rather than inside applyTranslation(), which reads members and cannot tell "this
+            // patch names none" from "this value was never a patch".
+            if (!$write->namesTranslationObjectFor($locale)) {
+                $this->refuseTranslationShape($write, $locale, $values);
 
                 continue;
             }
@@ -198,15 +311,7 @@ final readonly class MergePatchProductWriter implements ProductWriter
         $localeValues = new PatchedValues($pointer);
         $existing = $product->getTranslation($locale);
 
-        foreach ($patch->namedMembers() as $member) {
-            if (!\in_array($member, self::WRITABLE_TRANSLATION_MEMBERS, true)) {
-                $localeValues->refuseMember($member, $patch->value($member), \sprintf(
-                    'A translation has no member "%s". Known members: %s.',
-                    $member,
-                    \implode(', ', self::WRITABLE_TRANSLATION_MEMBERS),
-                ));
-            }
-        }
+        $this->refuseUnknownTranslationMembers($patch, $localeValues);
 
         // Absent on an existing translation means "leave it"; absent on a new one means the
         // empty string, which the entity's NotBlank then refuses by pointer. That is the
@@ -237,6 +342,57 @@ final readonly class MergePatchProductWriter implements ProductWriter
         }
 
         $product->translate($locale, $name, $slug, $description, $this->clock->now());
+    }
+
+    /**
+     * A `translations` that is not an object names no locales, so applying it would change
+     * nothing and answer success — a client asking to remove every translation, or sending an
+     * array by mistake, would be told it worked. Silence is the one answer a write must never
+     * give.
+     *
+     * `"translations": null` is included deliberately. Merge-patch reads it as "remove them
+     * all", which is a real request this endpoint does not implement, and answering it with a
+     * 200 that kept every translation would be worse than refusing it. Locales are removed one
+     * at a time, `{"translations": {"pl": null}}`.
+     */
+    private function refuseTranslationsShape(ProductWrite $write, PatchedValues $values): void
+    {
+        $values->refuseMember(
+            'translations',
+            $write->translations(),
+            'translations must be an object keyed by locale; remove a single locale with '
+            . '{"translations": {"<locale>": null}}.',
+        );
+    }
+
+    /**
+     * The same silence one level down: a locale holding a string or a list names no members,
+     * so reading it would apply nothing and report success.
+     */
+    private function refuseTranslationShape(ProductWrite $write, string $locale, PatchedValues $values): void
+    {
+        $values->refuseMember(
+            'translations/' . $locale,
+            $write->translationValue($locale),
+            \sprintf(
+                'The translation for "%s" must be an object of name, slug and description, '
+                . 'or null to remove it.',
+                $locale,
+            ),
+        );
+    }
+
+    private function refuseUnknownTranslationMembers(MergePatchDocument $patch, PatchedValues $values): void
+    {
+        foreach ($patch->namedMembers() as $member) {
+            if (!\in_array($member, self::WRITABLE_TRANSLATION_MEMBERS, true)) {
+                $values->refuseMember($member, $patch->value($member), \sprintf(
+                    'A translation has no member "%s". Known members: %s.',
+                    $member,
+                    \implode(', ', self::WRITABLE_TRANSLATION_MEMBERS),
+                ));
+            }
+        }
     }
 
     private function removeTranslation(Product $product, string $locale): void
@@ -285,7 +441,12 @@ final readonly class MergePatchProductWriter implements ProductWriter
 
         foreach ($write->namedMembers() as $member) {
             if (!\in_array($member, self::WRITABLE_MEMBERS, true)) {
-                $problems[] = new InvalidRequestField('/' . $member, null, \sprintf(
+                // The value the client sent, not null: `given.value` means "what you sent" on
+                // every problem type, and publishing null for a member the client demonstrably
+                // populated contradicts that — which is most confusing exactly where this error
+                // fires, when someone is looking at a typo'd field name wondering what reached
+                // the server.
+                $problems[] = new InvalidRequestField('/' . $member, $write->value($member), \sprintf(
                     'A product has no member "%s". Known members: %s.',
                     $member,
                     \implode(', ', self::WRITABLE_MEMBERS),

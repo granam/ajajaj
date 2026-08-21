@@ -150,6 +150,55 @@ final class ProductWriteTest extends WebTestCase
         }
     }
 
+    /**
+     * A create is validated in one pass, not two. It used to throw after reading price,
+     * currency and code, and only then read availability and translations — so a body wrong in
+     * both halves reported the price, and the client heard about the translation only after
+     * fixing the price and retrying. One field per round trip is what this API refuses.
+     */
+    #[Test]
+    public function a_create_reports_failures_from_both_halves_of_the_body_at_once(): void
+    {
+        $this->post([
+            'price' => '47000',
+            'translations' => ['cs' => ['name' => 123, 'slug' => 'ok-slug']],
+        ]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+
+        $pointers = self::pointersOf($body);
+
+        self::assertContains('/price', $pointers);
+        self::assertContains('/translations/cs/name', $pointers);
+    }
+
+    /**
+     * A refused create must not consume a product code. `nextval` is deliberately not rolled
+     * back — that is what makes it safe under concurrency — so a client retrying a 422 would
+     * otherwise burn a code per attempt and leave permanent gaps in the generated series.
+     */
+    #[Test]
+    public function a_refused_create_does_not_consume_a_generated_code(): void
+    {
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->post(['price' => 1000, 'translations' => ['cs' => ['name' => 'X', 'slug' => 'Bad Slug']]]);
+
+            self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        }
+
+        $first = $this->post(['price' => 1000, 'translations' => ['cs' => ['name' => 'A', 'slug' => 'a']]]);
+        $second = $this->post(['price' => 1000, 'translations' => ['cs' => ['name' => 'B', 'slug' => 'b']]]);
+
+        self::assertSame(201, $this->client->getResponse()->getStatusCode());
+        self::assertIsString($first['code']);
+        self::assertIsString($second['code']);
+
+        // Consecutive, so the three refused attempts drew nothing from the sequence.
+        self::assertSame(1, (int) $second['code'] - (int) $first['code']);
+    }
+
     #[Test]
     public function a_single_failure_is_not_wrapped_in_an_array(): void
     {
@@ -217,6 +266,10 @@ final class ProductWriteTest extends WebTestCase
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
         self::assertSame('/errors/invalid-request-field', $body['type']);
         self::assertSame('/desciption', self::pointerOf($body));
+        // The value the client sent, not null: `given.value` means "what you sent" on every
+        // problem type, and a typo'd field is exactly where someone needs to see what reached
+        // the server.
+        self::assertSame('typo', self::givenValueOf($body));
         self::assertIsString($body['detail']);
         self::assertStringContainsString('desciption', $body['detail']);
     }
@@ -314,6 +367,72 @@ final class ProductWriteTest extends WebTestCase
         // retried request fail where the first succeeded.
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
         self::assertSame('Kolagenový krém', $this->get('/products/1560')['name']);
+    }
+
+    /**
+     * The failure this nearly shipped as a 200: a `translations` that is not an object names
+     * no locales, so the loop applying them did nothing and the request reported success. A
+     * client asking to remove every translation would have been told it worked.
+     */
+    #[Test]
+    public function translations_that_are_not_an_object_are_refused(): void
+    {
+        foreach (['null' => null, 'a list' => [['name' => 'X']]] as $kind => $translations) {
+            $this->patch('1560', ['translations' => $translations]);
+
+            $body = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame(422, $this->client->getResponse()->getStatusCode(), $kind);
+            self::assertSame('/translations', self::pointerOf($body), $kind);
+        }
+
+        // And the product is untouched, which is the point: a refused write changes nothing.
+        self::assertSame('Kolagenový krém', $this->get('/products/1560')['name']);
+    }
+
+    /**
+     * An empty object names no locale and changes nothing, which is a legitimate patch rather
+     * than a mistake — and json_decode gives it the same empty PHP array as `[]`, so the
+     * shape check has to let it through deliberately.
+     */
+    #[Test]
+    public function an_empty_translations_object_is_a_no_op(): void
+    {
+        $patched = $this->patch('1560', ['translations' => new \stdClass()]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('Kolagenový krém', $patched['name']);
+    }
+
+    /**
+     * The same silent no-op one level down, and it survived the first fix: `translations` was
+     * a proper object, so the shape check passed, and only the locale's own value was wrong.
+     */
+    #[Test]
+    public function a_locale_whose_value_is_not_an_object_is_refused(): void
+    {
+        $this->patch('1560', ['translations' => ['cs' => 'just a string']]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/translations/cs', self::pointerOf($body));
+        self::assertSame('Kolagenový krém', $this->get('/products/1560')['name']);
+    }
+
+    /**
+     * `{}` names nothing and changes nothing, which is a legal patch — and one a client
+     * generating patches from a diff sends whenever the diff is empty. It reached the reader
+     * as an empty PHP array, indistinguishable from `[]`, and was refused as a JSON array.
+     */
+    #[Test]
+    public function an_empty_patch_is_accepted_and_changes_nothing(): void
+    {
+        $patched = $this->patch('1560', []);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('Kolagenový krém', $patched['name']);
+        self::assertSame(47000, $patched['price']);
     }
 
     #[Test]
