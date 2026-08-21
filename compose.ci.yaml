@@ -9,12 +9,14 @@
 # through an extra layer, and a swapfile is impossible here anyway (ZFS root).
 #
 # Without swap the kernel cannot page under pressure; it OOM-kills. Uncapped, it picks
-# a victim by badness score across the whole VPS, which can be the *live* ajajaj-app-1
-# or its Postgres — CI would take production down. A cgroup limit per container makes
-# the victim deterministic: the container that overshot dies, inside its own cgroup,
-# and production never enters the calculation.
+# a victim by badness score across the whole VPS, which can be the *deployed* ajajaj-app-1
+# or its Postgres — CI would take the deployed stack down. That stack is a stage
+# deployment rather than real production, which does not exist yet, so what is at stake is
+# a broken environment rather than live traffic. A cgroup limit per container makes the
+# victim deterministic: the container that overshot dies, inside its own cgroup, and
+# nothing outside it enters the calculation.
 #
-# Budget: ~800 MB is genuinely resident on this box (the live stack is only 146 MB of
+# Budget: ~800 MB is genuinely resident on this box (the deployed stack is only 146 MB of
 # it; most is PHP-FPM, MariaDB and Caddy serving other sites). MemAvailable sits near
 # 1.2 GB because ZFS ARC holds ~3.5 GB of reclaimable cache. These caps total 1920 MB,
 # which fits once ARC gives cache back — sized against MemAvailable rather than against

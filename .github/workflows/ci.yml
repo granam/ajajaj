@@ -15,10 +15,12 @@ concurrency:
 jobs:
     ci:
         name: make ci
-        # Self-hosted on drdplus.info, which also runs this project's production stack.
-        # The runner's own .env sets COMPOSE_PROJECT_NAME=ajajaj-ci and pins
-        # COMPOSE_FILE to compose.yaml:compose.ci.yaml, so this job cannot address the
-        # live containers even if a step forgets to.
+        # Self-hosted on drdplus.info, which also runs this project's deployed stack — a
+        # stage deployment; there is no real production yet, so the constraint is the
+        # box's 4 GB rather than live traffic. The runner's own .env sets
+        # COMPOSE_PROJECT_NAME=ajajaj-ci and pins COMPOSE_FILE to
+        # compose.yaml:compose.ci.yaml, so this job cannot address the deployed
+        # containers even if a step forgets to.
         runs-on: [self-hosted, linux, docker]
         timeout-minutes: 30
         env:
