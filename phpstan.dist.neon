@@ -25,3 +25,23 @@ parameters:
 
     doctrine:
         objectManagerLoader: tests/phpstan/object-manager.php
+
+    parallel:
+        # PHPStan otherwise runs one worker per CPU core, and each worker is a PHP process
+        # holding its own copy of what it has parsed. Inside the 640 MB cgroup CI gives the
+        # app container (compose.ci.yaml), that measured **639 MB against a 640 MB cap** —
+        # so the analysis sat exactly at the ceiling and any growth in the file set tipped
+        # it over, killing a worker and failing the run with "Child process error
+        # (exit code 137): Killed", which names the signal rather than the cause.
+        #
+        # Two workers measure 53 MB in the same cgroup. The saving is that large because a
+        # cgroup forces each worker's pages to be real: on an unconstrained host the same
+        # comparison shows almost no difference, which is why this cannot be measured
+        # anywhere but under the limit.
+        #
+        # It costs no time — measured cold-cache at 6s with two workers against 8s with
+        # eight, since the CI box has other tenants and extra workers only add contention.
+        #
+        # Capped unconditionally rather than only in CI: a limit that applies only where it
+        # is needed is one nobody watches work until the day it is needed.
+        maximumNumberOfProcesses: 2
