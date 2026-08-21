@@ -296,16 +296,21 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $availabilities = $this->requestedAvailabilities($request, $problems);
         $priceRange = $this->requestedPriceRange($request, $problems);
 
-        // Asked here rather than beside the filter below, and asked on whether a bound was
-        // *named* rather than on whether it parsed. A price in a currency this shop does not
-        // price in is unanswerable whatever else the request got wrong, and deferring it
-        // until the bounds parsed made it disappear behind any unrelated 400: a client would
-        // fix its `limit`, resend, and only then be told about the currency.
+        // Asked on whether a bound was *named* rather than on whether it parsed: a price in a
+        // currency this shop does not price in is unanswerable either way, and asking only
+        // about parsed bounds let any unrelated 400 hide the 406 — a client would fix its
+        // `limit`, resend, and only then be told about the currency.
         //
-        // It is thrown rather than collected because it is a 406 and the collected problems
-        // are 400s — `errors` carries failures that share a status, and mixing one in would
-        // publish an envelope whose own status contradicts a member.
-        if ($this->namesAPriceBound($request)) {
+        // Thrown rather than collected, because it is a 406 while the collected problems are
+        // 400s: `errors` carries failures that share the envelope's status, and mixing one in
+        // would publish an envelope whose status contradicts a member.
+        //
+        // **But it yields to a parameter name we do not recognise**, which is the one thing
+        // that must be answered first. A typo is malformed input, answerable whatever currency
+        // was asked for — and letting the 406 win meant `?priceMax=50000&currency=EUR&bogus=1`
+        // never mentioned `bogus` while the same typo without a bound did. Whether a client
+        // hears about its typo cannot depend on whether it also sent a price.
+        if ($this->namesAPriceBound($request) && $this->unknownParameters($request) === []) {
             $this->refuseUnpricedCurrency($this->requestedCurrency($request));
         }
 
@@ -551,6 +556,27 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             return null;
         }
 
+        // One spelling per bound. `0050000` and `50000` are the same price, and accepting both
+        // means a bound has no canonical form — harmless while nothing keys on it, and a
+        // silent source of two cache entries for one question the moment something does.
+        //
+        // **Before the size check, and the order is load-bearing.** That one measures the
+        // string's length, so a zero-padded value is "too large" by its padding rather than by
+        // its value: twenty-two zeros were refused as larger than any price this shop can hold,
+        // which is an actively misleading thing to tell a client whose number is nought.
+        // Canonicalising first means the size check only ever sees a spelling whose length
+        // reflects its magnitude.
+        if ($raw !== \ltrim($raw, '0') && $raw !== '0') {
+            $problems[] = new InvalidQueryParameter(
+                $parameter,
+                $raw,
+                ['pattern' => '^(0|[1-9][0-9]*)$'],
+                \sprintf('%s must not carry leading zeros, got "%s".', $parameter, $raw),
+            );
+
+            return null;
+        }
+
         // `ctype_digit` is happy with a number no int can hold, and `(int)` then *saturates*
         // rather than overflowing or erroring — so `priceMin=99999999999999999999999` silently
         // became PHP_INT_MAX and answered 200 with an empty page. That is this method's own
@@ -565,20 +591,6 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 $raw,
                 ['maximum' => \PHP_INT_MAX],
                 \sprintf('%s is larger than any price this shop can hold, got "%s".', $parameter, $raw),
-            );
-
-            return null;
-        }
-
-        // One spelling per bound. `0050000` and `50000` are the same price, and accepting both
-        // means a bound has no canonical form — harmless while nothing keys on it, and a
-        // silent source of two cache entries for one question the moment something does.
-        if ($raw !== \ltrim($raw, '0') && $raw !== '0') {
-            $problems[] = new InvalidQueryParameter(
-                $parameter,
-                $raw,
-                ['pattern' => '^(0|[1-9][0-9]*)$'],
-                \sprintf('%s must not carry leading zeros, got "%s".', $parameter, $raw),
             );
 
             return null;

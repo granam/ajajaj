@@ -152,7 +152,18 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'either alone for an open-ended one. A product matches when any one of '
                             . 'its variants does.',
                         required: false,
-                        schema: ['type' => 'integer', 'minimum' => 0, 'example' => 40000],
+                        schema: [
+                            'type' => 'integer',
+                            'minimum' => 0,
+                            // Published so the spec refuses what the API refuses: a bound is
+                            // rejected above this, and a client generated from a schema without
+                            // it would emit a value its own contract called valid.
+                            'maximum' => \PHP_INT_MAX,
+                            // Canonical spelling only — `0050000` is refused, so the pattern
+                            // says so rather than leaving a client to discover it at runtime.
+                            'pattern' => '^(0|[1-9][0-9]*)$',
+                            'example' => 40000,
+                        ],
                     ),
                     new ParameterModel(
                         name: 'priceMax',
@@ -161,7 +172,18 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
                             . 'requested `currency`. Must not be below `priceMin`.',
                         required: false,
-                        schema: ['type' => 'integer', 'minimum' => 0, 'example' => 60000],
+                        schema: [
+                            'type' => 'integer',
+                            'minimum' => 0,
+                            // Published so the spec refuses what the API refuses: a bound is
+                            // rejected above this, and a client generated from a schema without
+                            // it would emit a value its own contract called valid.
+                            'maximum' => \PHP_INT_MAX,
+                            // Canonical spelling only — `0050000` is refused, so the pattern
+                            // says so rather than leaving a client to discover it at runtime.
+                            'pattern' => '^(0|[1-9][0-9]*)$',
+                            'example' => 60000,
+                        ],
                     ),
                     new ParameterModel(
                         name: 'Accept-Language',

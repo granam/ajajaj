@@ -1112,6 +1112,82 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
+     * A zero-padded bound is a spelling problem, never a size one.
+     *
+     * The size check measures the string, so a value padded past nineteen characters was
+     * refused as "larger than any price this shop can hold" — told to a client whose number
+     * is nought. Canonicalising first is what keeps the diagnosis about the value.
+     */
+    #[Test]
+    public function a_long_zero_padded_bound_is_reported_as_padding_not_as_too_large(): void
+    {
+        $this->client->request('GET', '/products?priceMin=0000000000000000000000');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        $detail = $problem['detail'];
+        self::assertIsString($detail);
+        self::assertStringContainsString('leading zeros', $detail);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertArrayNotHasKey(
+            'maximum',
+            $expected,
+            'A value of nought is not larger than any price this shop can hold.',
+        );
+    }
+
+    /**
+     * An unknown parameter name is answered before the currency, so hearing about a typo does
+     * not depend on whether a price was also sent.
+     *
+     * The 406 is thrown rather than collected, so once it wins nothing else is reported. That
+     * is right for a currency that cannot be served, and wrong against a name we do not
+     * recognise: `?priceMax=50000&currency=EUR&bogus=1` said nothing about `bogus` while the
+     * same typo without a bound reported it.
+     */
+    #[Test]
+    public function an_unknown_parameter_is_reported_even_beside_an_unpriced_currency(): void
+    {
+        $this->client->request('GET', '/products?priceMax=50000&currency=EUR&bogus=1');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/unknown-query-parameter',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+
+        // The same request without a price bound, which already behaved this way — the two
+        // shapes must agree, which is the whole point of the ordering.
+        $this->client->request('GET', '/products?currency=EUR&bogus=1');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/unknown-query-parameter',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
+     * With every parameter name recognised, the unpriced currency still wins over the
+     * collected 400s — the property the previous fix established, which the ordering above
+     * must not undo.
+     */
+    #[Test]
+    public function an_unpriced_currency_still_precedes_a_merely_invalid_value(): void
+    {
+        $this->client->request('GET', '/products?priceMax=50000&currency=EUR&limit=5000');
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
      * A band nothing falls in is an empty page, not a refusal: asking about a price range the
      * catalogue happens not to cover is a perfectly good question with the answer "none".
      */
