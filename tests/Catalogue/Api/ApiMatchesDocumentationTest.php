@@ -268,6 +268,13 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     private const array EXPECTED_PRODUCT_PARAMETERS = ['currency'];
 
     /**
+     * Names declared by test doubles outside `Ajajaj\Catalogue`, excluded from the lists
+     * above so the catalogue's own expectations do not move when a plugin declares something.
+     * Asserted in its own test rather than ignored.
+     */
+    private const array PLUGIN_PARAMETERS = ['customerGroup'];
+
+    /**
      * Every parameter the endpoint accepts is documented, every documented one is accepted,
      * and both are the set this test names independently.
      *
@@ -308,6 +315,27 @@ final class ApiMatchesDocumentationTest extends WebTestCase
                 self::assertContains($name, $accepted, \sprintf('%s must be accepted on %s.', $name, $path));
                 self::assertContains($name, $documented, \sprintf('%s must be documented on %s.', $name, $path));
             }
+
+            // And the literal must name everything the catalogue declares, or it goes stale by
+            // omission: dropping a name from it leaves the two derived sets agreeing with each
+            // other and the list quietly describing less than the API accepts — the same
+            // self-referential hole this literal exists to close, entered from the other side.
+            // Plugin declarations are excluded, since the catalogue's list must not grow when
+            // someone else declares something.
+            $declaredByCatalogue = \array_values(\array_filter(
+                $accepted,
+                static fn(string $name): bool => !\in_array($name, self::PLUGIN_PARAMETERS, true),
+            ));
+
+            \sort($declaredByCatalogue);
+            $expectedSorted = $expected;
+            \sort($expectedSorted);
+
+            self::assertSame(
+                $expectedSorted,
+                $declaredByCatalogue,
+                \sprintf('The expected list must name every catalogue parameter on %s.', $path),
+            );
 
             self::assertSame($accepted, $documented, \sprintf('Accepted and documented must agree on %s.', $path));
         }
