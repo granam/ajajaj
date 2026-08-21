@@ -76,6 +76,7 @@ evidence, and the evidence is cited there.
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
+| Content negotiation is one listener for all routes; version outranks format | this file, below |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | this file, below |
 | Code sequences are **declared and migrated**, never filtered or ignored | this file, below |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
@@ -236,6 +237,42 @@ Platform's: OpenAPI docs, JSON-LD contexts, its error endpoints.
 selects an encoder, and a new key without one 500s the moment anything tries to serialize — including
 the documentation endpoint. Listing `application/vnd.ajajaj.v1+json` first makes it the default when
 a client expresses no preference.
+
+**Content negotiation happens in a `kernel.request` listener, for every route at once.**
+`ContentNegotiationListener` asks two questions before anything else can answer: is this a
+version we implement, and is this a media type we can produce. Both were previously answered
+per-route and disagreed. `ApiVersionNegotiator` had exactly one consumer — the entrypoint
+controller — while the catalogue routes are API Platform operations whose own negotiation runs
+first inside `ContentNegotiationProvider`; so an unknown version published
+`unsupported-api-version` on `/` and a bare `not-acceptable` with empty `metadata` on
+`/products`. Both were 406, which is why the divergence was invisible to a client branching on
+`status` — but this API tells clients to branch on `type`, and there the same request got two
+unrelated answers, with the supported media types reaching the client only through `detail`,
+prose RFC 9457 forbids parsing. The entrypoint had the mirror-image bug: it negotiated no
+format at all and answered `Accept: text/csv` with 200 and a JSON body.
+
+Negotiating in a listener rather than translating the framework's `NotAcceptableHttpException`
+afterwards is what makes the answer uniform for routes that do not exist yet — an endpoint
+added tomorrow inherits it without its author knowing the class exists. Translation would also
+have to infer from a message whether a given 406 was about a version or a format.
+
+**Version is asked before format, and the order carries meaning.** A client naming
+`application/vnd.ajajaj.v9+json` has named a media type this API cannot serve, so format
+negotiation alone would refuse it as an unsupported *format* — true and useless, since the
+remedy is to name a version that exists and a list of media types does not say that. Asking the
+narrower question first is what lets each failure describe itself, and the two are separate
+published types (`unsupported-api-version`, `unsupported-api-format`) because their remedies
+differ.
+
+**The supported media types come from the `api_platform.formats` container parameter**, never a
+second copy. The list is decided in `config/packages/api_platform.yaml`; a copy would disagree
+with it the first time either was edited, and the API would publish a set of types it does not
+serve.
+
+These two are the only problem types core itself raises, and the only ones documented in
+`Ajajaj\Api\Problem` rather than by their module — versioning and representation are the API's
+own concern and `Accept` is HTTP's word, so documenting them there names no domain concept and
+leaves `ProblemSchema` free of one, which is the property that rule protects.
 
 **Documentation is generated, at `/docs`** (`/docs.json` for the raw OpenAPI 3.1). It is derived
 entirely from the DTO's constructor types — every property and its nullability, with no annotation

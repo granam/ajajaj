@@ -50,6 +50,28 @@ services:
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
+    # Content negotiation for every route, not only the entrypoint. A kernel.request listener
+    # so both questions are settled before API Platform's own negotiation, which would
+    # otherwise refuse an unknown version of our vendor type as a generic 406 carrying no
+    # machine-readable statement of which versions exist.
+    ajajaj.api.content_negotiation_listener:
+        class: Ajajaj\Api\ContentNegotiationListener
+        tags:
+            - { name: kernel.event_listener, event: kernel.request }
+    Ajajaj\Api\ContentNegotiationListener:
+        alias: ajajaj.api.content_negotiation_listener
+
+    # The supported media types come from api_platform.formats rather than a copy: the list is
+    # decided in config/packages/api_platform.yaml, and a second one here would disagree with
+    # it the first time either was edited.
+    ajajaj.api.format_negotiator:
+        class: Ajajaj\Api\ApiFormatNegotiator
+        arguments:
+            $negotiator: '@api_platform.negotiator'
+            $formats: '%api_platform.formats%'
+    Ajajaj\Api\ApiFormatNegotiator:
+        alias: ajajaj.api.format_negotiator
+
     ajajaj.api.json_exception_listener:
         class: Ajajaj\Api\JsonExceptionListener
         arguments:
