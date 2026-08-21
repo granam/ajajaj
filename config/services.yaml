@@ -67,10 +67,21 @@ services:
     ajajaj.api.format_negotiator:
         class: Ajajaj\Api\ApiFormatNegotiator
         arguments:
-            $negotiator: '@api_platform.negotiator'
             $formats: '%api_platform.formats%'
     Ajajaj\Api\ApiFormatNegotiator:
         alias: ajajaj.api.format_negotiator
+
+    # Republishes API Platform's bare 406 in this API's own vocabulary. Its routes negotiate
+    # format themselves — correctly, each against its own format list — but report the refusal
+    # as an undocumented status-derived type with empty metadata.
+    ajajaj.api.unsupported_format_exception_listener:
+        class: Ajajaj\Api\UnsupportedFormatExceptionListener
+        tags:
+            # Ahead of the renderer, which must see the translated exception rather than the
+            # framework's.
+            - { name: kernel.event_listener, event: kernel.exception, priority: 16 }
+    Ajajaj\Api\UnsupportedFormatExceptionListener:
+        alias: ajajaj.api.unsupported_format_exception_listener
 
     ajajaj.api.json_exception_listener:
         class: Ajajaj\Api\JsonExceptionListener

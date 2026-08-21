@@ -84,6 +84,11 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
      * `given` and `expected` still come from the base, and stay open, because a type may
      * publish either alongside its own data.
      *
+     * The ArrayObject around the properties is what keeps them a JSON *object*. A type whose
+     * metadata is entirely core vocabulary declares none of its own, and an empty PHP array
+     * encodes as `[]` — which OpenAPI rejects, since `properties` must be a map. It looks
+     * like a cosmetic difference right up to the point a generator or validator reads it.
+     *
      * @return array<string, mixed>
      */
     private static function specificDefinition(DocumentsProblemType $documentation): array
@@ -97,7 +102,7 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
                         'metadata' => [
                             'type' => 'object',
                             'additionalProperties' => true,
-                            'properties' => $documentation->metadataProperties(),
+                            'properties' => new ArrayObject($documentation->metadataProperties()),
                         ],
                     ],
                 ],

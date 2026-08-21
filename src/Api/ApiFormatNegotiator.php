@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
-use Negotiation\Negotiator;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -19,6 +18,16 @@ use Symfony\Component\HttpFoundation\Request;
  * copy: config/packages/api_platform.yaml is where the media types are decided, and a second
  * list here would silently disagree with it the first time one was edited — publishing a set
  * of types the API does not actually serve.
+ *
+ * It negotiates over the parsed, q=0-filtered list from AcceptHeader rather than through
+ * willdurand/negotiation, which treats `q=0` as the weakest preference instead of the explicit
+ * rejection RFC 9110 §12.5.1 defines. That difference is not academic here: a client sending
+ * `application/json;q=0, text/csv` — "anything but JSON" — was served JSON with a 200, which is
+ * precisely the failure this negotiator exists to prevent.
+ *
+ * It applies only to routes API Platform does not own. Its resource operations, documentation
+ * and error responses each negotiate against a *different* format list, and imposing the
+ * resource list on all of them refuses the API's own documentation and its own error type.
  */
 final readonly class ApiFormatNegotiator
 {
@@ -30,7 +39,6 @@ final readonly class ApiFormatNegotiator
      *                                             key to the media types that select it
      */
     public function __construct(
-        private Negotiator $negotiator,
         array $formats,
     ) {
         $this->supportedMediaTypes = \array_merge(...\array_values($formats));
@@ -49,19 +57,51 @@ final readonly class ApiFormatNegotiator
             return;
         }
 
-        if ($this->negotiator->getBest($accept, $this->supportedMediaTypes) !== null) {
-            return;
+        $acceptable = AcceptHeader::acceptableMediaTypes($request);
+
+        // Everything the client listed, it also excluded with q=0. There is nothing left to
+        // offer, which is a refusal rather than an absence of preference.
+        if ($acceptable === []) {
+            throw new UnsupportedApiFormat($accept, $this->supportedMediaTypes);
         }
 
-        // willdurand/negotiation reads media-range parameters as match constraints, so a
-        // wildcard carrying informational ones — `*/*; charset=utf-8`, which PhpStorm sends —
-        // fails to match anything. API Platform retries on a bare wildcard for the same
-        // reason; without this the tooling most likely to explore the API is the tooling most
-        // likely to be refused. (api-platform/core#1532)
-        if (\str_contains($accept, '*/*') && $this->negotiator->getBest('*/*', $this->supportedMediaTypes) !== null) {
-            return;
+        foreach ($acceptable as $mediaType) {
+            if ($this->canProduce($mediaType)) {
+                return;
+            }
         }
 
         throw new UnsupportedApiFormat($accept, $this->supportedMediaTypes);
+    }
+
+    /**
+     * A wildcard the client has not excluded means anything we serve will do.
+     *
+     * Matched here rather than by asking willdurand/negotiation a second time on a bare `*\/*`,
+     * which is how API Platform works around the same library quirk: that retry looks only at
+     * whether the raw header contains the substring, so it also fires for `*\/*;q=0` — a client
+     * saying "anything except everything" — and for a `*\/*` appearing inside a parameter
+     * value. Working from the parsed, q=0-filtered list makes both cases fall out.
+     */
+    private function canProduce(string $mediaType): bool
+    {
+        if ($mediaType === '*/*') {
+            return true;
+        }
+
+        [$type] = \explode('/', $mediaType, 2);
+
+        foreach ($this->supportedMediaTypes as $supported) {
+            if (\strcasecmp($mediaType, $supported) === 0) {
+                return true;
+            }
+
+            // `application/*` accepts every media type of that top-level type.
+            if (\str_ends_with($mediaType, '/*') && \str_starts_with($supported, $type . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

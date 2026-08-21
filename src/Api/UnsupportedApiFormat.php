@@ -22,17 +22,25 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 final class UnsupportedApiFormat extends NotAcceptableHttpException implements ProvidesApiProblem
 {
     /**
-     * @param list<string> $supportedMediaTypes
+     * @param list<string> $supportedMediaTypes empty when they could not be determined — see
+     *                                          UnsupportedFormatExceptionListener, which
+     *                                          recovers them from a framework message
      */
     public function __construct(
         private readonly string $requestedMediaTypes,
         private readonly array $supportedMediaTypes,
+        ?\Throwable $previous = null,
     ) {
-        parent::__construct(\sprintf(
-            'Requested format "%s" is not supported. Supported MIME types are "%s".',
-            $requestedMediaTypes,
-            \implode('", "', $supportedMediaTypes),
-        ));
+        parent::__construct(
+            $supportedMediaTypes === []
+                ? \sprintf('Requested format "%s" is not supported.', $requestedMediaTypes)
+                : \sprintf(
+                    'Requested format "%s" is not supported. Supported MIME types are "%s".',
+                    $requestedMediaTypes,
+                    \implode('", "', $supportedMediaTypes),
+                ),
+            $previous,
+        );
     }
 
     public function apiProblem(): ApiProblem
@@ -44,7 +52,10 @@ final class UnsupportedApiFormat extends NotAcceptableHttpException implements P
             metadata: ProblemMetadata::forHeader(
                 'Accept',
                 $this->requestedMediaTypes,
-                ['supported' => $this->supportedMediaTypes],
+                // Omitted rather than published empty when unknown: `expected.supported` says
+                // "these would have been accepted", and an empty list says the API accepts
+                // nothing, which is a different and false claim.
+                $this->supportedMediaTypes === [] ? [] : ['supported' => $this->supportedMediaTypes],
             ),
         );
     }

@@ -76,7 +76,7 @@ evidence, and the evidence is cited there.
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
-| Content negotiation is one listener for all routes; version outranks format | this file, below |
+| Version is negotiated on every route; format only where API Platform does not | this file, below |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | this file, below |
 | Code sequences are **declared and migrated**, never filtered or ignored | this file, below |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
@@ -257,17 +257,53 @@ added tomorrow inherits it without its author knowing the class exists. Translat
 have to infer from a message whether a given 406 was about a version or a format.
 
 **Version is asked before format, and the order carries meaning.** A client naming
-`application/vnd.ajajaj.v9+json` has named a media type this API cannot serve, so format
+`application/vnd.ajajaj.v9+json` has also named a media type this API cannot serve, so format
 negotiation alone would refuse it as an unsupported *format* — true and useless, since the
 remedy is to name a version that exists and a list of media types does not say that. Asking the
 narrower question first is what lets each failure describe itself, and the two are separate
 published types (`unsupported-api-version`, `unsupported-api-format`) because their remedies
 differ.
 
+**Version is asked on every route; format only where nothing else asks it.** This asymmetry is
+the part that is easy to get wrong, and getting it wrong breaks the API in a way tests over the
+catalogue alone do not see. *Which* media types are acceptable differs per route family — a
+resource negotiates against `formats`, the documentation against `docs_formats`, an error
+against `error_formats`. A listener imposing the resource list on every route therefore refuses
+the API's own documentation (`text/html` on `/docs`) and its own error type
+(`application/problem+json`), which is worse than the inconsistency it set out to fix. So API
+Platform keeps deciding format on its own routes, and `UnsupportedFormatExceptionListener`
+translates its bare `NotAcceptableHttpException` into `unsupported-api-format` afterwards — the
+decision stays where the knowledge is, and only the vocabulary is ours. That listener must
+exclude anything already implementing `ProvidesApiProblem`: `UnsupportedApiVersion` extends the
+same framework class, so a check for `NotAcceptableHttpException` alone rewrites a version
+problem into a format one and undoes the whole distinction.
+
+Version is different, and *is* asked everywhere: no framework negotiates it, and answering it
+uniformly is the entire point.
+
+**A route outside the versioned surface says so on itself**, via
+`defaults: [UnversionedRoute::DEFAULT => true]`. `/health` is the case: its consumers are Docker
+healthchecks and Kubernetes probes, which cannot negotiate and must not start failing because
+the API gained a version — a probe sending `Accept: text/csv` would otherwise get a 406 and mark
+the container unhealthy. Declared on the route rather than listed inside the listener, so the
+exemption cannot outlive a rename.
+
+**`Accept` is parsed once, in `AcceptHeader`, because both negotiators got it wrong differently.**
+It is a list of *alternatives*, so a client offering a version we lack alongside one we have is
+asking for something we can serve; matching the raw header with a regex saw only the first
+vendor type and decided the outcome by the order the client happened to write them in. And
+RFC 9110 §12.5.1 makes `q=0` an explicit rejection, which `willdurand/negotiation` reads as the
+weakest preference — so `application/json;q=0, text/csv` was answered with JSON and a 200, a
+body the client had said it would not take. Symfony's `getAcceptableContentTypes()` does the
+q-value sorting but **does not strip media-range parameters**, so `*/*; charset=utf-8` (what
+PhpStorm sends) comes back with the parameter attached and matches nothing; stripping happens
+here too, once, rather than as a wildcard retry in each caller.
+
 **The supported media types come from the `api_platform.formats` container parameter**, never a
 second copy. The list is decided in `config/packages/api_platform.yaml`; a copy would disagree
 with it the first time either was edited, and the API would publish a set of types it does not
-serve.
+serve. Note this is *only* the resource list — `docs_formats` and `error_formats` are separate
+parameters, which is exactly why the listener must not apply it to API Platform's own routes.
 
 These two are the only problem types core itself raises, and the only ones documented in
 `Ajajaj\Api\Problem` rather than by their module — versioning and representation are the API's

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Controller;
 
+use Ajajaj\Api\UnversionedRoute;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -32,7 +33,15 @@ final readonly class HealthController
         private KernelInterface $kernel,
     ) {}
 
-    #[Route('/health', name: 'health', methods: ['GET'])]
+    #[Route(
+        '/health',
+        name: 'health',
+        // Says out loud what the docblock above claims: this route is not part of the versioned
+        // API surface, so ContentNegotiationListener leaves it alone. Declared here rather than
+        // listed inside the listener, so the exemption cannot outlive a rename of this route.
+        defaults: [UnversionedRoute::DEFAULT => true],
+        methods: ['GET'],
+    )]
     public function __invoke(): JsonResponse
     {
         return new JsonResponse([
