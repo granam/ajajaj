@@ -59,9 +59,20 @@ final class InvalidRequestField extends UnprocessableEntityHttpException impleme
      * whatever arrived. An object or array is named by its type instead of echoed: the
      * member keeps its meaning, and an error body cannot be inflated by the request that
      * caused it.
+     *
+     * INF and NAN are named the same way, and the reason is not tidiness. `is_scalar(INF)` is
+     * true, so an overflowing number — `1e400`, which json_decode happily returns as INF —
+     * was echoed straight into the body and then threw "Inf and NaN cannot be JSON encoded"
+     * while rendering it: a 500 raised by the very response that was correctly refusing the
+     * request, from *any* member rather than only a numeric one. A value JSON cannot express
+     * is a value this member cannot carry.
      */
     private function publishableValue(): string|int|float|bool|null
     {
+        if (\is_float($this->value) && !\is_finite($this->value)) {
+            return \get_debug_type($this->value);
+        }
+
         return \is_scalar($this->value) || $this->value === null
             ? $this->value
             : \get_debug_type($this->value);

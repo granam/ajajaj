@@ -216,6 +216,17 @@ so an index added tomorrow is caught here rather than by whoever first collides 
 generated primary key is the single exemption, because nothing supplies it and no request can
 collide with one.
 
+**A number too large to be a float crashed the error body itself.** `1e400` decodes to `INF`,
+which `is_scalar()` calls a scalar, so it was echoed into `given.value` and threw "Inf and NaN
+cannot be JSON encoded" while rendering — a 500 raised by the very response that was correctly
+refusing the request, and from *any* member rather than only a numeric one, since every
+refusal publishes what the client sent. A value JSON cannot express is a value that member
+cannot carry, so it is named by its type like a nested object.
+
+Worth noting where this one came from: it is the only failure on this branch that lives in the
+*error* path rather than the write path, which is why probing found it and no test shaped
+around valid-ish input would have.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry

@@ -320,6 +320,34 @@ final class ProductWriteTest extends WebTestCase
      * a signed amount over the same value object. So the sign is checked where the meaning is
      * known — a *price* cannot be negative.
      */
+    /**
+     * A number too large for a float overflows to INF, which `is_scalar()` calls a scalar — so
+     * it was echoed into `given.value` and detonated at serialization: "Inf and NaN cannot be
+     * JSON encoded", a 500 while rendering an otherwise perfectly correct 422. It fires from
+     * any member, not just a numeric one, because every refusal publishes what the client sent.
+     */
+    #[Test]
+    public function a_number_too_large_to_be_a_float_does_not_break_the_error_body(): void
+    {
+        foreach (['price', 'available', 'code', 'zzz'] as $member) {
+            // Sent as raw text: PHP cannot json_encode INF either, so building this body with
+            // json_encode() would fail in the test rather than in the API.
+            $this->client->request(
+                'PATCH',
+                '/products/1560',
+                server: ['CONTENT_TYPE' => self::MERGE_PATCH],
+                content: \sprintf('{"%s": 1e400}', $member),
+            );
+
+            self::assertSame(422, $this->client->getResponse()->getStatusCode(), $member);
+
+            $body = ResponseBody::json($this->client->getResponse());
+
+            // Named by its type rather than echoed, the same treatment a nested object gets.
+            self::assertSame('float', self::givenValueOf($body), $member);
+        }
+    }
+
     #[Test]
     public function a_negative_price_is_refused_on_both_paths(): void
     {
