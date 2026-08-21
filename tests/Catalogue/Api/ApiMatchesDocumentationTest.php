@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Catalogue\Api\ProductCollectionProvider;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -236,6 +237,65 @@ final class ApiMatchesDocumentationTest extends WebTestCase
             \array_column(Availability::cases(), 'value'),
             $availability['enum'],
         );
+    }
+
+    /**
+     * Every parameter the endpoint accepts is documented, and every documented one is
+     * accepted.
+     *
+     * The two lists are written by hand in different files, and the drift between them is
+     * silent in the direction that matters: a parameter accepted but undocumented works
+     * perfectly while a client generated from the spec cannot reach it, and nothing fails.
+     * That is the failure this project has already had three times — documentation is
+     * generated, so it looks maintained long after it stopped matching the code.
+     *
+     * Compared as sets rather than in order, since neither list's order is a contract.
+     * `ACCEPTED_PARAMETERS` is read by reflection so the guard costs the constant no
+     * visibility it would not otherwise have.
+     */
+    #[Test]
+    public function the_documented_query_parameters_are_exactly_the_accepted_ones(): void
+    {
+        $accepted = (new \ReflectionClassConstant(
+            ProductCollectionProvider::class,
+            'ACCEPTED_PARAMETERS',
+        ))->getValue();
+
+        self::assertIsArray($accepted);
+
+        $specification = \json_decode($this->publishedSpecification(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($specification);
+
+        // Narrowed where the decoded document enters typed code rather than indexed through
+        // as mixed, which is what level 9 asks for everywhere outside the baseline.
+        $paths = $specification['paths'];
+        self::assertIsArray($paths);
+
+        $products = $paths['/products'];
+        self::assertIsArray($products);
+
+        $get = $products['get'];
+        self::assertIsArray($get);
+
+        $parameters = $get['parameters'];
+        self::assertIsArray($parameters);
+
+        $documented = [];
+
+        foreach ($parameters as $parameter) {
+            self::assertIsArray($parameter);
+
+            // Header parameters are negotiated rather than read from the query string, so
+            // they are documented here without ever appearing in the accepted set.
+            if ($parameter['in'] === 'query') {
+                $documented[] = $parameter['name'];
+            }
+        }
+
+        \sort($accepted);
+        \sort($documented);
+
+        self::assertSame($accepted, $documented);
     }
 
     /**

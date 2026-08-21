@@ -472,6 +472,41 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
+     * A trailing comma is what a client's own join produces, and it still names exactly one
+     * state. Refusing it would reject a well-formed question over a separator, and the
+     * problem it published would point at an empty string — telling a client that highlights
+     * `given.value` to highlight nothing.
+     */
+    #[Test]
+    public function a_separator_with_no_state_after_it_is_not_a_mistake(): void
+    {
+        foreach (['in_stock,', ',in_stock', 'in_stock,,out_of_stock'] as $requested) {
+            $codes = \array_column(
+                $this->productsOf('/products?sort=code&availability=' . \urlencode($requested)),
+                'code',
+            );
+
+            self::assertNotSame([], $codes, $requested);
+            self::assertContains('1001', $codes, $requested);
+        }
+    }
+
+    /**
+     * One malformed parameter is one failure. Reporting each empty component separately made
+     * `,` publish two byte-identical members of `errors` — which is reserved for genuinely
+     * distinct failures, and told a client there were two independent things to fix while
+     * giving it no way to tell them apart.
+     */
+    #[Test]
+    public function separators_alone_filter_nothing_rather_than_reporting_one_mistake_twice(): void
+    {
+        $page = $this->get('/products?availability=,&countMode=exact');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame(self::CATALOGUE_SIZE, $page['total'], 'Separators alone constrain nothing.');
+    }
+
+    /**
      * A state the flag resolver never returns is still a *valid* thing to ask for: the four
      * cases are published so a client written today keeps working when the stock ledger
      * starts producing them. So this is an empty page, not a 400.

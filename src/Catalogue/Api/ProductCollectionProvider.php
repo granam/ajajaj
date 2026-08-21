@@ -59,6 +59,11 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      *
      * Kept beside the code that reads them: a parameter added below and forgotten here
      * would be refused before it could be read, which fails loudly rather than silently.
+     *
+     * That covers this constant against the parsing, and nothing else — the documented list
+     * lives in `ProductResource` and would drift from this one in silence, since a parameter
+     * accepted but undocumented works perfectly while a client generated from the spec
+     * cannot reach it. `ApiMatchesDocumentationTest` is what ties the two together.
      */
     private const array ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency', 'availability'];
 
@@ -363,6 +368,19 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             // is not part of the value. Not case-folded: these are enum values, and matching
             // `IN_STOCK` would publish a second spelling nothing else in the API accepts.
             $state = \trim($state);
+
+            // A separator artefact, not a state anyone asked for: `in_stock,` is what a
+            // client's own join produces, and refusing it would reject a request that names
+            // exactly one valid state. Reporting it instead would publish `given.value: ""`,
+            // which tells a client highlighting the offending token to highlight nothing —
+            // and two of them in `,` would publish one mistake as two indistinguishable
+            // members of `errors`, which is reserved for genuinely distinct failures.
+            //
+            // Inside the loop rather than a guard on the whole string, because an empty
+            // component appears between two commas as readily as at either end.
+            if ($state === '') {
+                continue;
+            }
 
             if (Availability::tryFrom($state) === null) {
                 $problems[] = new InvalidQueryParameter(
