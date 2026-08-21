@@ -6,6 +6,7 @@ namespace Ajajaj\Tests\Catalogue\Code;
 
 use Ajajaj\Catalogue\Code\CodeSequenceName;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Sequence;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\Test;
@@ -71,13 +72,22 @@ final class CodeSequenceSchemaTest extends KernelTestCase
 
         $connection = self::getContainer()->get(Connection::class);
 
-        foreach ($this->declaredSequenceNames() as $name) {
-            $found = $connection->fetchOne(
-                'SELECT sequencename FROM pg_sequences WHERE schemaname = current_schema() AND sequencename = :name',
-                ['name' => $name],
-            );
+        // introspectSequences() rather than a pg_sequences query: the assertion is about
+        // the migrations, not about PostgreSQL's system catalogues, and DBAL already
+        // knows how to ask each platform.
+        //
+        // The unqualified name, because introspection reports "public"."product_code_seq"
+        // while a declaration names the sequence alone — comparing the qualified form
+        // fails against a sequence that is in fact there.
+        $built = \array_map(
+            static fn(Sequence $sequence): string => $sequence->getObjectName()
+                ->getUnqualifiedName()
+                ->getValue(),
+            $connection->createSchemaManager()->introspectSequences(),
+        );
 
-            self::assertSame($name, $found, \sprintf(
+        foreach ($this->declaredSequenceNames() as $name) {
+            self::assertContains($name, $built, \sprintf(
                 'Sequence "%s" is declared but no migration builds it.',
                 $name,
             ));
