@@ -66,9 +66,17 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     Fixed bands are deliberately not offered: a shopper types their own
                     numbers, and the band boundaries a storefront renders differ per category.
 
-                    Like `availability`, it filters the *resolved* price — the same number the
-                    product itself publishes — so a listing can never disagree with the product
-                    page about what something costs.
+                    Like `availability`, it filters the *resolved* price rather than a stored
+                    column — the same number a price resolver produces for the product page —
+                    so the listing and the detail page can never disagree about what a variant
+                    costs.
+
+                    **A product matches when any one of its variants does, and `price` is
+                    always the default variant's.** So a product with a cheap variant can be
+                    kept by a low `priceMax` while publishing a higher `price`: the band was
+                    satisfied by a variant this response does not yet describe. Until variants
+                    are published, treat `price` as the default variant's price and not as
+                    evidence of why the product matched.
 
                     **Locale and currency** behave exactly as on a single product, including
                     per-field `fallback` disclosure.

@@ -296,6 +296,19 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $availabilities = $this->requestedAvailabilities($request, $problems);
         $priceRange = $this->requestedPriceRange($request, $problems);
 
+        // Asked here rather than beside the filter below, and asked on whether a bound was
+        // *named* rather than on whether it parsed. A price in a currency this shop does not
+        // price in is unanswerable whatever else the request got wrong, and deferring it
+        // until the bounds parsed made it disappear behind any unrelated 400: a client would
+        // fix its `limit`, resend, and only then be told about the currency.
+        //
+        // It is thrown rather than collected because it is a 406 and the collected problems
+        // are 400s — `errors` carries failures that share a status, and mixing one in would
+        // publish an envelope whose own status contradicts a member.
+        if ($this->namesAPriceBound($request)) {
+            $this->refuseUnpricedCurrency($this->requestedCurrency($request));
+        }
+
         // One failure stays one problem. Wrapping it would make every client unwrap a
         // single-element array forever, for the common case.
         if (\count($problems) === 1) {
@@ -343,23 +356,6 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         }
 
         if ($priceRange !== null) {
-            $currency = $this->requestedCurrency($request);
-
-            // Refused here rather than left to the empty page it would otherwise produce.
-            // The projection holds no row at an unpriced currency's coordinate, so the band
-            // would match nothing and answer 200 with an empty catalogue — and the presenter,
-            // which is what raises the 406, only ever runs over products the filter kept. So
-            // adding a price bound would silently turn this endpoint's own refusal into
-            // "nothing costs that", which is a different and wrong answer to a client that
-            // asked in a currency this shop does not price in. Unfiltered, `/products?
-            // currency=EUR` already 406s; this keeps the two agreeing.
-            if (!\in_array($currency, $this->pricedCurrencies(), true)) {
-                throw new CurrencyNotPriced(
-                    $currency,
-                    \sprintf('This shop does not price in %s, so it cannot filter by a price in it.', $currency),
-                );
-            }
-
             $criteria->filterByResolved(ResolvedFilter::inRange(
                 ProjectedField::PriceGross,
                 // The coordinate is what stops the bound being compared against the wrong
@@ -367,7 +363,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 // named, and the projection holds one row per currency — so reading it at
                 // this coordinate is what makes the two agree by construction rather than
                 // by both happening to mean CZK.
-                ProjectionCoordinates::forCurrency($currency),
+                ProjectionCoordinates::forCurrency($this->requestedCurrency($request)),
                 $priceRange,
             ));
         }
@@ -388,6 +384,41 @@ final readonly class ProductCollectionProvider implements ProviderInterface
     private function requestedCurrency(?Request $request): string
     {
         return $request?->query->getString('currency') ?: $this->defaultCurrency;
+    }
+
+    /**
+     * Whether the client named a price bound at all — however malformed.
+     *
+     * Presence, not validity, because the currency question is unanswerable either way: a
+     * band in a currency this shop does not price in cannot be served whether or not its
+     * numbers parsed, and asking only about parsed bounds is what let an unrelated 400 hide
+     * the 406.
+     */
+    private function namesAPriceBound(Request $request): bool
+    {
+        return $request->query->getString('priceMin') !== ''
+            || $request->query->getString('priceMax') !== '';
+    }
+
+    /**
+     * Refuses a price band in a currency the projection holds no rows for.
+     *
+     * Without this the band matches nothing, so nothing is presented — and the presenter is
+     * what raises the 406. Naming a price would therefore have turned this endpoint's own
+     * refusal into 200 and an empty catalogue: "nothing costs that" instead of "we do not
+     * price in EUR". Unfiltered, `/products?currency=EUR` already 406s, and the two must
+     * agree.
+     */
+    private function refuseUnpricedCurrency(string $currency): void
+    {
+        if (\in_array($currency, $this->pricedCurrencies(), true)) {
+            return;
+        }
+
+        throw new CurrencyNotPriced(
+            $currency,
+            \sprintf('This shop does not price in %s, so it cannot filter by a price in it.', $currency),
+        );
     }
 
     /**
@@ -433,6 +464,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      */
     private function requestedPriceRange(Request $request, array &$problems): ?Range
     {
+        // How many problems the rest of the request already had. The comparison below has to
+        // be against *this*, never against `$problems !== []`: the array is shared with every
+        // other parameter, so an empty test asks "did anything at all fail" and answers yes
+        // for an unrelated `?bogus=1`. The inverted band was then never examined and never
+        // reported — one round trip per mistake, which is the exact failure collecting
+        // problems exists to prevent.
+        $problemsBefore = \count($problems);
+
         $minimum = $this->priceBound($request, 'priceMin', $problems);
         $maximum = $this->priceBound($request, 'priceMax', $problems);
 
@@ -443,7 +482,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         // A bound that failed to parse is already a problem, and pairing it with the one that
         // did parse would build a half-range the client never asked for — narrower than the
         // request, and about to be thrown away anyway when the problems are raised.
-        if ($problems !== []) {
+        if (\count($problems) !== $problemsBefore) {
             return null;
         }
 
@@ -452,11 +491,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             // did not ask; an empty page looks like a catalogue with nothing in that band,
             // which is exactly the wrong conclusion to hand someone debugging their own
             // slider. Reported against `priceMin` because that is the bound a client moves to
-            // fix it, with both published in `expected` so it can see the pair it sent.
+            // fix it, with the other bound named by its own parameter rather than published as
+            // `maximum` — that key means "the largest value this parameter may take", and a
+            // client rendering it generically would tell the user their minimum may not exceed
+            // 30000, which is not the rule.
             $problems[] = new InvalidQueryParameter(
                 'priceMin',
                 $minimum,
-                ['maximum' => $maximum],
+                ['priceMax' => $maximum],
                 \sprintf('priceMin must not exceed priceMax, got %d and %d.', $minimum, $maximum),
             );
 
@@ -491,8 +533,9 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         // Digits only, so a leading `+`, a decimal point and any stray whitespace are all
         // refused by the same check rather than each needing its own. `ctype_digit` on a
-        // non-empty string is exactly "a non-negative whole number", which is what a price in
-        // minor units is.
+        // non-empty string is exactly "a non-negative whole number" — of the *value*, note,
+        // not of its spelling: `0050000` passes too, which is why the canonical form is
+        // checked separately below.
         if (!\ctype_digit($raw)) {
             $problems[] = new InvalidQueryParameter(
                 $parameter,
@@ -503,6 +546,39 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                     $parameter,
                     $raw,
                 ),
+            );
+
+            return null;
+        }
+
+        // `ctype_digit` is happy with a number no int can hold, and `(int)` then *saturates*
+        // rather than overflowing or erroring — so `priceMin=99999999999999999999999` silently
+        // became PHP_INT_MAX and answered 200 with an empty page. That is this method's own
+        // stated failure, arrived at by a different route: a question answered about a
+        // different number than the one asked. Compared as strings, because comparing as ints
+        // is exactly the operation that has already lost the information.
+        $largest = (string) \PHP_INT_MAX;
+
+        if (\strlen($raw) > \strlen($largest) || (\strlen($raw) === \strlen($largest) && $raw > $largest)) {
+            $problems[] = new InvalidQueryParameter(
+                $parameter,
+                $raw,
+                ['maximum' => \PHP_INT_MAX],
+                \sprintf('%s is larger than any price this shop can hold, got "%s".', $parameter, $raw),
+            );
+
+            return null;
+        }
+
+        // One spelling per bound. `0050000` and `50000` are the same price, and accepting both
+        // means a bound has no canonical form — harmless while nothing keys on it, and a
+        // silent source of two cache entries for one question the moment something does.
+        if ($raw !== \ltrim($raw, '0') && $raw !== '0') {
+            $problems[] = new InvalidQueryParameter(
+                $parameter,
+                $raw,
+                ['pattern' => '^(0|[1-9][0-9]*)$'],
+                \sprintf('%s must not carry leading zeros, got "%s".', $parameter, $raw),
             );
 
             return null;

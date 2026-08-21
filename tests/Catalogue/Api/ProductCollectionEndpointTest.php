@@ -782,7 +782,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         $expected = $metadata['expected'];
         self::assertIsArray($expected);
-        self::assertSame(30000, $expected['maximum'], 'A client must be told which bound it collided with.');
+        self::assertSame(30000, $expected['priceMax'], 'A client must be told which bound it collided with.');
     }
 
     /**
@@ -930,6 +930,185 @@ final class ProductCollectionEndpointTest extends WebTestCase
         );
 
         self::assertSame(['1006'], $codes, 'Only the unsellable product is above this bound.');
+    }
+
+    /**
+     * An inverted band is still reported when something *else* about the request was also
+     * wrong — the case that made the check useless in practice.
+     *
+     * The guard tested the shared problem array, which every other parameter writes into, so
+     * a stray `?bogus=1` meant the bounds were never examined at all and the client was told
+     * only about `bogus`. It would fix that, resend, and collect a second 400 — one round
+     * trip per mistake, which is the whole thing collecting problems exists to prevent.
+     */
+    #[Test]
+    public function an_inverted_band_is_reported_alongside_another_bad_parameter(): void
+    {
+        $this->client->request('GET', '/products?priceMin=60000&priceMax=30000&bogus=1');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        $types = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            $types[] = $error['type'];
+        }
+
+        self::assertContains(
+            '/errors/invalid-query-parameter',
+            $types,
+            'The inverted band must be reported even when another parameter also failed.',
+        );
+        self::assertContains('/errors/unknown-query-parameter', $types);
+    }
+
+    /**
+     * The unpriced-currency refusal survives an unrelated bad parameter too.
+     *
+     * Same root cause as the inverted band, one level up: the 406 was only reached once the
+     * bounds had parsed, so any 400 hid it and the client learned about its currency only on
+     * the following request. A price in a currency this shop cannot price is unanswerable
+     * whatever else went wrong, so it is decided first.
+     */
+    #[Test]
+    public function an_unpriced_currency_is_refused_even_when_another_parameter_is_invalid(): void
+    {
+        $this->client->request('GET', '/products?priceMax=30000&currency=EUR&limit=5000');
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/currency-not-priced',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
+     * And it is refused even when the bound itself is malformed: the currency is unanswerable
+     * either way, so presence of a bound is what triggers the question, not its validity.
+     */
+    #[Test]
+    public function an_unpriced_currency_is_refused_even_when_the_bound_is_malformed(): void
+    {
+        $this->client->request('GET', '/products?priceMax=abc&currency=EUR');
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * `ctype_digit` accepts a number no int can hold, and `(int)` then saturates at
+     * PHP_INT_MAX rather than overflowing or erroring — so the request quietly became a
+     * question about a different number and answered 200 with an empty page.
+     */
+    #[Test]
+    public function a_bound_larger_than_any_price_is_refused(): void
+    {
+        $this->client->request('GET', '/products?priceMin=99999999999999999999999');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('priceMin', $given['parameter']);
+    }
+
+    /**
+     * PHP_INT_MAX itself is a valid bound — the check refuses what cannot be held, not what
+     * is merely large, and an off-by-one here would refuse a legal value.
+     */
+    #[Test]
+    public function the_largest_holdable_bound_is_accepted(): void
+    {
+        $this->client->request('GET', '/products?priceMax=' . \PHP_INT_MAX);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * One spelling per bound. `0050000` and `50000` are the same price, and accepting both
+     * leaves a bound with no canonical form — harmless until something keys a cache on it.
+     */
+    #[Test]
+    public function a_bound_with_leading_zeros_is_refused(): void
+    {
+        $this->client->request('GET', '/products?priceMax=0050000');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/invalid-query-parameter',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
+     * Zero is a legal bound and is not a leading zero — the canonical spelling of nothing.
+     */
+    #[Test]
+    public function a_zero_bound_is_accepted(): void
+    {
+        $this->client->request('GET', '/products?priceMin=0');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * The inverted-band problem names the other bound by its own parameter, never as
+     * `expected.maximum`.
+     *
+     * That key means "the largest value *this* parameter may take" — it is what `limit`
+     * publishes — so putting `priceMax`'s value there tells a client generically rendering
+     * "must be at most {maximum}" that the minimum may not exceed 30000, which is not the
+     * rule that was broken.
+     */
+    #[Test]
+    public function an_inverted_band_names_the_other_bound_rather_than_calling_it_a_maximum(): void
+    {
+        $this->client->request('GET', '/products?priceMin=60000&priceMax=30000');
+
+        $metadata = ResponseBody::json($this->client->getResponse())['metadata'];
+        self::assertIsArray($metadata);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+
+        self::assertSame(30000, $expected['priceMax']);
+        self::assertArrayNotHasKey('maximum', $expected, 'The other bound is not a rule about priceMin.');
+    }
+
+    /**
+     * The documented consequence of matching on any variant: a product kept by a cheap variant
+     * still publishes its *default* variant's price, so `price` can sit outside the band.
+     *
+     * Asserted rather than left implicit because the operation's description now promises
+     * exactly this, and the promise is only worth making if something fails when it stops
+     * being true — the day variants are published, this test is what says the contract moved.
+     */
+    #[Test]
+    public function a_product_kept_by_a_cheap_variant_still_publishes_its_default_price(): void
+    {
+        $listed = $this->productsOf('/products?priceMax=10000');
+
+        self::assertCount(1, $listed);
+        self::assertSame(self::MULTI_VARIANT_CODE, $listed[0]['code']);
+        self::assertSame(
+            self::PRICES[self::MULTI_VARIANT_CODE],
+            $listed[0]['price'],
+            'price is the default variant\'s, not the one that satisfied the band.',
+        );
     }
 
     /**
