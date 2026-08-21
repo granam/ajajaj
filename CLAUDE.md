@@ -73,6 +73,7 @@ evidence, and the evidence is cited there.
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | this file, below |
+| An availability filter names states, unions them, and defaults to none | this file, below |
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Resolved values reach the filter engine through a **projector**, never a connector | [docs/projection.md](docs/projection.md) |
 | A validity window is **evaluated at read time**, never projected away | [docs/projection.md](docs/projection.md) |
@@ -736,6 +737,38 @@ The published field is a **string enum, never a boolean and never a count**. Ref
 only `string`, so the cases are listed in an `#[ApiProperty(openapiContext:)]` — asserted
 against `Availability::cases()` rather than a second hand-written list, so a case added and
 forgotten fails a test instead of shipping as a state the documentation denies exists.
+
+### Filtering by it: `?availability=`, and what the name settles
+
+`GET /products?availability=in_stock,on_backorder` keeps products with a variant in one of
+the named states. Three decisions are baked into that spelling, each refusing a cheaper one:
+
+**The parameter names the state, not a boolean.** `?available=true` reads better today and
+cannot survive the ledger: `on_backorder` is sellable without being in stock, so a boolean
+would have to pick one of them and would then mean something different once stock is counted.
+The four cases are already published on the DTO precisely so a client handles them, and the
+filter reuses that same vocabulary rather than inventing a second one beside it.
+
+**Several states are a union, and no state is a default.** Comma-separated values are what
+ticking two boxes of one facet means; an equality filter would make that two requests a client
+merges itself. And an unfiltered `GET /products` still returns everything — a default hiding
+unsellable rows is a trap for every export and integration that never thinks to ask for what
+it is not being shown, and it makes "how many products are there" quietly unanswerable. A
+storefront wanting sellable-only asks.
+
+**It filters the projection, never `product_variant.available`.** The provider builds a
+`ResolvedFilter::anyOf(ProjectedField::Availability, …)`, so the listing agrees with the
+product page by construction rather than by both happening to read the same column while
+`FlagAvailabilityResolver` is a passthrough. Nothing new materialises it: the projector
+already writes an `availability` row per variant at the empty coordinate, and the invalidation
+listener already re-projects when the flag changes ([docs/projection.md](docs/projection.md)).
+That is why this filter needed no migration and no new resolver — the whole cost was paid by
+the projection, which is what that mechanism exists for.
+
+An unknown state is refused with `invalid-query-parameter` rather than ignored, and one bad
+state refuses the whole filter: accepting the rest would answer a narrower question than the
+client asked, with no way for it to notice. A state nothing is in yet — `pre_order` today — is
+a valid ask and an empty page, not a 400.
 
 ## Aliased imports say which one they are
 

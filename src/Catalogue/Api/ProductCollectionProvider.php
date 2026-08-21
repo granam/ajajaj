@@ -12,15 +12,19 @@ use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
 use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Projection\ProjectedField;
+use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\InvalidCursor;
 use Ajajaj\Catalogue\Source\ProductSource;
+use Ajajaj\Catalogue\Source\ResolvedFilter;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Catalogue\Source\UnknownCriteriaField;
 use Ajajaj\Pipeline\Pipeline;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineStage;
+use Ajajaj\Stock\Availability\Availability;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -56,7 +60,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      * Kept beside the code that reads them: a parameter added below and forgotten here
      * would be refused before it could be read, which fails loudly rather than silently.
      */
-    private const array ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency'];
+    private const array ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency', 'availability'];
 
     public function __construct(
         private ProductSource $productSource,
@@ -269,6 +273,8 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             );
         }
 
+        $availabilities = $this->requestedAvailabilities($request, $problems);
+
         // One failure stays one problem. Wrapping it would make every client unwrap a
         // single-element array forever, for the common case.
         if (\count($problems) === 1) {
@@ -299,6 +305,86 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             $criteria->sortBy($sortField, $direction);
         }
 
+        if ($availabilities !== []) {
+            // Through filterByResolved(), never filterBy(): what a client asks for is the
+            // *resolved* availability, and the column behind it is only the flag resolver's
+            // input. Filtering the column would agree with the product page exactly as long
+            // as that resolver stays a passthrough, and disagree silently afterwards
+            // (docs/projection.md).
+            $criteria->filterByResolved(ResolvedFilter::anyOf(
+                ProjectedField::Availability,
+                // Availability varies with nothing today, so it is projected at the empty
+                // coordinate — which is a coordinate, not a special case. When stock becomes
+                // per-location this is where the location goes, and the filter reads the same.
+                ProjectionCoordinates::none(),
+                $availabilities,
+            ));
+        }
+
         return $criteria;
+    }
+
+    /**
+     * The availability states a client asked for, or none if it asked for nothing.
+     *
+     * **Comma-separated, and multi-select by nature.** `?availability=in_stock,on_backorder`
+     * is a union, because that is what ticking two boxes of one facet means everywhere; an
+     * equality filter would make it two requests a client has to merge itself.
+     *
+     * **No default.** An empty parameter filters nothing, so `GET /products` keeps returning
+     * the whole catalogue. A storefront wanting sellable-only asks for it — the reverse, a
+     * default that hides rows, is a trap for every integration and export that never thinks
+     * to ask, and it makes "how many products are there" quietly unanswerable.
+     *
+     * Named for the published enum rather than for a boolean: `?available=true` reads well
+     * today and cannot survive `on_backorder`, which is sellable without being in stock. The
+     * four cases are already published on the product DTO precisely so a client handles them.
+     *
+     * @param list<ProvidesApiProblem&\Throwable> $problems collected, not thrown, so a
+     *                                                      request with two mistakes reports
+     *                                                      both
+     *
+     * @return list<string>
+     */
+    private function requestedAvailabilities(Request $request, array &$problems): array
+    {
+        $requested = $request->query->getString('availability');
+
+        if ($requested === '') {
+            return [];
+        }
+
+        $allowed = \array_column(Availability::cases(), 'value');
+
+        $states = [];
+
+        foreach (\explode(',', $requested) as $state) {
+            // Trimmed because `in_stock, out_of_stock` is what a human writes and the space
+            // is not part of the value. Not case-folded: these are enum values, and matching
+            // `IN_STOCK` would publish a second spelling nothing else in the API accepts.
+            $state = \trim($state);
+
+            if (Availability::tryFrom($state) === null) {
+                $problems[] = new InvalidQueryParameter(
+                    'availability',
+                    $state,
+                    ['allowed' => $allowed],
+                    \sprintf(
+                        'availability must be one of: %s. Separate several with commas.',
+                        \implode(', ', $allowed),
+                    ),
+                );
+
+                continue;
+            }
+
+            // Deduplicated, so `?availability=in_stock,in_stock` is one accepted value rather
+            // than a repeated IN member. Values, not keys, because the filter takes a list.
+            if (!\in_array($state, $states, true)) {
+                $states[] = $state;
+            }
+        }
+
+        return $states;
     }
 }

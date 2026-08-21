@@ -54,6 +54,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     mode you requested: `estimate` answers precisely today, and an
                     implementation reading a capped search-engine count would not.
 
+                    **Filtering by `availability`** keeps only products with a variant in one
+                    of the named states. It filters the *resolved* availability — the same
+                    answer the product itself publishes — so a listing can never disagree with
+                    the product page about what is buyable. Nothing is filtered by default.
+
                     **Locale and currency** behave exactly as on a single product, including
                     per-field `fallback` disclosure.
                     MARKDOWN,
@@ -104,6 +109,22 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                         schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
                     ),
                     new ParameterModel(
+                        name: 'availability',
+                        in: 'query',
+                        description: 'Keep only products a client can get in one of these states, '
+                            . 'comma-separated: in_stock, out_of_stock, on_backorder, pre_order. '
+                            . 'Several states are a union, as ticking two boxes of one facet is. '
+                            . 'Omitted, nothing is filtered — the catalogue is not narrowed to '
+                            . 'sellable products by default, so an export sees everything and a '
+                            . 'storefront asks for what it wants to show. A product matches when '
+                            . 'any one of its variants does.',
+                        required: false,
+                        schema: [
+                            'type' => 'string',
+                            'example' => 'in_stock,on_backorder',
+                        ],
+                    ),
+                    new ParameterModel(
                         name: 'Accept-Language',
                         in: 'header',
                         description: 'BCP 47 tag, e.g. cs, pl, de-AT. Falls back along the locale chain.',
@@ -114,7 +135,8 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                 responses: [
                     '200' => new ResponseModel(description: 'A page of products.'),
                     '400' => new ResponseModel(
-                        description: 'An unknown sort field, an out-of-range parameter, or an unreadable cursor. Distinguish by `type`.',
+                        description: 'An unknown sort field, an out-of-range or unrecognised parameter '
+                            . 'value, or an unreadable cursor. Distinguish by `type`.',
                     ),
                     '406' => new ResponseModel(description: 'The shop does not price in the requested currency.'),
                 ],

@@ -323,4 +323,166 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         self::assertSame('cs', $page['products'][0]['fallback']['name']);
     }
+
+    /**
+     * The filter's whole point: a page of only what the client asked for, rather than a page
+     * the storefront has to thin out afterwards — which is what breaks paging, since a page
+     * of 30 then renders as 22.
+     */
+    #[Test]
+    public function it_keeps_only_products_in_the_requested_availability(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&availability=in_stock'), 'code');
+
+        self::assertSame(['1001', '1002', '1003', '1004', '1005'], $codes);
+    }
+
+    #[Test]
+    public function it_filters_to_the_other_state_just_as_well(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&availability=out_of_stock'), 'code');
+
+        self::assertSame(['1006'], $codes);
+    }
+
+    /**
+     * Several states are a union, not an intersection — ticking two boxes of one facet
+     * widens the result set. An intersection would be unsatisfiable here, since no variant
+     * is in two states at once, so this fails loudly if the semantic is ever inverted.
+     */
+    #[Test]
+    public function several_requested_states_are_a_union(): void
+    {
+        $codes = \array_column(
+            $this->productsOf('/products?sort=code&availability=in_stock,out_of_stock'),
+            'code',
+        );
+
+        self::assertSame(['1001', '1002', '1003', '1004', '1005', '1006'], $codes);
+    }
+
+    /**
+     * A default that hides rows is a trap for exports and integrations, which never think to
+     * ask for what they are not being shown. Asserted rather than assumed: the day someone
+     * makes sellable-only the default, this is the test that says the contract changed.
+     */
+    #[Test]
+    public function it_filters_nothing_unless_asked(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code'), 'code');
+
+        self::assertContains('1006', $codes, 'An unfiltered listing must still carry what is not sellable.');
+        self::assertCount(self::CATALOGUE_SIZE, $codes);
+    }
+
+    /**
+     * The count has to count *filtered* rows, or a client paging a filtered catalogue is
+     * told how far to go by a number about a different result set.
+     */
+    #[Test]
+    public function a_count_counts_only_what_the_filter_kept(): void
+    {
+        $page = $this->get('/products?limit=2&countMode=exact&availability=in_stock');
+
+        self::assertSame(self::CATALOGUE_SIZE - 1, $page['total']);
+        self::assertTrue($page['totalIsExact']);
+    }
+
+    /**
+     * The filter and the cursor together, which is where the two most easily disagree: a
+     * cursor carries the ordering, and a filter dropped on the second request would quietly
+     * widen the walk mid-page.
+     *
+     * The property asserted is the same one unfiltered paging has — every matching product
+     * exactly once, and nothing that does not match.
+     */
+    #[Test]
+    public function paging_a_filtered_listing_visits_every_match_exactly_once(): void
+    {
+        $seen = [];
+        $uri = '/products?limit=2&sort=code&availability=in_stock';
+
+        for ($page = 0; $page < 10; ++$page) {
+            $response = $this->get($uri);
+
+            $products = $response['products'];
+            self::assertIsList($products);
+
+            foreach ($products as $product) {
+                self::assertIsArray($product);
+                $seen[] = $product['code'];
+            }
+
+            if (($response['next'] ?? null) === null) {
+                break;
+            }
+
+            $next = $response['next'];
+            self::assertIsString($next);
+
+            $uri = '/products?limit=2&sort=code&availability=in_stock&after=' . \urlencode($next);
+        }
+
+        self::assertSame(['1001', '1002', '1003', '1004', '1005'], $seen);
+    }
+
+    /**
+     * Silently ignoring it would answer with the whole catalogue and a 200 — the request
+     * looking answered while the question was dropped, which is what this API refuses
+     * everywhere else.
+     */
+    #[Test]
+    public function an_unknown_availability_state_is_refused(): void
+    {
+        $this->client->request('GET', '/products?availability=maybe');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('availability', $given['parameter']);
+        self::assertSame('maybe', $given['value']);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(
+            ['in_stock', 'out_of_stock', 'on_backorder', 'pre_order'],
+            $expected['allowed'],
+            'A client correcting a typo must be told every state it may ask for.',
+        );
+    }
+
+    /**
+     * One bad state among good ones is still a refusal. Accepting the rest would answer a
+     * narrower question than the client asked, with no way for it to notice.
+     */
+    #[Test]
+    public function one_unknown_state_refuses_the_whole_filter(): void
+    {
+        $this->client->request('GET', '/products?availability=in_stock,nonsense');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * A state the flag resolver never returns is still a *valid* thing to ask for: the four
+     * cases are published so a client written today keeps working when the stock ledger
+     * starts producing them. So this is an empty page, not a 400.
+     */
+    #[Test]
+    public function a_state_nothing_is_in_yet_is_an_empty_page_not_a_refusal(): void
+    {
+        $page = $this->get('/products?availability=pre_order&countMode=exact');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame([], $page['products']);
+        self::assertSame(0, $page['total']);
+    }
 }
