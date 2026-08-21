@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
-use Ajajaj\Catalogue\Api\ProductCollectionProvider;
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -250,18 +251,21 @@ final class ApiMatchesDocumentationTest extends WebTestCase
      * generated, so it looks maintained long after it stopped matching the code.
      *
      * Compared as sets rather than in order, since neither list's order is a contract.
-     * `ACCEPTED_PARAMETERS` is read by reflection so the guard costs the constant no
-     * visibility it would not otherwise have.
+     *
+     * **Still worth asserting now that one declaration feeds both.** A declared name being
+     * accepted and a declared name being documented are two different mechanisms — the
+     * registry answers the provider, and a *decorator* writes `/docs`, because attribute
+     * arguments must be constant expressions and a set collected from tagged services
+     * cannot be written into `#[ApiResource]`. Either half can be wired wrongly on its own,
+     * and this is what notices: a registry the OpenAPI factory never consults publishes a
+     * spec missing every declared name, while the endpoint accepts them all.
      */
     #[Test]
     public function the_documented_query_parameters_are_exactly_the_accepted_ones(): void
     {
-        $accepted = (new \ReflectionClassConstant(
-            ProductCollectionProvider::class,
-            'ACCEPTED_PARAMETERS',
-        ))->getValue();
+        $registry = self::getContainer()->get(QueryParameterRegistry::class);
 
-        self::assertIsArray($accepted);
+        $accepted = $registry->acceptedNames(OperationName::ProductCollection);
 
         $specification = \json_decode($this->publishedSpecification(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($specification);
