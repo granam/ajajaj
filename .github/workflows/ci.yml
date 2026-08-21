@@ -41,11 +41,15 @@ jobs:
                   echo "USER_ID=$(id -u)" >> "$GITHUB_ENV"
                   echo "GROUP_ID=$(id -g)" >> "$GITHUB_ENV"
 
-            # compose.yaml bind-mounts ./var, and var/ is gitignored — so it does not
-            # exist in a fresh checkout. Docker then creates the missing mount point
-            # itself, as root, and the container (which runs as the build user) cannot
-            # write into it: every console command dies on "Unable to create the cache
-            # directory". Creating it first means the runner owns it.
+            # var/ is gitignored, so a fresh checkout has none and the container creates
+            # it on first write. Pre-creating it here means the runner owns it outright
+            # rather than inheriting whatever the first writer happened to make.
+            #
+            # This used to be load-bearing: compose.yaml bind-mounted ./var separately, and
+            # a bind source that does not exist is created by the Docker daemon as root, so
+            # without this step every console command died on "Unable to create the cache
+            # directory". That mount is gone and the tree mount covers var/, so the step is
+            # now belt-and-braces rather than a fix.
             - name: Prepare var/
               run: mkdir -p var/cache var/log var/tmp
 
