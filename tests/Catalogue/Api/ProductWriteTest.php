@@ -315,12 +315,6 @@ final class ProductWriteTest extends WebTestCase
     }
 
     /**
-     * Newly reachable, because until this branch nothing could set a price from a request:
-     * `Money` validates its currency and not its amount, deliberately, since a later refund is
-     * a signed amount over the same value object. So the sign is checked where the meaning is
-     * known — a *price* cannot be negative.
-     */
-    /**
      * A number too large for a float overflows to INF, which `is_scalar()` calls a scalar — so
      * it was echoed into `given.value` and detonated at serialization: "Inf and NaN cannot be
      * JSON encoded", a 500 while rendering an otherwise perfectly correct 422. It fires from
@@ -348,6 +342,12 @@ final class ProductWriteTest extends WebTestCase
         }
     }
 
+    /**
+     * Newly reachable, because until this branch nothing could set a price from a request:
+     * `Money` validates its currency and not its amount, deliberately, since a later refund is
+     * a signed amount over the same value object. So the sign is checked where the meaning is
+     * known — a *price* cannot be negative.
+     */
     #[Test]
     public function a_negative_price_is_refused_on_both_paths(): void
     {
