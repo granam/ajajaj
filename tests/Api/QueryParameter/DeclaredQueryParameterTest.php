@@ -9,6 +9,7 @@ use Ajajaj\Api\QueryParameter\DuplicateQueryParameter;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameter;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -18,6 +19,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * A parameter declared outside the catalogue is accepted, documented and still exclusive.
@@ -194,6 +197,36 @@ final class DeclaredQueryParameterTest extends WebTestCase
     }
 
     /**
+     * A declaration that cannot be constructed at compile time is refused by name.
+     *
+     * The pass builds each tagged declaration while the container compiles, so one taking
+     * constructor arguments cannot be built at all. Left to `new`, that surfaced as a raw
+     * `ArgumentCountError` naming neither the tag nor the rule — the only branch of this pass
+     * whose diagnosis was worse than its neighbours', and for no better reason than that PHP
+     * raised it first. The three sibling guards each name the service and say what to do.
+     */
+    #[Test]
+    public function a_declaration_needing_constructor_arguments_is_refused_by_name(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition('plugin.needs_arguments', new Definition(NeedsArguments::class)
+            ->addTag('ajajaj.api.query_parameters'));
+
+        try {
+            new QueryParameterRegistryPass()->process($container);
+            self::fail('A declaration that cannot be constructed must fail the build.');
+        } catch (\LogicException $refusal) {
+            self::assertStringContainsString('plugin.needs_arguments', $refusal->getMessage());
+            self::assertStringContainsString(NeedsArguments::class, $refusal->getMessage());
+            self::assertStringContainsString(
+                'constructed while the container compiles',
+                $refusal->getMessage(),
+                'The message must say why a declaration can take no arguments.',
+            );
+        }
+    }
+
+    /**
      * The same name on two operations is not a collision — `currency` is genuinely both
      * endpoints' parameter, and the catalogue declares it twice today.
      */
@@ -310,5 +343,27 @@ final class DeclaredQueryParameterTest extends WebTestCase
                 return $this->parameters;
             }
         };
+    }
+}
+
+/**
+ * A declaration the pass cannot construct, for the guard above. Deliberately not tagged in
+ * any configuration — it is handed to a ContainerBuilder the test owns.
+ */
+final readonly class NeedsArguments implements DeclaresQueryParameters
+{
+    /**
+     * @param non-empty-string $whatever
+     */
+    public function __construct(private string $whatever) {}
+
+    public function queryParameters(): array
+    {
+        return [new QueryParameter(
+            name: $this->whatever,
+            operation: OperationName::ProductCollection,
+            description: 'Never reached.',
+            schema: ['type' => 'string'],
+        )];
     }
 }

@@ -241,44 +241,146 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     }
 
     /**
-     * Every parameter the endpoint accepts is documented, and every documented one is
-     * accepted.
+     * The catalogue's own parameters, written out rather than read from anything.
      *
-     * The two lists are written by hand in different files, and the drift between them is
-     * silent in the direction that matters: a parameter accepted but undocumented works
-     * perfectly while a client generated from the spec cannot reach it, and nothing fails.
-     * That is the failure this project has already had three times — documentation is
-     * generated, so it looks maintained long after it stopped matching the code.
+     * **A third source, and that is the whole point.** Since one declaration now feeds both
+     * the accepted set and `/docs`, asserting those two against each other compares a
+     * mechanism with itself: unregister `CatalogueQueryParameters` and the endpoint accepts
+     * nothing while the documentation publishes nothing, so both sides shrink together and
+     * the comparison passes — verified by doing it. A literal list cannot shrink with them.
      *
-     * Compared as sets rather than in order, since neither list's order is a contract.
+     * The cost is that adding a parameter means editing this list, which is exactly the
+     * friction that makes it a check: the edit is where someone confirms the new name is
+     * meant to be public.
+     */
+    private const array EXPECTED_COLLECTION_PARAMETERS = [
+        'after',
+        'availability',
+        'countMode',
+        'currency',
+        'direction',
+        'limit',
+        'priceMax',
+        'priceMin',
+        'sort',
+    ];
+
+    private const array EXPECTED_PRODUCT_PARAMETERS = ['currency'];
+
+    /**
+     * Every parameter the endpoint accepts is documented, every documented one is accepted,
+     * and both are the set this test names independently.
      *
-     * **Still worth asserting now that one declaration feeds both.** A declared name being
-     * accepted and a declared name being documented are two different mechanisms — the
-     * registry answers the provider, and a *decorator* writes `/docs`, because attribute
-     * arguments must be constant expressions and a set collected from tagged services
-     * cannot be written into `#[ApiResource]`. Either half can be wired wrongly on its own,
-     * and this is what notices: a registry the OpenAPI factory never consults publishes a
-     * spec missing every declared name, while the endpoint accepts them all.
+     * Three sources, because two of them are now the same mechanism. The registry answers the
+     * provider and a *decorator* writes `/docs` — attribute arguments must be constant
+     * expressions, so a set collected from tagged services cannot go into `#[ApiResource]` —
+     * and either half can be wired wrongly on its own. What a self-referential comparison
+     * misses is both halves failing together, which is what unregistering a declaration does.
+     *
+     * Compared as sets rather than in order, since no list's order is a contract.
+     *
+     * The plugin fixture's `customerGroup` is deliberately excluded from the literal: it is
+     * declared by a test double outside `Ajajaj\Catalogue`, and the property it exists to
+     * prove is that a module which cannot edit the catalogue can still add a parameter. So it
+     * is asserted separately, as a name present in both derived sets and absent from this one.
      */
     #[Test]
     public function the_documented_query_parameters_are_exactly_the_accepted_ones(): void
     {
+        $specification = $this->decodedSpecification();
+
+        foreach (
+            [
+                ['/products', OperationName::ProductCollection, self::EXPECTED_COLLECTION_PARAMETERS],
+                ['/products/{code}', OperationName::Product, self::EXPECTED_PRODUCT_PARAMETERS],
+            ] as [$path, $operation, $expected]
+        ) {
+            $registry = self::getContainer()->get(QueryParameterRegistry::class);
+
+            $accepted = $registry->acceptedNames($operation);
+            $documented = $this->documentedQueryParameters($specification, $path);
+
+            \sort($accepted);
+            \sort($documented);
+
+            // Everything the catalogue names must be in both, whatever else a plugin added.
+            foreach ($expected as $name) {
+                self::assertContains($name, $accepted, \sprintf('%s must be accepted on %s.', $name, $path));
+                self::assertContains($name, $documented, \sprintf('%s must be documented on %s.', $name, $path));
+            }
+
+            self::assertSame($accepted, $documented, \sprintf('Accepted and documented must agree on %s.', $path));
+        }
+    }
+
+    /**
+     * A parameter no core module declares still reaches both the accepted set and the docs.
+     *
+     * The mechanism's actual promise, and it cannot be shown by the catalogue's own
+     * parameters — those would work just as well from a constant inside `Ajajaj\Catalogue`.
+     * `PluginQueryParameters` lives outside it precisely so this asserts what a plugin gets.
+     */
+    #[Test]
+    public function a_parameter_declared_outside_the_catalogue_is_accepted_and_documented(): void
+    {
+        $specification = $this->decodedSpecification();
+
         $registry = self::getContainer()->get(QueryParameterRegistry::class);
 
-        $accepted = $registry->acceptedNames(OperationName::ProductCollection);
+        self::assertContains('customerGroup', $registry->acceptedNames(OperationName::ProductCollection));
+        self::assertContains('customerGroup', $this->documentedQueryParameters($specification, '/products'));
+        self::assertNotContains(
+            'customerGroup',
+            self::EXPECTED_COLLECTION_PARAMETERS,
+            'The plugin fixture must not be listed among the catalogue\'s own parameters.',
+        );
+    }
 
+    /**
+     * The published specification, narrowed once where it enters typed code.
+     *
+     * `json_decode` answers `array<mixed, mixed>`, and a JSON object's keys are strings — so
+     * the claim is made here, in one place, rather than waved through at each call site.
+     *
+     * @return array<string, mixed>
+     */
+    private function decodedSpecification(): array
+    {
         $specification = \json_decode($this->publishedSpecification(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($specification);
 
+        $narrowed = [];
+
+        foreach ($specification as $key => $value) {
+            self::assertIsString($key);
+
+            $narrowed[$key] = $value;
+        }
+
+        return $narrowed;
+    }
+
+    /**
+     * The query-parameter names `/docs` publishes for one path.
+     *
+     * Header parameters are negotiated rather than read from the query string, so they are
+     * documented without ever appearing in an accepted set.
+     *
+     * @param array<string, mixed> $specification
+     *
+     * @return list<string>
+     */
+    private function documentedQueryParameters(array $specification, string $path): array
+    {
         // Narrowed where the decoded document enters typed code rather than indexed through
         // as mixed, which is what level 9 asks for everywhere outside the baseline.
         $paths = $specification['paths'];
         self::assertIsArray($paths);
 
-        $products = $paths['/products'];
-        self::assertIsArray($products);
+        $operation = $paths[$path];
+        self::assertIsArray($operation);
 
-        $get = $products['get'];
+        $get = $operation['get'];
         self::assertIsArray($get);
 
         $parameters = $get['parameters'];
@@ -289,17 +391,15 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         foreach ($parameters as $parameter) {
             self::assertIsArray($parameter);
 
-            // Header parameters are negotiated rather than read from the query string, so
-            // they are documented here without ever appearing in the accepted set.
             if ($parameter['in'] === 'query') {
-                $documented[] = $parameter['name'];
+                $name = $parameter['name'];
+                self::assertIsString($name);
+
+                $documented[] = $name;
             }
         }
 
-        \sort($accepted);
-        \sort($documented);
-
-        self::assertSame($accepted, $documented);
+        return $documented;
     }
 
     /**

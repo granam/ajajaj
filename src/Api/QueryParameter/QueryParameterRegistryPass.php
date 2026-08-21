@@ -81,6 +81,25 @@ final class QueryParameterRegistryPass implements CompilerPassInterface
             ));
         }
 
+        // Constructed here, while compiling, so a declaration cannot depend on anything: the
+        // container does not exist yet. Checked rather than left to `new`, which would throw
+        // ArgumentCountError naming neither the tag nor the rule — the one branch of this
+        // method whose diagnosis was worse than its neighbours', for no reason but that PHP
+        // happens to raise it first.
+        $constructor = new \ReflectionClass($class)->getConstructor();
+
+        if ($constructor !== null && $constructor->getNumberOfRequiredParameters() > 0) {
+            throw new \LogicException(\sprintf(
+                'The service "%s" carries the "%s" tag but %s needs %d constructor argument(s). '
+                . 'A declaration is constructed while the container compiles, so it can take '
+                . 'none — state it needs belongs in the QueryParameter list it returns.',
+                $serviceId,
+                self::TAG,
+                $class,
+                $constructor->getNumberOfRequiredParameters(),
+            ));
+        }
+
         return new $class();
     }
 }
