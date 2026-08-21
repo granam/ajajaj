@@ -363,6 +363,30 @@ final class ProductWriteTest extends WebTestCase
      * which is a no-op on a patch and meaningless on a create — so a create refuses it rather
      * than answering 201 for a locale the client believes it supplied.
      */
+    /**
+     * A locale that looks like a number crashed the create path and quietly succeeded on the
+     * patch one. PHP coerces a numeric-string array key back to int, so carrying the locale
+     * through an array key turned "1" into 1, and `translate(string $locale, …)` under
+     * strict_types threw a TypeError — a 500 blaming the server for a request it should have
+     * refused.
+     *
+     * Refused on both paths now, because it is not a locale in the first place: BCP 47 tags
+     * start with letters.
+     */
+    #[Test]
+    public function a_locale_that_is_not_a_language_tag_is_refused_on_both_paths(): void
+    {
+        $this->post(['price' => 100, 'translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/translations/1', self::pointerOf(ResponseBody::json($this->client->getResponse())));
+
+        $this->patch('1560', ['translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/translations/1', self::pointerOf(ResponseBody::json($this->client->getResponse())));
+    }
+
     #[Test]
     public function a_null_locale_is_refused_when_creating(): void
     {

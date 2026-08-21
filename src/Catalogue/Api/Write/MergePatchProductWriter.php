@@ -31,6 +31,19 @@ final readonly class MergePatchProductWriter implements ProductWriter
 
     private const array WRITABLE_TRANSLATION_MEMBERS = ['name', 'slug', 'description'];
 
+    /**
+     * The shape of a BCP 47 tag, checked only far enough to know it is one: letters, then
+     * optional subtags. Whether the locale *exists* is the translation resolver's question and
+     * is answered against the Locale table, not here.
+     *
+     * It has to be checked at all because a key that looks like a number stops being a string.
+     * PHP coerces `'1'` to `int` when it becomes an array key, so carrying a locale through one
+     * turned it into an integer and `Product::translate(string $locale, …)` threw a TypeError
+     * under strict_types — a 500 for a request that deserved a 422. Refusing the shape removes
+     * the class rather than patching the symptom, since a numeric locale was never meaningful.
+     */
+    private const string LANGUAGE_TAG = '/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/';
+
     public function __construct(
         private ProductFactory $productFactory,
         private ValidatorInterface $validator,
@@ -209,6 +222,12 @@ final readonly class MergePatchProductWriter implements ProductWriter
         $translations = [];
 
         foreach ($write->translatedLocales() as $locale) {
+            if (!$this->isLanguageTag($locale)) {
+                $this->refuseLocale($locale, $values);
+
+                continue;
+            }
+
             $pointer = '/translations/' . $locale;
 
             if ($write->clearsTranslation($locale)) {
@@ -245,13 +264,18 @@ final readonly class MergePatchProductWriter implements ProductWriter
                 $values->addProblem($problem);
             }
 
-            if ($localeValues->problems() === []) {
-                $translations[$locale] = [
-                    'name' => $name ?? '',
-                    'slug' => $slug ?? '',
-                    'description' => $description,
-                ];
+            if ($localeValues->problems() !== []) {
+                continue;
             }
+
+            // Stated as a guard rather than defaulted, matching applyTranslation(): a null
+            // here means string() failed without recording a problem, which is a bug in this
+            // class. Substituting '' would hide it and store a blank name instead.
+            if ($name === null || $slug === null) {
+                throw new \LogicException('A value that failed to read must have been reported as a problem.');
+            }
+
+            $translations[$locale] = ['name' => $name, 'slug' => $slug, 'description' => $description];
         }
 
         return $translations;
@@ -281,6 +305,12 @@ final readonly class MergePatchProductWriter implements ProductWriter
         }
 
         foreach ($write->translatedLocales() as $locale) {
+            if (!$this->isLanguageTag($locale)) {
+                $this->refuseLocale($locale, $values);
+
+                continue;
+            }
+
             if ($write->clearsTranslation($locale)) {
                 $this->removeTranslation($product, $locale);
 
@@ -379,6 +409,20 @@ final readonly class MergePatchProductWriter implements ProductWriter
                 . 'or null to remove it.',
                 $locale,
             ),
+        );
+    }
+
+    private function isLanguageTag(string $locale): bool
+    {
+        return \preg_match(self::LANGUAGE_TAG, $locale) === 1;
+    }
+
+    private function refuseLocale(string $locale, PatchedValues $values): void
+    {
+        $values->refuseMember(
+            'translations/' . $locale,
+            null,
+            \sprintf('"%s" is not a language tag; translations are keyed by BCP 47 locale, e.g. cs or de-AT.', $locale),
         );
     }
 
