@@ -133,6 +133,37 @@ query parameters already are. This is the workload that member was designed for 
 carried; the singular `given`/`expected` pair needed no change to fit it, which was the point of
 settling that shape against the plural case.
 
+## Silence is the failure mode, and it is what a write must never answer
+
+Four ways this endpoint could answer 200 or 201 without doing what was asked, all found by
+probing the running API rather than by reading the code. Recorded because they are the same
+mistake in four costumes, and the next write endpoint will be able to make it too.
+
+**A member of the wrong shape names nothing, so applying it does nothing.**
+`{"translations": null}` and `{"translations": {"cs": "a string"}}` both parsed, both named no
+locale, and both reported success having changed nothing — a client removing every translation
+was told it worked. The shape is now refused at both levels. The general rule: when a loop over
+a client's input can legitimately run zero times, ask separately whether the input *could* have
+named anything, because "you asked for nothing" and "what you sent could not be read" are
+different answers and only one is honest.
+
+**`{}` is a valid patch and was refused.** `json_decode` returns the same empty PHP array for
+`{}` and `[]`, so a list check rejected an empty object as a JSON array. A client generating a
+patch from a diff sends `{}` whenever the diff is empty, so this refused the most ordinary
+request there is. `$decoded === []` has to be allowed explicitly wherever that idiom appears.
+
+**Validating in two passes reports one field per round trip.** `create()` threw after reading
+price and currency, then read translations and threw again — so a body wrong in both halves
+disclosed only the first, and the client heard about the second only after fixing the first and
+retrying. That is precisely what collecting problems exists to prevent, and `apply()` had it
+right. Everything readable is now read before anything is thrown.
+
+**And that ordering has a second reason, which is why it is not merely tidier.** The code
+generator draws from a PostgreSQL sequence, and `nextval` is deliberately never rolled back —
+that is what makes it safe under concurrency. So a create that built the product before
+validating burnt a code on every refused attempt, and a client retrying a 422 left permanent
+gaps in the generated series. Validate, then construct.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry

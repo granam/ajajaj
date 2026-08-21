@@ -874,6 +874,20 @@ Two consequences that are easy to miss, both found by a failing test rather than
   exactly the ambiguity refusing PUT exists to prevent. `JsonMergePatchReader` now takes the
   accepted media types per operation and refuses the rest.
 
+**`{}` and `[]` decode to the same empty PHP array**, so every "is this a JSON object?"
+check has to allow `$decoded === []` explicitly or it refuses an empty patch — which is what
+a client sends whenever the diff it generated was empty. The idiom appears three times, in
+`JsonMergePatchReader` and twice in `ProductWrite`; it is stated at each rather than
+extracted, because the reason differs slightly per site and a shared helper would hide which
+one is being asked.
+
+**A write must never answer success for something it did not do.** Four bugs of that shape
+were found by probing the running endpoint rather than by reading the code, and they are the
+same mistake in four costumes — see [docs/write-api.md](docs/write-api.md). The rule they
+yield: when a loop over client input can legitimately run zero times, ask separately whether
+the input *could* have named anything, because "you asked for nothing" and "what you sent
+could not be read" are different answers and only one of them is honest.
+
 **`validate: false` as well, and not because validation is unwanted.** API Platform's
 `ValidateListener` publishes a `ConstraintViolationList` body, which is not RFC 9457 and does
 not match the published Problem schema. The writer validates the **entity** — where the
