@@ -31,6 +31,12 @@ class ProductTranslation
 
     /** BCP 47: `cs`, `pl`, `de-AT`. */
     #[ORM\Column(length: 12)]
+    // Constrained as well as sized, because the column length alone is enforced only by the
+    // driver: a longer tag — `zh-cmn-Hans-CN` is a real one — reached PostgreSQL and came back
+    // as SQLSTATE[22001], a 500 for a request that deserved a named field and a 422. The
+    // constraint is what every write path shares, so the import gets it without asking.
+    #[Assert\NotBlank(message: 'A translation needs a locale.')]
+    #[Assert\Length(max: 12, maxMessage: 'A locale may be at most {{ limit }} characters.')]
     private string $locale;
 
     #[ORM\Column(length: 255)]

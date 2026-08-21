@@ -302,6 +302,7 @@ services:
         class: Ajajaj\Catalogue\Api\Write\MergePatchProductWriter
         arguments:
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
     Ajajaj\Catalogue\Api\Write\ProductWriter:
         alias: ajajaj.catalogue.api.product_writer
 

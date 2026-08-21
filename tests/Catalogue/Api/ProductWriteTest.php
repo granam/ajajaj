@@ -359,11 +359,6 @@ final class ProductWriteTest extends WebTestCase
     }
 
     /**
-     * The one place create and patch deliberately disagree. `null` means "remove this locale",
-     * which is a no-op on a patch and meaningless on a create — so a create refuses it rather
-     * than answering 201 for a locale the client believes it supplied.
-     */
-    /**
      * A locale that looks like a number crashed the create path and quietly succeeded on the
      * patch one. PHP coerces a numeric-string array key back to int, so carrying the locale
      * through an array key turned "1" into 1, and `translate(string $locale, …)` under
@@ -376,26 +371,74 @@ final class ProductWriteTest extends WebTestCase
     #[Test]
     public function a_locale_that_is_not_a_language_tag_is_refused_on_both_paths(): void
     {
-        $this->post(['price' => 100, 'translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
+        // The create also lacks a default-locale translation, so it reports two problems; the
+        // locale is the one this test is about.
+        $created = $this->post(['price' => 100, 'translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/translations/1', self::pointerOf(ResponseBody::json($this->client->getResponse())));
+        self::assertContains('/translations/1', self::pointersOf($created));
 
-        $this->patch('1560', ['translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
+        $patched = $this->patch('1560', ['translations' => ['1' => ['name' => 'a', 'slug' => 'b']]]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/translations/1', self::pointerOf(ResponseBody::json($this->client->getResponse())));
+        self::assertSame('/translations/1', self::pointerOf($patched));
     }
 
+    /**
+     * A create that leaves the shop's default locale untranslated used to persist the product
+     * and then 500 while rendering it — and every later GET of that product 500'd too, because
+     * the read path treats a missing default translation as unrecoverable. A write that
+     * permanently breaks the read endpoint is the worst outcome available, so it is refused
+     * before anything is stored.
+     */
     #[Test]
-    public function a_null_locale_is_refused_when_creating(): void
+    public function a_create_without_the_default_locale_is_refused_rather_than_stored(): void
     {
-        $this->post(['price' => 100, 'translations' => ['cs' => null]]);
+        foreach ([
+            'no translations at all' => [],
+            'only a non-default locale' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']],
+        ] as $kind => $translations) {
+            $body = $this->post(['code' => 'X' . \count($translations), 'price' => 100, 'translations' => $translations]);
+
+            self::assertSame(422, $this->client->getResponse()->getStatusCode(), $kind);
+            self::assertSame('/translations', self::pointerOf($body), $kind);
+
+            // Nothing was stored, which is the half that matters: a persisted product with no
+            // readable translation cannot be fetched or fixed through this API.
+            $this->client->request('GET', '/products/X' . \count($translations));
+            self::assertSame(404, $this->client->getResponse()->getStatusCode(), $kind);
+        }
+    }
+
+    /**
+     * A well-formed BCP 47 tag longer than the column reached PostgreSQL and came back as
+     * SQLSTATE[22001] — a 500 for a request that deserved a named field. `zh-cmn-Hans-CN` is a
+     * real extended-language tag, so the shape check alone was not enough.
+     */
+    #[Test]
+    public function a_language_tag_longer_than_the_column_is_refused_rather_than_fatal(): void
+    {
+        $this->patch('1560', ['translations' => ['zh-cmn-Hans-CN' => ['name' => 'n', 'slug' => 'nnn']]]);
 
         $body = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/translations/cs', self::pointerOf($body));
+        self::assertSame('/errors/invalid-request-field', $body['type']);
+    }
+
+    /**
+     * The one place create and patch deliberately disagree. `null` means "remove this locale",
+     * which is a no-op on a patch and meaningless on a create — so a create refuses it rather
+     * than answering 201 for a locale the client believes it supplied.
+     */
+    #[Test]
+    public function a_null_locale_is_refused_when_creating(): void
+    {
+        $body = $this->post(['price' => 100, 'translations' => ['cs' => null]]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        // Two problems: the null locale, and the default translation it therefore lacks.
+        self::assertContains('/translations/cs', self::pointersOf($body));
     }
 
     #[Test]

@@ -50,6 +50,7 @@ final readonly class MergePatchProductWriter implements ProductWriter
         private ViolationProblems $violationProblems,
         private ClockInterface $clock,
         private string $defaultCurrency,
+        private string $defaultLocale,
     ) {}
 
     public function create(ProductWrite $write): Product
@@ -80,6 +81,25 @@ final readonly class MergePatchProductWriter implements ProductWriter
         // retrying a refused create would burn a code on every attempt and leave permanent
         // gaps in the generated series.
         $translations = $this->readTranslations($write, $values);
+
+        // The shop's own locale is required, because the read path treats its absence as
+        // unrecoverable: LocaleChainTranslationResolver walks requested -> parent -> default
+        // and throws when none answers. A product created without it persisted and then 500'd
+        // while rendering the very response confirming it, and every later GET of it 500'd
+        // too - a write that permanently breaks the read endpoint, and one this API offers no
+        // way to repair, since the product could not be fetched to be patched.
+        if (!isset($translations[$this->defaultLocale])) {
+            $values->refuseMember(
+                'translations',
+                null,
+                \sprintf(
+                    'A product needs a translation in "%s", the shop locale; without it the '
+                    . 'product cannot be displayed in any locale.',
+                    $this->defaultLocale,
+                ),
+            );
+        }
+
         $problems = [...$problems, ...$values->problems()];
 
         if ($problems !== []) {
@@ -417,6 +437,11 @@ final readonly class MergePatchProductWriter implements ProductWriter
         return \preg_match(self::LANGUAGE_TAG, $locale) === 1;
     }
 
+    /**
+     * `given.value` is null here rather than the object the client sent, and deliberately: what
+     * was refused is the *key*, which the pointer already names. Echoing the translation beside
+     * it would show a perfectly good object next to a message saying it was rejected.
+     */
     private function refuseLocale(string $locale, PatchedValues $values): void
     {
         $values->refuseMember(

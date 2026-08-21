@@ -172,6 +172,19 @@ that is what makes it safe under concurrency. So a create that built the product
 validating burnt a code on every refused attempt, and a client retrying a 422 left permanent
 gaps in the generated series. Validate, then construct.
 
+**A create without the shop's own locale persisted a product nothing could read.** The read
+path walks requested → parent → default and treats "none answered" as unrecoverable, so a
+product created with only a Polish translation returned 500 while rendering the very response
+confirming it — and every later `GET` of that product returned 500 too, with no way to repair
+it through this API, since it could not be fetched to be patched. A translation in the default
+locale is now required, refused before anything is stored.
+
+**And the shape check was not the whole answer for locales.** A well-formed but long tag —
+`zh-cmn-Hans-CN` is a real one — passed the regex and reached PostgreSQL, which answered
+`SQLSTATE[22001]`. The column was sized and never constrained, so the length was enforced only
+by the driver. The constraint now sits on the entity beside the column, which is where every
+write path picks it up, the import included.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry
