@@ -147,6 +147,14 @@ a client's input can legitimately run zero times, ask separately whether the inp
 named anything, because "you asked for nothing" and "what you sent could not be read" are
 different answers and only one is honest.
 
+**A locale key that looks like a number crashed one path and worked on the other.** PHP
+coerces `'1'` to `int` when it becomes an array key, so the create path — which carries
+translations through an array before applying them — handed an integer to a `string` parameter
+and threw, while the patch path never used a key and answered 200. Both now refuse a locale
+that is not shaped like a BCP 47 tag, which removes the class rather than the symptom: a tag
+starts with a letter and so can never be coerced. Whether the locale *exists* is still the
+translation resolver's question, answered against the `Locale` table.
+
 **`{}` is a valid patch and was refused.** `json_decode` returns the same empty PHP array for
 `{}` and `[]`, so a list check rejected an empty object as a JSON array. A client generating a
 patch from a diff sends `{}` whenever the diff is empty, so this refused the most ordinary

@@ -376,8 +376,10 @@ final readonly class ProductResource
             ],
             'translations' => [
                 'type' => 'object',
-                'description' => 'Keyed by BCP 47 locale. On a patch, each locale is patched '
-                    . 'independently and a locale sent as null is removed.',
+                'description' => 'Keyed by BCP 47 locale — `cs`, `pl`, `de-AT`. A key that is '
+                    . 'not shaped like a language tag is refused. On a patch, each locale is '
+                    . 'patched independently and a locale sent as null is removed; on a create '
+                    . 'there is nothing to remove, so null is refused there.',
                 'additionalProperties' => [
                     'type' => ['object', 'null'],
                     'additionalProperties' => false,

@@ -881,6 +881,16 @@ a client sends whenever the diff it generated was empty. The idiom appears three
 extracted, because the reason differs slightly per site and a shared helper would hide which
 one is being asked.
 
+**A numeric-looking string stops being a string once it is an array key.** PHP coerces
+`'1'` to `int` there, so carrying a client-supplied key through an array turned a locale into
+an integer and `Product::translate(string $locale, …)` threw a TypeError under `strict_types`
+— a 500 for a request that deserved a 422, and only on the path that used an array key, so
+the create endpoint crashed where the patch endpoint answered 200. The fix is to validate the
+*shape* of such a key before it is used as one; a BCP 47 tag starts with a letter, so
+requiring that removes the whole class rather than the symptom. Worth remembering wherever a
+key comes from JSON: `array_map(strval(...), array_keys(...))` does not survive a round trip
+back into an array.
+
 **A write must never answer success for something it did not do.** Four bugs of that shape
 were found by probing the running endpoint rather than by reading the code, and they are the
 same mistake in four costumes — see [docs/write-api.md](docs/write-api.md). The rule they
