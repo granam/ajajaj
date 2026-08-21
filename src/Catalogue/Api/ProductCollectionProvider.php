@@ -6,24 +6,28 @@ namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
 use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
 use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\InvalidCursor;
 use Ajajaj\Catalogue\Source\ProductSource;
+use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Catalogue\Source\UnknownCriteriaField;
 use Ajajaj\Pipeline\Pipeline;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineStage;
+use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Stock\Availability\Availability;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
@@ -65,11 +69,22 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      * accepted but undocumented works perfectly while a client generated from the spec
      * cannot reach it. `ApiMatchesDocumentationTest` is what ties the two together.
      */
-    private const array ACCEPTED_PARAMETERS = ['limit', 'after', 'sort', 'direction', 'countMode', 'currency', 'availability'];
+    private const array ACCEPTED_PARAMETERS = [
+        'limit',
+        'after',
+        'sort',
+        'direction',
+        'countMode',
+        'currency',
+        'availability',
+        'priceMin',
+        'priceMax',
+    ];
 
     public function __construct(
         private ProductSource $productSource,
         private ProductPresenter $presenter,
+        private ProjectedContexts $projectedContexts,
         private EntityManagerInterface $entityManager,
         private Pipeline $pipeline,
         private RequestStack $requestStack,
@@ -84,7 +99,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $pipelineContext = new PipelineContext(
             criteria: $this->criteriaFrom($request),
             locale: $request?->getPreferredLanguage() ?? $this->defaultLocale,
-            currency: $request?->query->getString('currency') ?: $this->defaultCurrency,
+            currency: $this->requestedCurrency($request),
         );
 
         $this->pipeline->run(PipelineStage::Resolve, $pipelineContext);
@@ -279,6 +294,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         }
 
         $availabilities = $this->requestedAvailabilities($request, $problems);
+        $priceRange = $this->requestedPriceRange($request, $problems);
 
         // One failure stays one problem. Wrapping it would make every client unwrap a
         // single-element array forever, for the common case.
@@ -326,7 +342,173 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             ));
         }
 
+        if ($priceRange !== null) {
+            $currency = $this->requestedCurrency($request);
+
+            // Refused here rather than left to the empty page it would otherwise produce.
+            // The projection holds no row at an unpriced currency's coordinate, so the band
+            // would match nothing and answer 200 with an empty catalogue — and the presenter,
+            // which is what raises the 406, only ever runs over products the filter kept. So
+            // adding a price bound would silently turn this endpoint's own refusal into
+            // "nothing costs that", which is a different and wrong answer to a client that
+            // asked in a currency this shop does not price in. Unfiltered, `/products?
+            // currency=EUR` already 406s; this keeps the two agreeing.
+            if (!\in_array($currency, $this->pricedCurrencies(), true)) {
+                throw new CurrencyNotPriced(
+                    $currency,
+                    \sprintf('This shop does not price in %s, so it cannot filter by a price in it.', $currency),
+                );
+            }
+
+            $criteria->filterByResolved(ResolvedFilter::inRange(
+                ProjectedField::PriceGross,
+                // The coordinate is what stops the bound being compared against the wrong
+                // currency's minor units. `priceMax=500` means 500 of whatever `currency`
+                // named, and the projection holds one row per currency — so reading it at
+                // this coordinate is what makes the two agree by construction rather than
+                // by both happening to mean CZK.
+                ProjectionCoordinates::forCurrency($currency),
+                $priceRange,
+            ));
+        }
+
         return $criteria;
+    }
+
+    /**
+     * The currency this request prices in — the one the client named, or the shop's own.
+     *
+     * A method rather than the expression repeated, because two things now read it and they
+     * must never disagree: the presenter renders every price in it, and the price filter's
+     * coordinate selects which currency's projected rows the bounds are compared against.
+     * Two copies would agree today and diverge the first time either gained a fallback,
+     * producing a listing filtered in one currency and displayed in another — the exact
+     * mismatch the coordinate exists to prevent, reintroduced one layer up.
+     */
+    private function requestedCurrency(?Request $request): string
+    {
+        return $request?->query->getString('currency') ?: $this->defaultCurrency;
+    }
+
+    /**
+     * Which currencies a price band may be asked in.
+     *
+     * Read from `ProjectedContexts` — the service that decides which coordinates the
+     * projection covers — rather than from configuration a second time. That is what keeps
+     * the answer true by construction: a currency this returns is one the projector wrote
+     * rows for, so a band in it can actually match something, and a currency it omits has no
+     * rows and could only ever produce the empty page this check exists to prevent.
+     *
+     * @return list<string>
+     */
+    private function pricedCurrencies(): array
+    {
+        return \array_map(
+            static fn(PriceContext $context): string => $context->currency,
+            $this->projectedContexts->priceContexts(),
+        );
+    }
+
+    /**
+     * The price bounds a client asked for, or null if it asked for neither.
+     *
+     * **Two parameters rather than one `price=100..500` range syntax.** The deciding reason is
+     * the error vocabulary rather than looks: each bound is its own parameter, so a bad one
+     * publishes `given.parameter: "priceMin"` and a client can highlight the field the user
+     * actually typed in. A packed range can only ever blame the whole string, and would need
+     * its own grammar — and its own problem type for a malformed one — to say which half was
+     * wrong. Separate bounds also compose with the `InvalidQueryParameter` machinery already
+     * validating every other parameter here, rather than adding a second way to be invalid.
+     *
+     * **Minor units, matching the DTO's `price`.** `priceMax=50000` is 500,00 Kč. Never a
+     * decimal: `Money` refuses floats precisely because 0.1 + 0.2 is not 0.3, and accepting
+     * `499.99` here would reintroduce that at the API boundary — the one place a client's
+     * rounding and ours have no way to agree.
+     *
+     * **Inclusive**, as `Range` documents: "up to 500" includes 500, and bands rendered as
+     * 300–600 and 600–900 must not leave 600 in a gap that hides products.
+     *
+     * @param list<ProvidesApiProblem&\Throwable> $problems collected, not thrown, so a request
+     *                                                      with two bad bounds reports both
+     */
+    private function requestedPriceRange(Request $request, array &$problems): ?Range
+    {
+        $minimum = $this->priceBound($request, 'priceMin', $problems);
+        $maximum = $this->priceBound($request, 'priceMax', $problems);
+
+        if ($minimum === null && $maximum === null) {
+            return null;
+        }
+
+        // A bound that failed to parse is already a problem, and pairing it with the one that
+        // did parse would build a half-range the client never asked for — narrower than the
+        // request, and about to be thrown away anyway when the problems are raised.
+        if ($problems !== []) {
+            return null;
+        }
+
+        if ($minimum !== null && $maximum !== null && $minimum > $maximum) {
+            // Refused rather than swapped or emptied. Swapping answers a question the client
+            // did not ask; an empty page looks like a catalogue with nothing in that band,
+            // which is exactly the wrong conclusion to hand someone debugging their own
+            // slider. Reported against `priceMin` because that is the bound a client moves to
+            // fix it, with both published in `expected` so it can see the pair it sent.
+            $problems[] = new InvalidQueryParameter(
+                'priceMin',
+                $minimum,
+                ['maximum' => $maximum],
+                \sprintf('priceMin must not exceed priceMax, got %d and %d.', $minimum, $maximum),
+            );
+
+            return null;
+        }
+
+        return Range::between($minimum, $maximum);
+    }
+
+    /**
+     * One bound, parsed strictly, or null when the client sent none.
+     *
+     * **Not `query->getInt()`**, which is the trap this method exists for: it casts, so
+     * `priceMax=abc` arrives as 0 and silently filters the catalogue to nothing free, while
+     * `priceMax=50.5` truncates to 50 and answers a question about a different price. Both
+     * return 200 with a plausible page, which is the failure this API refuses everywhere
+     * else. The raw string is checked instead, and anything that is not a whole number is
+     * reported.
+     *
+     * Negative bounds are refused rather than clamped for the same reason `limit` is: a
+     * client asking for a price under -1 has a bug, and answering it politely hides that.
+     *
+     * @param list<ProvidesApiProblem&\Throwable> $problems
+     */
+    private function priceBound(Request $request, string $parameter, array &$problems): ?int
+    {
+        $raw = $request->query->getString($parameter);
+
+        if ($raw === '') {
+            return null;
+        }
+
+        // Digits only, so a leading `+`, a decimal point and any stray whitespace are all
+        // refused by the same check rather than each needing its own. `ctype_digit` on a
+        // non-empty string is exactly "a non-negative whole number", which is what a price in
+        // minor units is.
+        if (!\ctype_digit($raw)) {
+            $problems[] = new InvalidQueryParameter(
+                $parameter,
+                $raw,
+                ['minimum' => 0],
+                \sprintf(
+                    '%s must be a whole number of minor units — 50000 for 500,00 Kč — got "%s".',
+                    $parameter,
+                    $raw,
+                ),
+            );
+
+            return null;
+        }
+
+        return (int) $raw;
     }
 
     /**

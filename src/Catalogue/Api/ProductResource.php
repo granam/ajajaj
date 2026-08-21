@@ -59,6 +59,17 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     answer the product itself publishes — so a listing can never disagree with
                     the product page about what is buyable. Nothing is filtered by default.
 
+                    **Filtering by price** takes an arbitrary band through `priceMin` and
+                    `priceMax`, in minor units, either one alone giving an open-ended range.
+                    Both bounds are inclusive, and both are read in the requested `currency` —
+                    so a bound is never compared against another currency's minor units.
+                    Fixed bands are deliberately not offered: a shopper types their own
+                    numbers, and the band boundaries a storefront renders differ per category.
+
+                    Like `availability`, it filters the *resolved* price — the same number the
+                    product itself publishes — so a listing can never disagree with the product
+                    page about what something costs.
+
                     **Locale and currency** behave exactly as on a single product, including
                     per-field `fallback` disclosure.
                     MARKDOWN,
@@ -123,6 +134,26 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             'type' => 'string',
                             'example' => 'in_stock,on_backorder',
                         ],
+                    ),
+                    new ParameterModel(
+                        name: 'priceMin',
+                        in: 'query',
+                        description: 'Keep only products with a variant priced at or above this, in '
+                            . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
+                            . 'requested `currency`. Combine with `priceMax` for a band, or send '
+                            . 'either alone for an open-ended one. A product matches when any one of '
+                            . 'its variants does.',
+                        required: false,
+                        schema: ['type' => 'integer', 'minimum' => 0, 'example' => 40000],
+                    ),
+                    new ParameterModel(
+                        name: 'priceMax',
+                        in: 'query',
+                        description: 'Keep only products with a variant priced at or below this, in '
+                            . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
+                            . 'requested `currency`. Must not be below `priceMin`.',
+                        required: false,
+                        schema: ['type' => 'integer', 'minimum' => 0, 'example' => 60000],
                     ),
                     new ParameterModel(
                         name: 'Accept-Language',

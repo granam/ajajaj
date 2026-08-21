@@ -7,6 +7,7 @@ namespace Ajajaj\Tests\Catalogue\Api;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,6 +23,32 @@ final class ProductCollectionEndpointTest extends WebTestCase
      */
     private const int CATALOGUE_SIZE = 6;
 
+    /**
+     * What each product costs, in minor units.
+     *
+     * Named rather than written into the assertions, so a band's expected members can be
+     * derived from the prices instead of restated — a literal list would keep passing after
+     * a price changed underneath it, asserting nothing.
+     */
+    private const array PRICES = [
+        '1001' => 20000,
+        '1002' => 35000,
+        '1003' => 47000,
+        '1004' => 59000,
+        '1005' => 74000,
+    ];
+
+    /**
+     * The product given a second, cheaper variant. Its own price is above every band this
+     * test files asks for, so a match can only come from the second variant — which is what
+     * makes "any variant in range" a claim rather than a coincidence.
+     */
+    private const string MULTI_VARIANT_CODE = '1005';
+
+    private const int CHEAPEST_VARIANT_PRICE = 9000;
+
+    private const int UNTRANSLATED_PRICE = 62000;
+
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
 
@@ -34,17 +61,43 @@ final class ProductCollectionEndpointTest extends WebTestCase
         $this->entityManager->persist($czech);
         $this->entityManager->persist(new Locale('pl'));
 
-        foreach (['1001', '1002', '1003', '1004', '1005'] as $code) {
-            $product = new Product($code, new Money(47000, 'CZK'), FixedClock::instant());
+        // Distinct prices, ascending with the code, so a price filter can actually be told
+        // from an unfiltered listing — and so a band's edges land *on* a product rather than
+        // between them, which is what makes the inclusive-bound assertions mean something.
+        foreach (self::PRICES as $code => $price) {
+            // Cast because PHP silently makes a numeric-string array key an int, and a
+            // product code is a string — `'1001'` written in the constant arrives as `1001`.
+            $code = (string) $code;
+
+            $product = new Product($code, new Money($price, 'CZK'), FixedClock::instant());
             $product->translate('cs', 'Krém ' . $code, 'krem-' . $code, 'Popis.');
             $this->entityManager->persist($product);
+
+            if ($code === self::MULTI_VARIANT_CODE) {
+                $twoVariants = $product;
+            }
         }
+
+        // A second variant, far below its product's own price. Nothing else in the catalogue
+        // has one, and without it the EXISTS-versus-join question cannot fail a test: a join
+        // would return this product twice for a band covering both variants, and no
+        // single-variant fixture can show that.
+        //
+        // Held from the loop rather than looked up: nothing has been flushed yet, so a
+        // repository query would find nothing. No null check — MULTI_VARIANT_CODE is a key
+        // of PRICES, so the loop above always assigned it, and PHPStan proves it.
+        $twoVariants->addVariant(new ProductVariant(
+            $twoVariants,
+            self::MULTI_VARIANT_CODE . '-sample',
+            new Money(self::CHEAPEST_VARIANT_PRICE, 'CZK'),
+            FixedClock::instant(),
+        ));
 
         // Everything above is translated, in stock and described alike, which is the one
         // case where two assembly paths agree whatever they do. This one varies the fields
         // that are conditional — fallback disclosure, availability, a null description —
         // so that comparing the endpoints can actually fail.
-        $untranslated = new Product('1006', new Money(62000, 'CZK'), FixedClock::instant());
+        $untranslated = new Product('1006', new Money(self::UNTRANSLATED_PRICE, 'CZK'), FixedClock::instant());
         $untranslated->translate('cs', 'Liftingový krém', 'liftingovy-krem');
         $untranslated->getDefaultVariant()->setAvailable(false);
         $this->entityManager->persist($untranslated);
@@ -520,4 +573,417 @@ final class ProductCollectionEndpointTest extends WebTestCase
         self::assertSame([], $page['products']);
         self::assertSame(0, $page['total']);
     }
+    /**
+     * A band with both bounds, which is the case a storefront's two inputs produce.
+     *
+     * Derived from PRICES rather than written as a literal list, so the assertion keeps
+     * meaning what it says if a fixture price moves — a hard-coded list would go on passing
+     * while testing a band it no longer describes.
+     */
+    #[Test]
+    public function it_keeps_only_products_priced_within_the_band(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&priceMin=30000&priceMax=60000'), 'code');
+
+        self::assertSame(
+            $this->codesPricedBetween(30000, 60000),
+            $codes,
+        );
+        self::assertNotContains('1001', $codes, 'A product below the band must not be kept.');
+        self::assertNotContains('1006', $codes, 'A product above the band must not be kept.');
+    }
+
+    /**
+     * Both bounds are inclusive, which is the surprising half of `Range` and the one a band
+     * boundary depends on: 300-600 and 600-900 rendered side by side must not drop whatever
+     * costs exactly 600.
+     *
+     * A band of one price is the sharpest form of that — it is empty under either bound
+     * being exclusive, and cannot be empty under both being inclusive.
+     */
+    #[Test]
+    public function both_bounds_include_a_product_priced_exactly_on_them(): void
+    {
+        $exact = self::PRICES['1003'];
+
+        $codes = \array_column(
+            $this->productsOf(\sprintf('/products?sort=code&priceMin=%d&priceMax=%d', $exact, $exact)),
+            'code',
+        );
+
+        self::assertSame(['1003'], $codes);
+    }
+
+    /**
+     * Min alone, which is what `Range::atLeast()` exists for — a client that typed only the
+     * left-hand box is asking an open-ended question, not a malformed one.
+     */
+    #[Test]
+    public function a_minimum_alone_is_an_open_ended_band(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&priceMin=59000'), 'code');
+
+        self::assertSame(['1004', '1005', '1006'], $codes);
+    }
+
+    #[Test]
+    public function a_maximum_alone_is_an_open_ended_band(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&priceMax=35000'), 'code');
+
+        // 1005 costs more than this, and is kept by its second variant alone.
+        self::assertSame(['1001', '1002', '1005'], $codes);
+    }
+
+    /**
+     * The multi-variant semantic, stated as the shopper's reading of it: a product is
+     * "under 350" when there is something on it they can buy for under 350, whatever else it
+     * also sells.
+     */
+    #[Test]
+    public function a_product_matches_when_any_of_its_variants_does(): void
+    {
+        $codes = \array_column($this->productsOf('/products?sort=code&priceMax=10000'), 'code');
+
+        self::assertSame(
+            [self::MULTI_VARIANT_CODE],
+            $codes,
+            'Only the cheap second variant is in this band, and its product must be kept for it.',
+        );
+    }
+
+    /**
+     * The failure a join produces and `EXISTS` does not: a band covering both of one
+     * product's variants returns it twice, once per matching row.
+     *
+     * Asserted on the page *and* on the count, because they are built by two query paths
+     * that could each duplicate independently — a de-duplicated page over a doubled total
+     * still tells a client to page further than there is anything to see.
+     */
+    #[Test]
+    public function a_product_whose_variants_both_match_appears_once(): void
+    {
+        $band = \sprintf(
+            '/products?sort=code&countMode=exact&priceMin=%d&priceMax=%d',
+            self::CHEAPEST_VARIANT_PRICE,
+            self::PRICES[self::MULTI_VARIANT_CODE],
+        );
+
+        $page = $this->get($band);
+
+        $codes = [];
+
+        foreach ($this->productsOf($band) as $product) {
+            $code = $product['code'];
+            self::assertIsString($code);
+
+            $codes[] = $code;
+        }
+
+        self::assertSame(
+            \array_values(\array_unique($codes)),
+            $codes,
+            'A product with two variants in the band must not be listed twice.',
+        );
+        self::assertCount(1, \array_keys($codes, self::MULTI_VARIANT_CODE, true));
+        self::assertSame(\count($codes), $page['total'], 'An exact count must not count a product twice either.');
+    }
+
+    /**
+     * Bounds are minor units of the *requested* currency, and the projection holds one row
+     * per currency — so the coordinate is what stops 500 CZK being compared against euro
+     * numbers. Asserted through a band that covers the whole catalogue in CZK: it keeps
+     * everything there, so anything less than everything means the bound was read somewhere
+     * else.
+     */
+    #[Test]
+    public function a_band_is_read_in_the_requested_currency(): void
+    {
+        $codes = \array_column(
+            $this->productsOf('/products?sort=code&priceMin=1&priceMax=99999999&currency=CZK'),
+            'code',
+        );
+
+        self::assertCount(self::CATALOGUE_SIZE, $codes);
+    }
+
+    /**
+     * A band in a currency the shop does not price in is refused, not answered with an empty
+     * page — and this is the case a price filter could quietly break.
+     *
+     * `/products?currency=EUR` already 406s, but that refusal comes from the *presenter*,
+     * which only ever runs over products the filter kept. An unpriced currency has no
+     * projection rows, so a band in it matches nothing, presents nothing, and would have
+     * answered 200 with an empty catalogue — turning a clear "we do not price in EUR" into
+     * "nothing costs that" simply because the client also named a price. The two must agree.
+     */
+    #[Test]
+    public function a_band_in_an_unpriced_currency_is_refused_rather_than_answered_empty(): void
+    {
+        $this->client->request('GET', '/products?priceMin=1&priceMax=99999999&currency=EUR');
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/currency-not-priced', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('currency', $given['parameter']);
+        self::assertSame('EUR', $given['value']);
+    }
+
+    /**
+     * The same refusal an unfiltered listing gives, so adding a bound cannot change which
+     * problem a client is told about. Compared field for field rather than by status alone:
+     * both being 406 while one published a different `type` is exactly the divergence this
+     * API's own content negotiation was rewritten to stop.
+     */
+    #[Test]
+    public function a_banded_and_an_unbanded_listing_refuse_a_currency_identically(): void
+    {
+        $this->client->request('GET', '/products?currency=EUR');
+        $unbanded = ResponseBody::json($this->client->getResponse());
+
+        $this->client->request('GET', '/products?currency=EUR&priceMax=50000');
+        $banded = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame($unbanded['type'], $banded['type']);
+        self::assertSame($unbanded['status'], $banded['status']);
+        self::assertSame($unbanded['metadata'], $banded['metadata']);
+    }
+
+    /**
+     * Silently swapping the bounds would answer a question the client did not ask, and an
+     * empty page would read as "nothing costs that" to someone debugging their own slider.
+     */
+    #[Test]
+    public function a_minimum_above_the_maximum_is_refused(): void
+    {
+        $this->client->request('GET', '/products?priceMin=60000&priceMax=30000');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('priceMin', $given['parameter']);
+        self::assertSame(60000, $given['value']);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(30000, $expected['maximum'], 'A client must be told which bound it collided with.');
+    }
+
+    /**
+     * The trap `getInt()` sets: it casts, so `priceMax=abc` becomes 0 and filters the
+     * catalogue down to nothing free — a 200 with a plausible empty page, which is the
+     * silent-acceptance failure this API refuses everywhere else.
+     *
+     * A decimal is the same mistake wearing a plausible face: `499.99` would truncate to 499
+     * and answer about a different price than the one asked for.
+     */
+    #[Test]
+    public function a_bound_that_is_not_a_whole_number_is_refused(): void
+    {
+        foreach (['abc', '499.99', '-100', '1e3', ' 100'] as $malformed) {
+            $this->client->request('GET', '/products?priceMax=' . \urlencode($malformed));
+
+            self::assertSame(
+                400,
+                $this->client->getResponse()->getStatusCode(),
+                \sprintf('"%s" is not a whole number of minor units.', $malformed),
+            );
+
+            $problem = ResponseBody::json($this->client->getResponse());
+            self::assertSame('/errors/invalid-query-parameter', $problem['type'], $malformed);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame('priceMax', $given['parameter'], $malformed);
+            self::assertSame($malformed, $given['value'], 'A client must see back exactly what it sent.');
+        }
+    }
+
+    /**
+     * Two bad bounds are two failures, published together as `errors`. Reporting only the
+     * first would cost a client a round trip per mistake — the reasoning every other
+     * parameter here already follows.
+     */
+    #[Test]
+    public function both_malformed_bounds_are_reported_together(): void
+    {
+        $this->client->request('GET', '/products?priceMin=low&priceMax=high');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+        self::assertCount(2, $errors);
+
+        $parameters = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            $metadata = $error['metadata'];
+            self::assertIsArray($metadata);
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            $parameters[] = $given['parameter'];
+        }
+
+        self::assertSame(['priceMin', 'priceMax'], $parameters);
+    }
+
+    /**
+     * Neither bound sent is not a range at all, and must leave the catalogue whole —
+     * `Range::between(null, null)` throws, so a provider building one anyway would 500 on
+     * the plainest request there is.
+     */
+    #[Test]
+    public function no_bound_filters_nothing(): void
+    {
+        $page = $this->get('/products?countMode=exact');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame(self::CATALOGUE_SIZE, $page['total']);
+    }
+
+    /**
+     * The count has to count the banded rows, or a client paging a filtered catalogue is
+     * told how far to go by a number about a different result set.
+     */
+    #[Test]
+    public function a_count_counts_only_what_the_band_kept(): void
+    {
+        $page = $this->get('/products?countMode=exact&priceMin=30000&priceMax=60000');
+
+        self::assertSame(\count($this->codesPricedBetween(30000, 60000)), $page['total']);
+        self::assertTrue($page['totalIsExact']);
+    }
+
+    /**
+     * The band and the cursor together, where the two most easily disagree: a filter dropped
+     * on the second request would quietly widen the walk mid-page, and a product would appear
+     * that the client's own band excludes.
+     */
+    #[Test]
+    public function paging_a_banded_listing_visits_every_match_exactly_once(): void
+    {
+        $seen = [];
+        $query = 'sort=code&limit=2&priceMin=30000&priceMax=60000';
+        $uri = '/products?' . $query;
+
+        for ($page = 0; $page < 10; ++$page) {
+            $response = $this->get($uri);
+
+            $products = $response['products'];
+            self::assertIsList($products);
+
+            foreach ($products as $product) {
+                self::assertIsArray($product);
+                $seen[] = $product['code'];
+            }
+
+            if (($response['next'] ?? null) === null) {
+                break;
+            }
+
+            $next = $response['next'];
+            self::assertIsString($next);
+
+            $uri = '/products?' . $query . '&after=' . \urlencode($next);
+        }
+
+        self::assertSame($this->codesPricedBetween(30000, 60000), $seen);
+    }
+
+    /**
+     * A band and an availability filter are two independent questions, and each is satisfied
+     * by *any* variant — deliberately not necessarily the same one. Two subqueries is what
+     * produces that; one constraining both would silently demand a single variant meeting
+     * everything.
+     */
+    #[Test]
+    public function a_band_and_an_availability_filter_narrow_together(): void
+    {
+        $codes = \array_column(
+            $this->productsOf('/products?sort=code&priceMin=30000&availability=out_of_stock'),
+            'code',
+        );
+
+        self::assertSame(['1006'], $codes, 'Only the unsellable product is above this bound.');
+    }
+
+    /**
+     * A band nothing falls in is an empty page, not a refusal: asking about a price range the
+     * catalogue happens not to cover is a perfectly good question with the answer "none".
+     */
+    #[Test]
+    public function a_band_nothing_is_priced_in_is_an_empty_page(): void
+    {
+        $page = $this->get('/products?countMode=exact&priceMin=1000000&priceMax=2000000');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame([], $page['products']);
+        self::assertSame(0, $page['total']);
+    }
+
+    /**
+     * The codes whose product is priced within the band, in code order.
+     *
+     * Derived from the fixture prices so an expectation cannot drift from them, and it
+     * accounts for the second variant the way the filter does — any variant in range makes
+     * the product match.
+     *
+     * @return list<string>
+     */
+    private function codesPricedBetween(int $minimum, int $maximum): array
+    {
+        $codes = [];
+
+        foreach (self::PRICES + ['1006' => self::UNTRANSLATED_PRICE] as $code => $price) {
+            // Cast first, for the same reason setUp() does: PHP turns a numeric-string array
+            // key into an int, so comparing it against the string constant below is always
+            // false — which silently dropped the second variant from every expectation this
+            // helper built, and would have gone on passing.
+            $code = (string) $code;
+
+            $variantPrices = [$price];
+
+            if ($code === self::MULTI_VARIANT_CODE) {
+                $variantPrices[] = self::CHEAPEST_VARIANT_PRICE;
+            }
+
+            foreach ($variantPrices as $variantPrice) {
+                if ($variantPrice >= $minimum && $variantPrice <= $maximum) {
+                    $codes[] = $code;
+
+                    break;
+                }
+            }
+        }
+
+        \sort($codes);
+
+        return $codes;
+    }
+
 }
