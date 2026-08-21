@@ -198,6 +198,18 @@ was a write endpoint nothing could supply one either. The bound therefore belong
 *meaning* is known rather than on the value object: a price cannot be negative, and zero is
 allowed, because a giveaway is priced at nothing and that is a price.
 
+**A duplicate slug was a 500, because the constraint lived only in the database.** Two
+products cannot share an address, and the `locale_slug` index said so — but nothing said it in
+PHP, so a collision came back as `SQLSTATE[23505]`. `Product::$code` and `ProductVariant::$sku`
+had carried `UniqueEntity` for exactly this reason since before there was a write endpoint;
+the translation's two indexes had not. They do now, with `errorPath` pointing the violation at
+the member the client sent, so the answer is `/translations/cs/slug` rather than a complaint
+about the object as a whole.
+
+The pattern is worth naming, since it is the third variation of it on this branch: **a rule
+enforced only by PostgreSQL is a 500 waiting for its first client.** Every constraint the
+database holds needs a PHP counterpart before a request can reach it.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry

@@ -6,6 +6,7 @@ namespace Ajajaj\Catalogue\Entity;
 
 use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -21,6 +22,22 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Table(name: 'product_translation')]
 #[ORM\UniqueConstraint(name: 'product_locale', columns: ['product_id', 'locale'])]
 #[ORM\UniqueConstraint(name: 'locale_slug', columns: ['locale', 'slug'])]
+// Both indexes validated in PHP as well, the same trade Product::$code makes: a slug is an
+// address, so two products claiming one is an ordinary merchant mistake rather than a
+// programming error, and it deserves a named field and a message instead of SQLSTATE[23505]
+// as a 500. `errorPath` is what puts the violation on the member the client actually sent —
+// without it a composite constraint reports against the whole object and the client is told
+// something is wrong without being told what.
+#[UniqueEntity(
+    fields: ['locale', 'slug'],
+    message: 'The slug "{{ value }}" is already used by another product in this locale.',
+    errorPath: 'slug',
+)]
+#[UniqueEntity(
+    fields: ['product', 'locale'],
+    message: 'This product already has a translation in this locale.',
+    errorPath: 'locale',
+)]
 class ProductTranslation
 {
     use IdentifiableEntity;

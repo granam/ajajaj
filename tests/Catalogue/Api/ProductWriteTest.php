@@ -591,6 +591,39 @@ final class ProductWriteTest extends WebTestCase
         self::assertSame('9999', self::productCodeOf($body));
     }
 
+    /**
+     * A slug is unique per locale — it is an address, and two products cannot share one. The
+     * constraint existed only as a database index, so a collision came back as SQLSTATE[23505]
+     * and a 500, which is exactly what `Product::$code` carries a UniqueEntity to avoid.
+     */
+    #[Test]
+    public function a_duplicate_slug_is_refused_before_the_unique_index_sees_it(): void
+    {
+        $created = $this->post([
+            'code' => 'DUP-SLUG',
+            'price' => 100,
+            'translations' => ['cs' => ['name' => 'Jiný', 'slug' => 'kolagenovy-krem']],
+        ]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/invalid-request-field', $created['type']);
+
+        // And a patch moving an existing product onto a taken slug, which is the same
+        // collision reached from the other side.
+        $other = new Product('7777', new Money(1000, 'CZK'), FixedClock::instant());
+        $other->translate('cs', 'Druhý', 'druhy-produkt');
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($other);
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $patched = $this->patch('7777', ['translations' => ['cs' => ['slug' => 'kolagenovy-krem']]]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/invalid-request-field', $patched['type']);
+    }
+
     #[Test]
     public function a_duplicate_code_is_refused_before_the_unique_index_sees_it(): void
     {
