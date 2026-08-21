@@ -210,6 +210,12 @@ The pattern is worth naming, since it is the third variation of it on this branc
 enforced only by PostgreSQL is a 500 waiting for its first client.** Every constraint the
 database holds needs a PHP counterpart before a request can reach it.
 
+That one is now enforced rather than remembered. `ProductValidationTest` reads each entity's
+unique indexes out of the Doctrine mapping and fails if any lacks a matching `UniqueEntity`,
+so an index added tomorrow is caught here rather than by whoever first collides with it. The
+generated primary key is the single exemption, because nothing supplies it and no request can
+collide with one.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry
