@@ -25,6 +25,12 @@ use Symfony\Component\Uid\Uuid;
  * and accepted: `$entity->getId()` is null until flush, so an entity is not fully
  * identified in memory.
  *
+ * All of that is PostgreSQL's answer rather than the trait's. The generator sits behind
+ * {@see EntityIdGenerator}, and the mapping below reaches it by service id — so a port to an
+ * engine with no `uuidv7()` re-points one service and touches no entity, giving up the
+ * single-clock argument above in exchange, which is a change of guarantee rather than of
+ * dialect.
+ *
  * **`created_at` is a column, never decoded from the id.** Deriving creation time from a
  * primary key couples every consumer to the key format, and would break silently if the
  * key strategy ever changed. The timestamp is the answer to "when"; v7's ordering is an
@@ -50,7 +56,13 @@ trait IdentifiableEntity
     // Doctrine propagate it onto every foreign key that references this column.
     #[ORM\Column(type: 'uuid', unique: true)]
     #[ORM\GeneratedValue(strategy: 'CUSTOM')]
-    #[ORM\CustomIdGenerator(class: PostgresUuidV7Generator::class)]
+    // A *service id*, not a class name. DoctrineBundle decorates the mapping driver with
+    // one that resolves this against the `doctrine.id_generator` service locator, so the
+    // generator arrives from the container fully constructed — the ORM's own path would
+    // instead do `new $class()`, which takes no arguments and could never be substituted.
+    // That indirection is the engine seam: a port aliases this one service to its own
+    // implementation of EntityIdGenerator and touches no entity.
+    #[ORM\CustomIdGenerator(class: 'ajajaj.doctrine.id_generator')]
     private ?Uuid $id = null;
 
     // Set in PHP rather than by a column default, so an entity knows its own creation

@@ -14,6 +14,14 @@ use Doctrine\DBAL\Connection;
  * max-plus-one form races the moment two requests create a product at the same instant,
  * and under FrankenPHP worker mode there are many concurrent requests by construction.
  *
+ * That property, not the syntax, is what a port to another engine has to replace. MySQL
+ * and MariaDB have no sequences at all, and the usual substitute — a counter table, or
+ * `AUTO_INCREMENT` on one — rolls back with its transaction, so two concurrent creates can
+ * be handed the same code. A port implements {@see CodeGenerator} with whatever its engine
+ * can guarantee and decides what to do about that difference; it is a change of guarantee
+ * rather than of dialect, which is why this sits behind an interface rather than being
+ * rewritten in place. See docs/database-engine.md.
+ *
  * The visible consequence of that safety is gaps — a rolled-back create burns its number.
  * That is correct: a code is an identifier, not a count of products.
  *
@@ -36,8 +44,10 @@ final readonly class SequenceCodeGenerator implements CodeGenerator
     {
         $sequence = CodeSequenceName::forPrefix($prefix);
 
-        // Created on demand rather than in a migration: a new prefix is a code change, and
-        // requiring a migration for it would make adding one a deployment.
+        // Not redundant with the migration that also builds it: this is what keeps a
+        // database that has not yet been migrated creating products instead of erroring,
+        // while the migration is what lets Doctrine expect the sequence. Neither half is
+        // load-bearing alone.
         $this->connection->executeStatement(\sprintf('CREATE SEQUENCE IF NOT EXISTS %s', $sequence));
 
         // nextval() is a bigint, which pdo_pgsql hands back as a string on a 32-bit

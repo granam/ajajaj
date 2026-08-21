@@ -133,6 +133,31 @@ services:
     Ajajaj\Catalogue\Translation\TranslationResolver:
         alias: ajajaj.catalogue.translation_resolver
 
+    # The identifier generator, and the sharpest of the PostgreSQL seams: uuidv7() is native
+    # to Postgres 18 and exists on no other engine, so a port replaces this one line (see
+    # docs/database-engine.md).
+    #
+    # What makes that a one-line change is the `doctrine.id_generator` tag, which
+    # DoctrineBundle autoconfigures onto every AbstractIdGenerator — so it is not written
+    # here, and `debug:container` is where to confirm it. The bundle collects tagged
+    # generators into a locator and decorates the mapping driver with one that resolves
+    # `#[ORM\CustomIdGenerator(class: ...)]` against it, which is why IdentifiableEntity
+    # names *this service id* rather than a class: the ORM's own path would do
+    # `new $class()`, with no constructor arguments and no container.
+    ajajaj.doctrine.id_generator:
+        class: Ajajaj\Doctrine\PostgresUuidV7Generator
+    Ajajaj\Doctrine\EntityIdGenerator:
+        alias: ajajaj.doctrine.id_generator
+
+    # The FQCN service the src/ resource loader would otherwise create is removed, because
+    # autoconfiguration would tag it too and the locator would then hold *two* generators for
+    # this class. That is the one duplicate that does damage: a port re-points
+    # ajajaj.doctrine.id_generator as documented, the FQCN copy keeps constructing the
+    # PostgreSQL generator, and anything reaching it serves ids from the wrong engine with
+    # nothing to show for it. An alias collapses the two onto one instance.
+    Ajajaj\Doctrine\PostgresUuidV7Generator:
+        alias: ajajaj.doctrine.id_generator
+
     ajajaj.catalogue.code_generator:
         class: Ajajaj\Catalogue\Code\SequenceCodeGenerator
     Ajajaj\Catalogue\Code\CodeGenerator:

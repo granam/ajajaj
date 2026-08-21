@@ -1,5 +1,12 @@
 nextras_migrations:
-    dir: '%kernel.project_dir%/migrations'
+    # The migration set is chosen by env var, defaulting to ours. Migrations here are raw
+    # PostgreSQL — UUID, TIMESTAMP(0) WITHOUT TIME ZONE, NOT DEFERRABLE — and unlike
+    # PHP-based Doctrine migrations there is no per-platform rendering, so a port to
+    # another engine needs its *own* set rather than a dialect translation of this one.
+    #
+    # It replaces ours rather than adding a group beside it. The two schemas are not
+    # compatible, so running both would build a database neither set describes.
+    dir: '%env(resolve:AJAJAJ_MIGRATIONS_DIR)%'
 
     # Statements listed in this file are subtracted from every generated diff.
     #
@@ -16,8 +23,27 @@ nextras_migrations:
     # comments — it is split on ";\n" and matched against the generated SQL as whole
     # strings, so a comment line becomes part of the statement, matches nothing, and
     # silently ignores nothing.
+    #
+    # This file, and the `schema_filter` in doctrine.yaml beside it, belong to the
+    # *PostgreSQL* set rather than to the app: what a diff must not touch is stated in the
+    # engine's own vocabulary, and both of the things they exist for are Postgres-shaped —
+    # `DROP SEQUENCE … CASCADE` is Postgres syntax, and MySQL has no `migrations_id_seq`
+    # because it has no sequences. A port pointing AJAJAJ_MIGRATIONS_DIR at its own set
+    # inherits these two unchanged, and has to decide for itself what they should say.
     ignored_queries_file: '%kernel.project_dir%/migrations/ignored.sql'
 
+    # Deliberately a literal, and it cannot be otherwise: the bundle's extension indexes a
+    # compile-time map of driver classes with this value (`$this->drivers[$driverAlias]`),
+    # so an env-var placeholder arrives as the unresolved string `%env(...)%` and the
+    # container fails to compile with "Incompatible use of dynamic environment variables".
+    # Verified, not assumed — `dir` takes one only because it is passed through as a plain
+    # constructor argument that stays unresolved until runtime.
+    #
+    # So a port changes this line, in a one-line config override, rather than setting an
+    # env var. That is the shape of the seam here, and the reason it is worth saying out
+    # loud: the driver decides how the runner creates its *own* bookkeeping table, so
+    # pointing `dir` at a MySQL migration set while leaving this on `pgsql` fails on the
+    # runner's table before it reaches a single migration of yours.
     driver: pgsql
     php_params:
         dbal: '@nextras_migrations.dbal'
