@@ -210,20 +210,82 @@ final class DeclaredQueryParameterTest extends WebTestCase
     {
         $container = new ContainerBuilder();
         $container->setDefinition('plugin.needs_arguments', new Definition(NeedsArguments::class)
-            ->addTag('ajajaj.api.query_parameters'));
+            ->addTag(QueryParameterRegistryPass::TAG));
 
+        $refusal = self::refusalOf($container);
+
+        self::assertStringContainsString('plugin.needs_arguments', $refusal->getMessage());
+        self::assertStringContainsString(NeedsArguments::class, $refusal->getMessage());
+        self::assertStringContainsString(
+            'constructed while the container compiles',
+            $refusal->getMessage(),
+            'The message must say why a declaration can take no arguments.',
+        );
+    }
+
+    /**
+     * An abstract declaration, or one hiding its constructor, is refused by name too.
+     *
+     * Both report zero *required* constructor parameters, so a check on arity alone waved
+     * them through to `new` and the raw `Error` this guard exists to replace. The singleton
+     * is the realistic one: `private __construct` plus a static factory is an ordinary thing
+     * to do to a class nobody should instantiate twice.
+     */
+    #[Test]
+    public function a_declaration_that_cannot_be_instantiated_is_refused_by_name(): void
+    {
+        foreach ([AbstractDeclaration::class, PrivatelyConstructed::class] as $class) {
+            $container = new ContainerBuilder();
+            $container->setDefinition('plugin.not_instantiable', new Definition($class)
+                ->addTag(QueryParameterRegistryPass::TAG));
+
+            $refusal = self::refusalOf($container);
+
+            self::assertStringContainsString('plugin.not_instantiable', $refusal->getMessage(), $class);
+            self::assertStringContainsString($class, $refusal->getMessage(), $class);
+            self::assertStringContainsString('cannot be constructed', $refusal->getMessage(), $class);
+        }
+    }
+
+    /**
+     * A declaration whose definition carries arguments is refused rather than built without
+     * them — the silent one of the three.
+     *
+     * The pass builds the declaration itself, so a configured argument is simply not applied.
+     * With an *optional* constructor parameter nothing errors: the pass checks the names the
+     * default produces while the container later builds the service with the real argument,
+     * so a duplicate the argument introduces walks past the very check this pass is.
+     */
+    #[Test]
+    public function a_declaration_configured_with_arguments_is_refused(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition('plugin.configured', new Definition(OptionallyConfigured::class)
+            ->addTag(QueryParameterRegistryPass::TAG)
+            ->setArguments(['wholesale']));
+
+        $refusal = self::refusalOf($container);
+
+        self::assertStringContainsString('plugin.configured', $refusal->getMessage());
+        self::assertStringContainsString('argument', $refusal->getMessage());
+    }
+
+    /**
+     * The refusal the pass raises for a container it cannot resolve.
+     *
+     * Named rather than caught inline, so each test says which branch it means through the
+     * message it asserts — a bare `catch (LogicException)` would also swallow the alias,
+     * missing-class and wrong-interface guards and pass on the wrong one.
+     */
+    private static function refusalOf(ContainerBuilder $container): \LogicException
+    {
         try {
             new QueryParameterRegistryPass()->process($container);
-            self::fail('A declaration that cannot be constructed must fail the build.');
         } catch (\LogicException $refusal) {
-            self::assertStringContainsString('plugin.needs_arguments', $refusal->getMessage());
-            self::assertStringContainsString(NeedsArguments::class, $refusal->getMessage());
-            self::assertStringContainsString(
-                'constructed while the container compiles',
-                $refusal->getMessage(),
-                'The message must say why a declaration can take no arguments.',
-            );
+            return $refusal;
         }
+
+        self::fail('A declaration the pass cannot construct must fail the build.');
     }
 
     /**
@@ -363,6 +425,57 @@ final readonly class NeedsArguments implements DeclaresQueryParameters
             name: $this->whatever,
             operation: OperationName::ProductCollection,
             description: 'Never reached.',
+            schema: ['type' => 'string'],
+        )];
+    }
+}
+
+/**
+ * Abstract, so `new` cannot reach it however few arguments it declares.
+ */
+abstract class AbstractDeclaration implements DeclaresQueryParameters
+{
+    public function queryParameters(): array
+    {
+        return [];
+    }
+}
+
+/**
+ * The singleton shape: constructible only through a static factory.
+ */
+final class PrivatelyConstructed implements DeclaresQueryParameters
+{
+    private function __construct() {}
+
+    public static function create(): self
+    {
+        return new self();
+    }
+
+    public function queryParameters(): array
+    {
+        return [];
+    }
+}
+
+/**
+ * Constructible with no arguments, and configured with one anyway — the shape whose
+ * declarations would silently differ between compile time and runtime.
+ */
+final readonly class OptionallyConfigured implements DeclaresQueryParameters
+{
+    /**
+     * @param non-empty-string $group
+     */
+    public function __construct(private string $group = 'retail') {}
+
+    public function queryParameters(): array
+    {
+        return [new QueryParameter(
+            name: $this->group,
+            operation: OperationName::ProductCollection,
+            description: 'Whichever group the container happened to pass.',
             schema: ['type' => 'string'],
         )];
     }

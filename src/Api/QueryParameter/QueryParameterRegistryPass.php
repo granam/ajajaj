@@ -60,7 +60,8 @@ final class QueryParameterRegistryPass implements CompilerPassInterface
             ));
         }
 
-        $class = $container->getDefinition($serviceId)->getClass();
+        $definition = $container->getDefinition($serviceId);
+        $class = $definition->getClass();
 
         if ($class === null) {
             throw new \LogicException(\sprintf(
@@ -83,10 +84,29 @@ final class QueryParameterRegistryPass implements CompilerPassInterface
 
         // Constructed here, while compiling, so a declaration cannot depend on anything: the
         // container does not exist yet. Checked rather than left to `new`, which would throw
-        // ArgumentCountError naming neither the tag nor the rule — the one branch of this
-        // method whose diagnosis was worse than its neighbours', for no reason but that PHP
-        // happens to raise it first.
-        $constructor = new \ReflectionClass($class)->getConstructor();
+        // ArgumentCountError or Error naming neither the tag nor the rule — the one branch of
+        // this method whose diagnosis was worse than its neighbours', for no reason but that
+        // PHP happens to raise it first.
+        $reflection = new \ReflectionClass($class);
+
+        // `isInstantiable()` rather than a check on the constructor's arity alone, which
+        // answered only the shape that prompted it. An abstract class and one hiding its
+        // constructor behind a static factory both report zero required parameters and both
+        // die on `new` — the singleton is the realistic one, since making a declaration
+        // `private __construct` + `static create()` is an ordinary thing to do to a class
+        // nobody should instantiate twice.
+        if (!$reflection->isInstantiable()) {
+            throw new \LogicException(\sprintf(
+                'The service "%s" carries the "%s" tag but %s cannot be constructed — it is '
+                . 'abstract, or its constructor is not public. A declaration is built while the '
+                . 'container compiles, so it must be a plain instantiable class.',
+                $serviceId,
+                self::TAG,
+                $class,
+            ));
+        }
+
+        $constructor = $reflection->getConstructor();
 
         if ($constructor !== null && $constructor->getNumberOfRequiredParameters() > 0) {
             throw new \LogicException(\sprintf(
@@ -97,6 +117,26 @@ final class QueryParameterRegistryPass implements CompilerPassInterface
                 self::TAG,
                 $class,
                 $constructor->getNumberOfRequiredParameters(),
+            ));
+        }
+
+        // Arguments the definition carries are refused rather than ignored, and this is the
+        // one that would have been silent. `new $class()` cannot pass them, so a declaration
+        // configured with `arguments: ['wholesale']` and an *optional* parameter is built here
+        // with the default — and the collision check then runs against different parameter
+        // names than the service the container later builds for real. A duplicate introduced
+        // by the configured argument would walk straight past the check this pass exists to be.
+        $arguments = $definition->getArguments();
+
+        if ($arguments !== []) {
+            throw new \LogicException(\sprintf(
+                'The service "%s" carries the "%s" tag but its definition passes %d argument(s), '
+                . 'which this pass cannot apply: it builds the declaration itself, while the '
+                . 'container compiles. The names it would then check would not be the ones the '
+                . 'container builds at runtime.',
+                $serviceId,
+                self::TAG,
+                \count($arguments),
             ));
         }
 
