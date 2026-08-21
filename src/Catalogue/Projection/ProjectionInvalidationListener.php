@@ -98,9 +98,11 @@ final class ProjectionInvalidationListener
             return;
         }
 
-        // Cleared before projecting, not after. The writer runs SQL on the same connection,
-        // and anything that flushed again from here would otherwise re-enter this listener
-        // with the same variants still pending and recurse.
+        // Cleared before projecting, not after — defensively. No test demonstrates the
+        // difference, and that is worth stating rather than implying one exists: a nested
+        // flush from inside the projector finds a clean unit of work, so it collects nothing
+        // and re-projects nothing whichever order this uses. The ordering costs nothing and
+        // removes the question for a future projector that does write through the manager.
         $variants = $this->pending;
         $this->pending = [];
 

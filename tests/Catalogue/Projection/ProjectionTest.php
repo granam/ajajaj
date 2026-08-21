@@ -7,8 +7,10 @@ namespace Ajajaj\Tests\Catalogue\Projection;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
+use Ajajaj\Catalogue\Projection\DoctrineProjectionWriter;
 use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
+use Ajajaj\Catalogue\Projection\ProjectedValue;
 use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use Ajajaj\Catalogue\Projection\ProjectionInvalidationListener;
 use Ajajaj\Catalogue\Projection\ProjectionWriter;
@@ -455,6 +457,169 @@ final class ProjectionTest extends KernelTestCase
             new \ReflectionProperty(ProjectionInvalidationListener::class, 'pending')
                 ->getValue(self::getContainer()->get(ProjectionInvalidationListener::class)),
             'A failed flush must not leave variants queued for the next request.',
+        );
+    }
+
+    /**
+     * A resolver that omits a variant it was handed fails loudly rather than leaving a hole.
+     *
+     * `replace()` deletes before it writes, so a skipped variant loses its availability row
+     * and disappears from every availability filter — a wrong catalogue with nothing in the
+     * logs. `FlagAvailabilityResolver` always answers, so this guards the seam rather than
+     * today's implementation: the ledger resolver, or a plugin answering from a supplier
+     * API, is what could return a short result.
+     */
+    #[Test]
+    public function a_resolver_that_skips_a_variant_is_refused(): void
+    {
+        $product = $this->persistProduct('2001', 10000);
+
+        $silentlyIncomplete = new class implements AvailabilityResolver {
+            public function resolve(ProductVariant $variant): Availability
+            {
+                return Availability::InStock;
+            }
+
+            public function resolveMany(iterable $variants): iterable
+            {
+                return [];
+            }
+        };
+
+        $projector = new ResolvingProjector(
+            self::getContainer()->get(ContextFanOut::class),
+            $silentlyIncomplete,
+            self::getContainer()->get(ProjectedContexts::class),
+            self::getContainer()->get(ProjectionWriter::class),
+            $this->entityManager,
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/returned nothing for variant/');
+
+        $projector->project([$product->getDefaultVariant()]);
+    }
+
+    /**
+     * A rebuild clears the manager between batches, so this proves the clearing does not
+     * break the iteration it happens inside — every variant is projected exactly once, and
+     * each row still names its variant's real product.
+     *
+     * The concern is specific: `projectAll()` streams with `toIterable()` and clears mid-walk,
+     * which detaches the `Product` each variant points at. This does not pin the clear's
+     * *position* — it passes with the clear before or after the write — but it does pin the
+     * outcome that matters, across enough variants to cross the batch boundary four times:
+     * clearing mid-iteration neither skips a variant nor writes a row under the wrong
+     * product.
+     */
+    #[Test]
+    public function a_rebuild_across_several_batches_projects_every_variant_once(): void
+    {
+        $howMany = 47;
+
+        foreach (\range(1, $howMany) as $number) {
+            $this->persistProduct((string) (7000 + $number), 10000);
+        }
+
+        $this->connection->executeStatement('DELETE FROM product_projection');
+
+        new ResolvingProjector(
+            self::getContainer()->get(ContextFanOut::class),
+            self::getContainer()->get(AvailabilityResolver::class),
+            self::getContainer()->get(ProjectedContexts::class),
+            self::getContainer()->get(ProjectionWriter::class),
+            $this->entityManager,
+            batchSize: 10,
+        )->projectAll();
+
+        self::assertSame(
+            $howMany,
+            $this->projectionRowCount("SELECT COUNT(*) FROM product_projection WHERE field = 'price.gross'"),
+        );
+
+        self::assertSame(
+            0,
+            $this->projectionRowCount(
+                'SELECT COUNT(*) FROM product_projection pp
+                 LEFT JOIN product_variant pv ON pv.id = pp.variant_id
+                 WHERE pv.product_id IS DISTINCT FROM pp.product_id',
+            ),
+            'A row written after a clear must still name the variant\'s real product.',
+        );
+    }
+
+    /**
+     * A batch larger than one statement can bind is still written in full.
+     *
+     * The insert binds eight parameters per row against PostgreSQL's 65535 ceiling, and the
+     * projector's batch size counts *variants* rather than rows — so the two diverge exactly
+     * as the design intends: the currency × group × country product turns one variant into
+     * many rows. Past the ceiling the driver refuses the statement, and because `replace()`
+     * has already deleted, the affected variants would be left with no projection at all.
+     *
+     * Driven through the writer with enough values to need several statements, since
+     * reaching the ceiling through the projector would mean configuring thousands of
+     * contexts to test one division.
+     */
+    #[Test]
+    public function a_batch_too_large_for_one_statement_is_still_written(): void
+    {
+        $product = $this->persistProduct('2001', 10000);
+        $variant = $product->getDefaultVariant();
+
+        $variantId = (string) $variant->getId();
+        $productId = (string) $product->getId();
+
+        // One row per coordinate, past the 8191-row ceiling so more than one statement runs.
+        $howMany = 9000;
+        $values = [];
+
+        foreach (\range(1, $howMany) as $number) {
+            $values[] = ProjectedValue::numeric(
+                variantId: $variantId,
+                productId: $productId,
+                field: ProjectedField::PriceGross,
+                coordinates: new ProjectionCoordinates(['currency' => 'CZK', 'group' => 'g' . $number]),
+                value: $number,
+            );
+        }
+
+        self::getContainer()->get(ProjectionWriter::class)->replace([$variantId], $values);
+
+        self::assertSame(
+            $howMany,
+            $this->projectionRowCount(
+                "SELECT COUNT(*) FROM product_projection WHERE field = 'price.gross'",
+            ),
+            'Every row must survive the chunking, not just the first statement.',
+        );
+    }
+
+    /**
+     * The row ceiling and the parameters each row binds must keep agreeing.
+     *
+     * The ceiling is written out rather than computed, because a constant expression cannot
+     * call `intdiv()` — so this is what checks the arithmetic instead of trusting it. Adding
+     * a column to the insert without lowering the ceiling is the drift it catches, and the
+     * symptom would be a driver refusal on a large rebuild rather than anything local.
+     */
+    #[Test]
+    public function the_row_ceiling_matches_what_a_row_binds(): void
+    {
+        $rowsPerStatement = new \ReflectionClassConstant(DoctrineProjectionWriter::class, 'ROWS_PER_STATEMENT')
+            ->getValue();
+
+        self::assertIsInt($rowsPerStatement);
+
+        self::assertSame(
+            \intdiv(DoctrineProjectionWriter::PARAMETER_CEILING, DoctrineProjectionWriter::PARAMETERS_PER_ROW),
+            $rowsPerStatement,
+        );
+
+        self::assertLessThanOrEqual(
+            DoctrineProjectionWriter::PARAMETER_CEILING,
+            $rowsPerStatement * DoctrineProjectionWriter::PARAMETERS_PER_ROW,
+            'A full statement must stay inside what the driver accepts.',
         );
     }
 

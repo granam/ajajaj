@@ -137,20 +137,31 @@ final readonly class ResolvingProjector implements Projector
 
             $variantIds[] = $variantId;
 
-            $availability = $availabilities[$variantId] ?? null;
+            // Absent rather than skipped: `replace()` deletes first, so a variant the
+            // resolver omitted would lose its availability row and vanish from every
+            // availability filter — a hole in the catalogue with nothing to show for it.
+            // A resolver that cannot answer for a variant it was handed is broken, and
+            // this is the same call as the unflushed-identity guard above.
+            //
+            // Distinct from a price, which is legitimately absent for a currency nothing is
+            // priced in. Availability has no coordinate to be absent at: every variant is
+            // either sellable or not.
+            $availability = $availabilities[$variantId]
+                ?? throw new \LogicException(\sprintf(
+                    'The availability resolver returned nothing for variant "%s"; every variant it is handed must be answered.',
+                    $variant->getSku(),
+                ));
 
-            if ($availability !== null) {
-                $values[] = ProjectedValue::text(
-                    variantId: $variantId,
-                    productId: $productId,
-                    field: ProjectedField::Availability,
-                    // Availability varies with nothing today. It gains coordinates the same
-                    // way price has them, once stock is per-location — the empty coordinate
-                    // is a coordinate, not a special case.
-                    coordinates: ProjectionCoordinates::none(),
-                    value: $availability->value,
-                );
-            }
+            $values[] = ProjectedValue::text(
+                variantId: $variantId,
+                productId: $productId,
+                field: ProjectedField::Availability,
+                // Availability varies with nothing today. It gains coordinates the same way
+                // price has them, once stock is per-location — the empty coordinate is a
+                // coordinate, not a special case.
+                coordinates: ProjectionCoordinates::none(),
+                value: $availability->value,
+            );
 
             foreach ($this->priceFanOut->across($variant, $priceContexts) as $index => $price) {
                 // A context the resolver could not price is simply absent, and so is its
