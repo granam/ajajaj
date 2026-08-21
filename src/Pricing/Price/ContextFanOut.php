@@ -40,17 +40,30 @@ final readonly class ContextFanOut
      */
     public function across(ProductVariant $variant, array $contexts): array
     {
-        if ($this->priceResolver instanceof ResolvesAcrossContexts) {
-            $resolved = [];
+        $resolved = [];
 
-            foreach ($this->priceResolver->resolveAcross($variant, $contexts) as $index => $price) {
-                $resolved[$index] = $price;
+        if ($this->priceResolver instanceof ResolvesAcrossContexts) {
+            // Tolerated here too, not only in the loop below. `resolveAcross()` documents an
+            // unpriceable context as *absent from the result*, but an implementation whose
+            // `resolve()` throws will naturally spell it the same way in its transpose — and
+            // there the throw aborts every remaining context rather than omitting one. That
+            // would make a single unpriced currency empty a whole variant's projection.
+            //
+            // Caught around the iteration rather than inside it because the return is an
+            // `iterable`: a generator raises on the `foreach`, so a try inside the body never
+            // sees it. Whatever it yielded before throwing is kept, since those contexts were
+            // answered.
+            try {
+                foreach ($this->priceResolver->resolveAcross($variant, $contexts) as $index => $price) {
+                    $resolved[$index] = $price;
+                }
+            } catch (PriceNotAvailable) {
+                // Nothing to do: the contexts already answered stand, and the one that threw
+                // has no row, which is what absence means here.
             }
 
             return $resolved;
         }
-
-        $resolved = [];
 
         foreach ($contexts as $index => $context) {
             try {

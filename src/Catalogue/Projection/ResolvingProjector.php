@@ -25,19 +25,24 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class ResolvingProjector implements Projector
 {
-    /**
-     * Variants are rebuilt in slices so that a full rebuild does not hold the whole
-     * catalogue in memory, and so the writer sees batches it can turn into one statement
-     * each.
-     */
-    private const int BATCH_SIZE = 200;
-
     public function __construct(
         private ContextFanOut $priceFanOut,
         private AvailabilityResolver $availabilityResolver,
         private ProjectedContexts $contexts,
         private ProjectionWriter $writer,
         private EntityManagerInterface $entityManager,
+        /**
+         * How many variants are resolved and written before the next slice.
+         *
+         * Bounds the writer's work per round. It does *not* on its own bound memory — every
+         * variant `toIterable()` streams stays in the identity map — so `projectAll()` clears
+         * between batches, which is where that property actually comes from.
+         *
+         * Injected rather than a constant so a test can cross a boundary without persisting
+         * a realistic batch's worth of fixtures; the behaviour at the boundary is the whole
+         * of what there is to test here.
+         */
+        private int $batchSize = 200,
     ) {}
 
     public function project(iterable $variants): void
@@ -47,7 +52,7 @@ final readonly class ResolvingProjector implements Projector
         foreach ($variants as $variant) {
             $batch[] = $variant;
 
-            if (\count($batch) >= self::BATCH_SIZE) {
+            if (\count($batch) >= $this->batchSize) {
                 $this->projectBatch($batch);
                 $batch = [];
             }
@@ -58,15 +63,41 @@ final readonly class ResolvingProjector implements Projector
         }
     }
 
+    /**
+     * Clears the manager between batches, which is what keeps a full rebuild's memory flat.
+     *
+     * `toIterable()` streams rows but hydrates each into the identity map, so without this a
+     * rebuild holds the entire catalogue by the end — the case this method exists for.
+     *
+     * Only here, never in `project()`: that one runs from inside a flush, where clearing
+     * would detach the very entities the caller is mid-way through persisting.
+     */
     public function projectAll(): void
     {
+        $batch = [];
+
         $variants = $this->entityManager
             ->getRepository(ProductVariant::class)
             ->createQueryBuilder('variant')
             ->getQuery()
             ->toIterable();
 
-        $this->project($variants);
+        foreach ($variants as $variant) {
+            $batch[] = $variant;
+
+            if (\count($batch) >= $this->batchSize) {
+                $this->projectBatch($batch);
+                $batch = [];
+
+                // After the batch is written, not before: projectBatch() reads the variants'
+                // ids and their products, both of which a clear would detach.
+                $this->entityManager->clear();
+            }
+        }
+
+        if ($batch !== []) {
+            $this->projectBatch($batch);
+        }
     }
 
     /**
@@ -131,9 +162,11 @@ final readonly class ResolvingProjector implements Projector
                     field: ProjectedField::PriceGross,
                     coordinates: ProjectionCoordinates::forCurrency($priceContexts[$index]->currency),
                     value: $price->gross->amount,
-                    // Null in P0, because no validity windows exist yet. When they do, the
-                    // window travels here and the read predicate evaluates the instant —
-                    // nothing re-runs because time passed (docs/projection.md).
+                    // ResolvedPrice carries only an end, so a window that has not opened yet
+                    // cannot be expressed and validFrom is never written. Harmless while
+                    // nothing sets validUntil either, and the thing to fix first when a
+                    // resolver starts producing windows — a start date is what makes
+                    // projecting tomorrow's promotion today possible at all.
                     validUntil: $price->validUntil,
                 );
             }

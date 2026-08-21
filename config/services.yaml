@@ -260,6 +260,9 @@ services:
         tags:
             - { name: doctrine.event_listener, event: onFlush }
             - { name: doctrine.event_listener, event: postFlush }
+            # Drops what a failed flush collected: it never reaches postFlush, and a resident
+            # kernel would otherwise carry those entities into the next request.
+            - { name: doctrine.event_listener, event: onClear }
     Ajajaj\Catalogue\Projection\ProjectionInvalidationListener:
         alias: ajajaj.catalogue.projection_invalidation_listener
 

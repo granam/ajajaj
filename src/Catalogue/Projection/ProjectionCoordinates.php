@@ -64,19 +64,50 @@ final readonly class ProjectionCoordinates
     }
 
     /**
+     * How long a canonical key may be, matching the column it is stored in.
+     *
+     * A limit rather than silent truncation: two coordinates truncated to the same prefix
+     * would share a storage key, which is the collision this whole method exists to prevent
+     * — and a driver error deep inside a flush is no better. Refused here, where the
+     * coordinate is built and the offending dimension can be named.
+     */
+    private const int MAXIMUM_KEY_LENGTH = 255;
+
+    /**
      * The storage key. Stable across processes and releases, because a projection written
      * by yesterday's deploy has to be readable by today's — a serialisation that reordered
      * or re-encoded would silently orphan every existing row rather than fail.
+     *
+     * **Names and values are percent-encoded, and that is not decoration.** Joining them raw
+     * makes `['a' => 'x&b=y']` and `['a' => 'x', 'b' => 'y']` produce the same key, so two
+     * genuinely different coordinates share one projection row and each silently answers for
+     * the other. Today's only producers cannot contain a separator, which is exactly why this
+     * would have gone unnoticed until the first dimension whose value carries punctuation —
+     * a customer-group code, a country-plus-region.
+     *
+     * `rawurlencode()` rather than a hash, because the key stays readable in a database
+     * dump and in a failing test, and a hash would trade a diagnosis for a checksum.
      */
     public function canonical(): string
     {
         $parts = [];
 
         foreach ($this->dimensions as $name => $value) {
-            $parts[] = $name . '=' . $value;
+            $parts[] = \rawurlencode($name) . '=' . \rawurlencode($value);
         }
 
-        return \implode('&', $parts);
+        $canonical = \implode('&', $parts);
+
+        if (\strlen($canonical) > self::MAXIMUM_KEY_LENGTH) {
+            throw new \LengthException(\sprintf(
+                'Coordinates serialise to %d characters, over the %d a projection key may hold: %s',
+                \strlen($canonical),
+                self::MAXIMUM_KEY_LENGTH,
+                $canonical,
+            ));
+        }
+
+        return $canonical;
     }
 
     public function equals(self $other): bool

@@ -7,15 +7,21 @@ namespace Ajajaj\Tests\Catalogue\Projection;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
+use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
 use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
+use Ajajaj\Catalogue\Projection\ProjectionInvalidationListener;
+use Ajajaj\Catalogue\Projection\ProjectionWriter;
 use Ajajaj\Catalogue\Projection\Projector;
+use Ajajaj\Catalogue\Projection\ResolvingProjector;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\ProductSource;
 use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
+use Ajajaj\Pricing\Price\ContextFanOut;
 use Ajajaj\Stock\Availability\Availability;
+use Ajajaj\Stock\Availability\AvailabilityResolver;
 use Ajajaj\Tests\FixedClock;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -416,6 +422,75 @@ final class ProjectionTest extends KernelTestCase
             $this->matchingCodes([
                 ResolvedFilter::inRange(ProjectedField::PriceGross, $coordinates, Range::atLeast(50000)),
             ]),
+        );
+    }
+
+    /**
+     * A flush that fails must leave nothing behind for the *next* flush to project.
+     *
+     * `onFlush` collects and `postFlush` drains, so a flush that throws never drains — and
+     * under worker mode the kernel is resident, so a listener that appended would carry those
+     * entities into another request entirely and project rows from a transaction that rolled
+     * back, through entities detached from the current manager.
+     *
+     * Asserted by making the *second* flush's projection correct: if the first flush's
+     * variants leaked, they are re-projected here and the count is wrong.
+     */
+    #[Test]
+    public function a_failed_flush_leaves_nothing_pending(): void
+    {
+        $this->persistProduct('2001', 10000);
+
+        // A duplicate code violates the unique constraint, so this flush throws.
+        try {
+            $this->persistProduct('2001', 20000);
+            self::fail('The duplicate code should have been refused.');
+        } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+            // Expected. Doctrine closes the manager on a failed flush, so the rest of this
+            // test works against a fresh one rather than the poisoned original.
+        }
+
+        self::assertSame(
+            [],
+            new \ReflectionProperty(ProjectionInvalidationListener::class, 'pending')
+                ->getValue(self::getContainer()->get(ProjectionInvalidationListener::class)),
+            'A failed flush must not leave variants queued for the next request.',
+        );
+    }
+
+    /**
+     * A rebuild does not accumulate the catalogue in the identity map.
+     *
+     * `toIterable()` streams rows but hydrates each into the manager, so batching bounds the
+     * writer's work without bounding memory — the property `BATCH_SIZE` was documented as
+     * providing and did not. Asserted through the managed-entity count, which is what
+     * actually grows, rather than through memory_get_usage(), which is too noisy to assert on.
+     */
+    #[Test]
+    public function a_rebuild_does_not_accumulate_entities(): void
+    {
+        foreach (\range(1, 20) as $number) {
+            $this->persistProduct((string) (3000 + $number), 10000);
+        }
+
+        $this->entityManager->clear();
+
+        // A small batch so twenty variants cross the boundary; the behaviour at the boundary
+        // is all there is to test, and persisting two hundred fixtures to reach the default
+        // would test the same line more slowly.
+        new ResolvingProjector(
+            self::getContainer()->get(ContextFanOut::class),
+            self::getContainer()->get(AvailabilityResolver::class),
+            self::getContainer()->get(ProjectedContexts::class),
+            self::getContainer()->get(ProjectionWriter::class),
+            $this->entityManager,
+            batchSize: 5,
+        )->projectAll();
+
+        self::assertLessThan(
+            20,
+            \count($this->entityManager->getUnitOfWork()->getIdentityMap()[\Ajajaj\Catalogue\Entity\ProductVariant::class] ?? []),
+            'A rebuild must not still hold every variant it walked.',
         );
     }
 

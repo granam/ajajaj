@@ -44,6 +44,50 @@ final class ProjectionCoordinatesTest extends TestCase
     }
 
     /**
+     * A value containing a separator must not be able to impersonate another coordinate.
+     *
+     * Unescaped, `['a' => 'x&b=y']` and `['a' => 'x', 'b' => 'y']` both serialise to
+     * `a=x&b=y` — so two genuinely different coordinates share one projection row and each
+     * silently answers for the other. Latent today, because a currency code cannot contain a
+     * separator; live the moment a dimension's value can.
+     */
+    #[Test]
+    public function a_value_containing_a_separator_does_not_collide(): void
+    {
+        $oneDimension = new ProjectionCoordinates(['a' => 'x&b=y']);
+        $twoDimensions = new ProjectionCoordinates(['a' => 'x', 'b' => 'y']);
+
+        self::assertNotSame($oneDimension->canonical(), $twoDimensions->canonical());
+        self::assertFalse($oneDimension->equals($twoDimensions));
+    }
+
+    /**
+     * The same collision from the other side: punctuation in a dimension *name*.
+     */
+    #[Test]
+    public function a_name_containing_a_separator_does_not_collide(): void
+    {
+        self::assertFalse(
+            new ProjectionCoordinates(['a' => 'b=c'])
+                ->equals(new ProjectionCoordinates(['a=b' => 'c'])),
+        );
+    }
+
+    /**
+     * The canonical form is the primary key's third column, so a key too long for it is
+     * refused where the offending dimension can still be named — rather than surfacing as a
+     * driver error inside somebody's flush. Truncating instead would reintroduce exactly the
+     * collision the escaping above prevents.
+     */
+    #[Test]
+    public function an_over_long_key_is_refused_rather_than_truncated(): void
+    {
+        $this->expectException(\LengthException::class);
+
+        new ProjectionCoordinates(['group' => \str_repeat('x', 300)])->canonical();
+    }
+
+    /**
      * Different dimensions are different coordinates even when their values match — the
      * property that stops a customer-group price being read as a currency price once both
      * dimensions exist.

@@ -51,6 +51,10 @@ final class ProjectionInvalidationListener
     {
         $unitOfWork = $event->getObjectManager()->getUnitOfWork();
 
+        // Overwritten, never appended to, so one flush's collection cannot accumulate onto
+        // another's. See onClear() for the other half of that.
+        $this->pending = [];
+
         foreach ($unitOfWork->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof ProductVariant) {
                 $this->pending[] = $entity;
@@ -70,6 +74,24 @@ final class ProjectionInvalidationListener
         }
     }
 
+    /**
+     * Drops what a failed flush collected.
+     *
+     * A flush that throws never reaches `postFlush`, so without this the entities stay
+     * queued — and under worker mode the kernel is resident, so the *next* request's flush
+     * drains them: rows projected from a transaction that rolled back, through entities
+     * detached from the manager that is now handling someone else's request.
+     *
+     * `onClear` is the right hook because Doctrine closes the manager on a failed flush and
+     * clearing it is how it is put back into use, so this fires exactly when the collected
+     * entities have stopped being meaningful. It also covers a deliberate `clear()`
+     * mid-transaction, which detaches them just as thoroughly.
+     */
+    public function onClear(): void
+    {
+        $this->pending = [];
+    }
+
     public function postFlush(): void
     {
         if ($this->pending === []) {
@@ -79,11 +101,6 @@ final class ProjectionInvalidationListener
         // Cleared before projecting, not after. The writer runs SQL on the same connection,
         // and anything that flushed again from here would otherwise re-enter this listener
         // with the same variants still pending and recurse.
-        //
-        // Per-request state on a resident service is the worker-mode hazard (CLAUDE.md), and
-        // this is the one place the design has any: an exception thrown by the projector
-        // below must not leave the list populated into the next request, which is why the
-        // reset happens first rather than in a finally.
         $variants = $this->pending;
         $this->pending = [];
 

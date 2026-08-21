@@ -116,6 +116,56 @@ final class ContextFanOutTest extends TestCase
     }
 
     /**
+     * A transpose that reports an unpriceable context by *throwing* — the way `resolve()`
+     * does — must lose that one context, not every remaining one.
+     *
+     * `ResolvesAcrossContexts` documents absence as the way to say "no price here", but an
+     * implementation whose single-context method throws will naturally spell it the same way
+     * in its transpose. Unhandled, one unpriced currency aborts the whole variant's
+     * projection. This is the plugin seam the class exists for, so it is the first
+     * third-party resolver that meets it.
+     */
+    #[Test]
+    public function a_transpose_that_throws_loses_only_that_context(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                throw new PriceNotAvailable($variant->getSku(), $context->currency);
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                foreach ($contexts as $index => $context) {
+                    if ($context->currency === 'EUR') {
+                        throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                    }
+
+                    yield $index => new ResolvedPrice(
+                        gross: new Money(1000, $context->currency),
+                        net: new Money(1000, $context->currency),
+                        taxRate: 21.0,
+                        basis: PriceBasis::Gross,
+                    );
+                }
+            }
+        };
+
+        $resolved = new ContextFanOut($resolver)->across($this->variant(), [
+            new PriceContext('CZK'),
+            new PriceContext('EUR'),
+        ]);
+
+        self::assertArrayHasKey(0, $resolved, 'The currency answered before the throw is kept.');
+        self::assertArrayNotHasKey(1, $resolved);
+    }
+
+    /**
      * Answers are keyed by the context's *position*, not by the context itself. Two contexts
      * can be equal without being identical — two currencies at the same price, say — so
      * pairing answers back to questions by value would mismatch them the first time that
