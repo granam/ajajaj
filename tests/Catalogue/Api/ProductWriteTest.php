@@ -358,6 +358,22 @@ final class ProductWriteTest extends WebTestCase
         self::assertArrayHasKey('fallback', $polish);
     }
 
+    /**
+     * The one place create and patch deliberately disagree. `null` means "remove this locale",
+     * which is a no-op on a patch and meaningless on a create — so a create refuses it rather
+     * than answering 201 for a locale the client believes it supplied.
+     */
+    #[Test]
+    public function a_null_locale_is_refused_when_creating(): void
+    {
+        $this->post(['price' => 100, 'translations' => ['cs' => null]]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/translations/cs', self::pointerOf($body));
+    }
+
     #[Test]
     public function removing_a_locale_that_was_never_translated_changes_nothing(): void
     {
