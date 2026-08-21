@@ -239,7 +239,12 @@ final class ContentNegotiationTest extends WebTestCase
     #[Test]
     public function a_method_the_route_does_not_serve_outranks_the_accept_header(): void
     {
-        $this->client->request('POST', '/products', server: [
+        // DELETE, because the catalogue deliberately offers none: removing a product that
+        // appears in past orders is the wrong meaning of "delete", and what a merchant wants
+        // is a visibility flag that does not exist yet (docs/write-api.md). POST used to
+        // serve here and now creates products, which is why this names a verb the API has
+        // decided against rather than one it has merely not built.
+        $this->client->request('DELETE', '/products/1560', server: [
             'HTTP_ACCEPT' => 'application/vnd.ajajaj.v9+json',
         ]);
 

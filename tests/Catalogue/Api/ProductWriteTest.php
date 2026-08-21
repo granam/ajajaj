@@ -1,0 +1,578 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Tests\Catalogue\Api;
+
+use Ajajaj\Catalogue\Entity\Locale;
+use Ajajaj\Catalogue\Entity\Money;
+use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\ResponseBody;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * The write contract from docs/write-api.md, exercised end to end.
+ *
+ * Two properties carry the whole design and are the reason most of these tests exist: a
+ * request wrong in several fields reports all of them at once, and `absent` ≠ `explicit
+ * clear` survives the round trip. Both fail silently if broken — the first returns a
+ * perfectly valid single-error body, the second a 200 having quietly emptied a column — so
+ * neither is visible without a test that looks for it specifically.
+ */
+final class ProductWriteTest extends WebTestCase
+{
+    private const string MERGE_PATCH = 'application/merge-patch+json';
+
+    private KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $entityManager->persist(new Locale('cs', default: true));
+        $entityManager->persist(new Locale('pl'));
+
+        $existing = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
+        $existing->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Původní popis.');
+        $entityManager->persist($existing);
+
+        $entityManager->flush();
+        $entityManager->clear();
+    }
+
+    #[Test]
+    public function a_product_is_created_from_a_body_and_answers_as_a_read_would(): void
+    {
+        $created = $this->post([
+            'code' => '2001',
+            'price' => 52000,
+            'currency' => 'CZK',
+            'translations' => ['cs' => ['name' => 'Sérum', 'slug' => 'serum']],
+        ]);
+
+        self::assertSame(201, $this->client->getResponse()->getStatusCode());
+        self::assertSame('2001', $created['code']);
+        self::assertSame(52000, $created['price']);
+        self::assertSame('CZK', $created['currency']);
+        self::assertSame('Sérum', $created['name']);
+
+        // The same shape a later GET returns, because both go through one presenter. A
+        // hand-built write response would be a second definition of a product and would
+        // drift from this one field by field.
+        self::assertSame($created, $this->get('/products/2001'));
+    }
+
+    #[Test]
+    public function a_code_is_generated_when_the_body_names_none(): void
+    {
+        $created = $this->post([
+            'price' => 30000,
+            'translations' => ['cs' => ['name' => 'Bez kódu', 'slug' => 'bez-kodu']],
+        ]);
+
+        self::assertSame(201, $this->client->getResponse()->getStatusCode());
+        self::assertNotSame('', $created['code']);
+        // Drawn from the catalogue sequence, which zero-pads. Asserting the shape rather
+        // than a value keeps the test from pinning the sequence's current position.
+        self::assertIsString($created['code']);
+        self::assertMatchesRegularExpression('/^\d+$/', $created['code']);
+    }
+
+    /**
+     * The distinction the whole contract exists for, and the one a nullable DTO cannot make.
+     */
+    #[Test]
+    public function an_omitted_member_is_preserved_while_null_clears_it(): void
+    {
+        $unchanged = $this->patch('1560', ['price' => 51000]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame(51000, $unchanged['price']);
+        // Never mentioned, so never touched. This is the assertion that fails the moment the
+        // body is deserialized into a DTO with a nullable property.
+        self::assertSame('Původní popis.', $unchanged['description']);
+
+        $cleared = $this->patch('1560', ['translations' => ['cs' => ['description' => null]]]);
+
+        self::assertNull($cleared['description']);
+        // And the price the previous patch set is still there: clearing one member does not
+        // reset the others.
+        self::assertSame(51000, $cleared['price']);
+    }
+
+    #[Test]
+    public function an_empty_string_is_a_value_and_not_a_clear(): void
+    {
+        $patched = $this->patch('1560', ['translations' => ['cs' => ['description' => '']]]);
+
+        // The third state. Shoptet's rule reads the other way for a CSV column — where an
+        // empty cell clears — because a CSV has no way to spell null; JSON does, so the empty
+        // string stays an ordinary value and `null` carries the clear.
+        self::assertSame('', $patched['description']);
+    }
+
+    #[Test]
+    public function every_failing_field_is_reported_in_one_response(): void
+    {
+        $this->post([
+            'code' => 'not a valid code',
+            'price' => 12000,
+            'translations' => ['cs' => ['name' => '', 'slug' => 'Not A Slug']],
+        ]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/invalid-request', $body['type']);
+        self::assertArrayHasKey('errors', $body);
+
+        $pointers = self::pointersOf($body);
+
+        // Three separate rules, three problems, one round trip. Reporting only the first
+        // would make a client fix them one at a time — the failure criteriaFrom() was
+        // rewritten to stop committing for query parameters.
+        self::assertContains('/code', $pointers);
+        self::assertContains('/translations/cs/name', $pointers);
+        self::assertContains('/translations/cs/slug', $pointers);
+
+        self::assertIsList($body['errors']);
+
+        foreach ($body['errors'] as $problem) {
+            self::assertIsArray($problem);
+            self::assertSame('/errors/invalid-request-field', $problem['type']);
+            self::assertSame(422, $problem['status']);
+        }
+    }
+
+    #[Test]
+    public function a_single_failure_is_not_wrapped_in_an_array(): void
+    {
+        $this->post([
+            'price' => 12000,
+            'translations' => ['cs' => ['name' => 'Jméno', 'slug' => 'Not A Slug']],
+        ]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/invalid-request-field', $body['type']);
+        // One problem stays one problem. Wrapping it would make every client unwrap a
+        // one-element array forever, for what is by far the common case.
+        self::assertArrayNotHasKey('errors', $body);
+        self::assertSame('/translations/cs/slug', self::pointerOf($body));
+        self::assertSame('Not A Slug', self::givenValueOf($body));
+    }
+
+    #[Test]
+    public function a_body_that_is_not_json_is_refused_as_unreadable_rather_than_invalid(): void
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"price": ',
+        );
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // 400, not 422: the endpoint could not read the request at all, which is a different
+        // remedy from a value that broke a rule.
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/unreadable-request-body', $body['type']);
+        self::assertSame('', self::pointerOf($body));
+    }
+
+    #[Test]
+    public function a_json_array_is_refused_because_a_merge_patch_is_an_object(): void
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '[{"price": 100}]',
+        );
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/unreadable-request-body',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    #[Test]
+    public function an_unknown_member_is_refused_rather_than_ignored(): void
+    {
+        $this->patch('1560', ['desciption' => 'typo']);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // Accepting it quietly would answer 200 having stored nothing, and the client would
+        // believe it saved — the same failure an unknown query parameter is refused for.
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/invalid-request-field', $body['type']);
+        self::assertSame('/desciption', self::pointerOf($body));
+        self::assertIsString($body['detail']);
+        self::assertStringContainsString('desciption', $body['detail']);
+    }
+
+    #[Test]
+    public function a_value_of_the_wrong_type_is_refused_by_pointer_rather_than_fatal(): void
+    {
+        $this->patch('1560', ['price' => '51000']);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // A string reaching Money's int parameter is a TypeError, which would be a 500
+        // blaming us for a request we should have refused.
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/price', self::pointerOf($body));
+        self::assertSame('51000', self::givenValueOf($body));
+    }
+
+    #[Test]
+    public function the_code_cannot_be_changed_by_a_patch(): void
+    {
+        $this->patch('1560', ['code' => '9999']);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // Refused, not ignored: a client that asked to rename must not receive a 200 that
+        // renamed nothing.
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/code', self::pointerOf($body));
+    }
+
+    #[Test]
+    public function a_currency_cannot_be_changed_without_a_price(): void
+    {
+        $this->patch('1560', ['currency' => 'EUR']);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // Alone it would reinterpret 47000 CZK as 47000 EUR — a twenty-fold price change no
+        // client can have meant.
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/currency', self::pointerOf($body));
+    }
+
+    #[Test]
+    public function a_price_is_required_when_creating(): void
+    {
+        $this->post(['translations' => ['cs' => ['name' => 'Bez ceny', 'slug' => 'bez-ceny']]]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/price', self::pointerOf($body));
+    }
+
+    #[Test]
+    public function one_locale_is_patched_without_disturbing_another(): void
+    {
+        $this->patch('1560', ['translations' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']]]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+        $czech = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'cs']);
+        $polish = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl']);
+
+        // Merge-patch one level down: naming `pl` must leave `cs` exactly as it was.
+        self::assertSame('Kolagenový krém', $czech['name']);
+        self::assertSame('Krem', $polish['name']);
+    }
+
+    #[Test]
+    public function a_locale_sent_as_null_is_removed(): void
+    {
+        $this->patch('1560', ['translations' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']]]);
+        self::assertSame('Krem', $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl'])['name']);
+
+        $this->patch('1560', ['translations' => ['pl' => null]]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+        $polish = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl']);
+
+        // Gone, so the locale chain answers with Czech and says so — which is exactly what a
+        // product with no Polish translation looked like before it was ever added.
+        self::assertSame('Kolagenový krém', $polish['name']);
+        self::assertArrayHasKey('fallback', $polish);
+    }
+
+    #[Test]
+    public function removing_a_locale_that_was_never_translated_changes_nothing(): void
+    {
+        $this->patch('1560', ['translations' => ['pl' => null]]);
+
+        // RFC 7386 defines removing an absent member as a no-op. Refusing it would make a
+        // retried request fail where the first succeeded.
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('Kolagenový krém', $this->get('/products/1560')['name']);
+    }
+
+    #[Test]
+    public function availability_is_writable_and_reaches_the_published_field(): void
+    {
+        $patched = $this->patch('1560', ['available' => false]);
+
+        self::assertSame('out_of_stock', $patched['availability']);
+        self::assertSame('in_stock', $this->patch('1560', ['available' => true])['availability']);
+    }
+
+    #[Test]
+    public function patching_a_product_that_does_not_exist_is_a_404(): void
+    {
+        $this->patch('9999', ['price' => 100]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(404, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/product-not-found', $body['type']);
+        self::assertSame('9999', self::productCodeOf($body));
+    }
+
+    #[Test]
+    public function a_duplicate_code_is_refused_before_the_unique_index_sees_it(): void
+    {
+        $this->post([
+            'code' => '1560',
+            'price' => 10000,
+            'translations' => ['cs' => ['name' => 'Duplikát', 'slug' => 'duplikat']],
+        ]);
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // A named field with a message an admin can act on, rather than SQLSTATE[23505] from
+        // the driver as a 500.
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+
+        // Two problems, not one, and both are true: the default variant takes its SKU from
+        // the product code, so a duplicate code is also a duplicate SKU. Reporting only the
+        // first would leave a client renaming the code and colliding again on the SKU it was
+        // never told about.
+        $pointers = self::pointersOf($body);
+
+        self::assertContains('/code', $pointers);
+        self::assertContains('/variants/0/sku', $pointers);
+    }
+
+    #[Test]
+    public function put_is_refused_because_this_api_has_no_full_replacement(): void
+    {
+        $this->client->request(
+            'PUT',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"price": 100}',
+        );
+
+        // An absent verb reads as "not built yet"; a refused one says the API has an opinion.
+        // PUT's omission semantics are the opposite of the import's, and nothing at the HTTP
+        // layer would make a client notice which it was getting (docs/write-api.md).
+        self::assertSame(405, $this->client->getResponse()->getStatusCode());
+    }
+
+    #[Test]
+    public function a_patch_must_arrive_as_merge_patch(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"price": 51000}',
+        );
+
+        $body = ResponseBody::json($this->client->getResponse());
+
+        // The media type is what tells a client the omission rule without reading prose.
+        // Accepting plain JSON would let one send a merge patch believing PUT semantics.
+        self::assertSame(415, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/unsupported-request-media-type', $body['type']);
+        self::assertSame('Content-Type', self::given($body, 'header'));
+        self::assertSame(
+            [self::MERGE_PATCH],
+            self::expectedSupported($body),
+        );
+    }
+
+    #[Test]
+    public function a_charset_on_the_content_type_does_not_refuse_the_body(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH . '; charset=utf-8'],
+            content: '{"price": 51000}',
+        );
+
+        // A parameter is not part of the media type, and a client naming a charset is being
+        // more precise rather than sending something else.
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+
+    /**
+     * The JSON Pointer a single-problem body names, read as a string.
+     *
+     * A decoded body is `array<string, mixed>` all the way down, so every nested read is a
+     * `mixed` the assertions cannot take. Narrowing here rather than at each call site keeps
+     * the tests readable and the baseline empty — and a body missing the member fails with
+     * the reason rather than with an offset error.
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function pointerOf(array $body): string
+    {
+        return self::given($body, 'pointer');
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private static function givenValueOf(array $body): mixed
+    {
+        $given = self::givenOf($body);
+
+        self::assertArrayHasKey('value', $given);
+
+        return $given['value'];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private static function given(array $body, string $member): string
+    {
+        $given = self::givenOf($body);
+
+        self::assertArrayHasKey($member, $given);
+        self::assertIsString($given[$member]);
+
+        return $given[$member];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    private static function givenOf(array $body): array
+    {
+        self::assertArrayHasKey('metadata', $body);
+        self::assertIsArray($body['metadata']);
+        self::assertArrayHasKey('given', $body['metadata']);
+        self::assertIsArray($body['metadata']['given']);
+
+        /** @var array<string, mixed> $given */
+        $given = $body['metadata']['given'];
+
+        return $given;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return list<mixed>
+     */
+    private static function expectedSupported(array $body): array
+    {
+        self::assertArrayHasKey('metadata', $body);
+        self::assertIsArray($body['metadata']);
+        self::assertArrayHasKey('expected', $body['metadata']);
+        self::assertIsArray($body['metadata']['expected']);
+        self::assertArrayHasKey('supported', $body['metadata']['expected']);
+        self::assertIsList($body['metadata']['expected']['supported']);
+
+        return $body['metadata']['expected']['supported'];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private static function productCodeOf(array $body): string
+    {
+        self::assertArrayHasKey('metadata', $body);
+        self::assertIsArray($body['metadata']);
+        self::assertArrayHasKey('product', $body['metadata']);
+        self::assertIsArray($body['metadata']['product']);
+        self::assertArrayHasKey('code', $body['metadata']['product']);
+        self::assertIsString($body['metadata']['product']['code']);
+
+        return $body['metadata']['product']['code'];
+    }
+
+    /**
+     * Every pointer named by a multi-failure body's `errors`.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<string>
+     */
+    private static function pointersOf(array $body): array
+    {
+        self::assertArrayHasKey('errors', $body);
+        self::assertIsList($body['errors']);
+
+        $pointers = [];
+
+        foreach ($body['errors'] as $problem) {
+            self::assertIsArray($problem);
+            /** @var array<string, mixed> $problem */
+            $pointers[] = self::pointerOf($problem);
+        }
+
+        return $pointers;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    private function post(array $body): array
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: (string) \json_encode($body),
+        );
+
+        return ResponseBody::json($this->client->getResponse());
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    private function patch(string $code, array $body): array
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/' . $code,
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH],
+            content: (string) \json_encode($body),
+        );
+
+        return ResponseBody::json($this->client->getResponse());
+    }
+
+    /**
+     * @param array<string, string> $server
+     *
+     * @return array<string, mixed>
+     */
+    private function get(string $uri, array $server = []): array
+    {
+        $this->client->request('GET', $uri, server: $server);
+
+        return ResponseBody::json($this->client->getResponse());
+    }
+}

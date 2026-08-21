@@ -29,7 +29,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 // counts on its own and never inspects this table — and the difference between the two
 // mechanisms is what an admin sees: a named field with a message they can act on, versus
 // SQLSTATE[23505] from the driver. The index stays as the last line of defence.
-#[UniqueEntity(fields: ['code'], message: 'A product with code "{{ value }}" already exists.')]
+#[UniqueEntity(fields: ['code'], message: 'A product with code {{ value }} already exists.')]
 class Product
 {
     use IdentifiableEntity;

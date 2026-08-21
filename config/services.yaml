@@ -280,6 +280,40 @@ services:
     Ajajaj\Catalogue\Api\ProductPresenter:
         alias: ajajaj.catalogue.api.product_presenter
 
+    # The write path. It reads the raw request body rather than a deserialized DTO, because
+    # a typed DTO cannot tell an omitted member from one sent as null — and that difference
+    # is the whole partial-update contract (docs/write-api.md).
+    ajajaj.api.merge_patch_reader:
+        class: Ajajaj\Api\MergePatch\JsonMergePatchReader
+    Ajajaj\Api\MergePatch\MergePatchReader:
+        alias: ajajaj.api.merge_patch_reader
+
+    # Renders validator violations as RFC 9457 problems addressed by JSON Pointer. Shared
+    # rather than written per endpoint, so the "one failure stays one problem" rule cannot be
+    # implemented differently by the next one.
+    ajajaj.api.violation_problems:
+        class: Ajajaj\Api\Problem\PointerViolationProblems
+    Ajajaj\Api\Problem\ViolationProblems:
+        alias: ajajaj.api.violation_problems
+
+    # What merge-patch means for a product, kept apart from the HTTP wiring so the bulk
+    # import can apply the same semantics per row instead of reproducing them.
+    ajajaj.catalogue.api.product_writer:
+        class: Ajajaj\Catalogue\Api\Write\MergePatchProductWriter
+        arguments:
+            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+    Ajajaj\Catalogue\Api\Write\ProductWriter:
+        alias: ajajaj.catalogue.api.product_writer
+
+    ajajaj.catalogue.api.product_write_processor:
+        class: Ajajaj\Catalogue\Api\Write\ProductWriteProcessor
+        arguments:
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
+            $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
+        tags: [ 'api_platform.state_processor' ]
+    Ajajaj\Catalogue\Api\Write\ProductWriteProcessor:
+        alias: ajajaj.catalogue.api.product_write_processor
+
     # The default data source. Swapping this one line to an OpenSearch implementation is
     # the entire migration — no caller mentions Doctrine (docs/data-sources.md).
     ajajaj.catalogue.product_source:

@@ -6,6 +6,8 @@ namespace Ajajaj\Api\Problem;
 
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\MediaType as MediaTypeModel;
+use ApiPlatform\OpenApi\Model\Operation as OperationModel;
+use ApiPlatform\OpenApi\Model\PathItem as PathItemModel;
 use ApiPlatform\OpenApi\Model\Response as ResponseModel;
 use ApiPlatform\OpenApi\OpenApi;
 use ArrayObject;
@@ -49,21 +51,70 @@ final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterf
         $openApi = $openApi->withComponents($openApi->getComponents()->withSchemas($schemas));
 
         foreach ($openApi->getPaths()->getPaths() as $path => $pathItem) {
-            $operation = $pathItem->getGet();
-
-            if ($operation === null) {
-                continue;
-            }
-
-            $openApi->getPaths()->addPath(
-                $path,
-                $pathItem->withGet($operation->withResponses(
-                    $this->withProblemSchema($operation->getResponses()),
-                )),
-            );
+            $openApi->getPaths()->addPath($path, $this->withProblemResponses($pathItem));
         }
 
         return $openApi;
+    }
+
+    /**
+     * Every method of one path, not only GET.
+     *
+     * GET-only was harmless for as long as the API was read-only, and stopped being so the
+     * moment a write existed: API Platform documents a write operation's errors with its own
+     * `Error` and `ConstraintViolation` schemas, neither of which this API ever returns. So
+     * `POST /products` published a 422 shaped like a ConstraintViolationList while returning
+     * an RFC 9457 problem — and documentation that is wrong is worse than documentation that
+     * is missing, because a generated client trusts it.
+     *
+     * Spelled out per verb rather than driven by a name-built method call: PathItem's
+     * accessors are what they are, and a dynamic `{'with' . $method}()` would hide a typo
+     * from static analysis until the documentation was silently missing a method again.
+     */
+    private function withProblemResponses(PathItemModel $pathItem): PathItemModel
+    {
+        $get = $pathItem->getGet();
+
+        if ($get !== null) {
+            $pathItem = $pathItem->withGet($this->documenting($get));
+        }
+
+        $post = $pathItem->getPost();
+
+        if ($post !== null) {
+            $pathItem = $pathItem->withPost($this->documenting($post));
+        }
+
+        $patch = $pathItem->getPatch();
+
+        if ($patch !== null) {
+            $pathItem = $pathItem->withPatch($this->documenting($patch));
+        }
+
+        $put = $pathItem->getPut();
+
+        if ($put !== null) {
+            $pathItem = $pathItem->withPut($this->documenting($put));
+        }
+
+        $delete = $pathItem->getDelete();
+
+        if ($delete !== null) {
+            $pathItem = $pathItem->withDelete($this->documenting($delete));
+        }
+
+        return $pathItem;
+    }
+
+    /**
+     * An operation whose error responses point at the Problem schema.
+     *
+     * `getResponses()` is nullable, and an operation that declares none has nothing to
+     * repoint — so the null becomes an empty list here rather than at five call sites.
+     */
+    private function documenting(OperationModel $operation): OperationModel
+    {
+        return $operation->withResponses($this->withProblemSchema($operation->getResponses() ?? []));
     }
 
     /**

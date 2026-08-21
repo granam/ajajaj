@@ -29,6 +29,20 @@ api_platform:
     error_formats:
         jsonproblem: ['application/problem+json']
 
+    # The media type that carries partial-update semantics, and a key of its own rather than
+    # another mime type under `json`. A format key is what API Platform matches a request's
+    # Content-Type against, so folding merge-patch into `json` would make plain
+    # application/json equally acceptable on a PATCH — and a client could then send a merge
+    # patch while believing full-replacement semantics applied, which is exactly the
+    # ambiguity refusing PUT exists to prevent (docs/write-api.md).
+    #
+    # It needs no encoder, unlike the resource formats: write operations set
+    # `deserialize: false` and read the raw body themselves, because deserializing into a
+    # typed DTO collapses `absent` and `null` and loses the three-state contract. So this key
+    # is only ever matched against, never used to decode.
+    patch_formats:
+        mergepatch: ['application/merge-patch+json']
+
     defaults:
         stateless: true
         cache_headers:

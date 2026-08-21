@@ -169,6 +169,76 @@ final class ApiMatchesDocumentationTest extends WebTestCase
     }
 
     /**
+     * Write responses are validated too, and they are where a stale decorator hurt most:
+     * API Platform documents a write's errors with its own `Error` and `ConstraintViolation`
+     * schemas unless something replaces them, so `POST /products` published a 422 shaped like
+     * a ConstraintViolationList while returning an RFC 9457 problem. Nothing failed — the
+     * documentation was simply wrong, which a client generated from it would discover in
+     * production.
+     */
+    #[Test]
+    public function a_created_product_matches_its_published_schema(): void
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: (string) \json_encode([
+                'code' => '3001',
+                'price' => 25000,
+                'translations' => ['cs' => ['name' => 'Nový', 'slug' => 'novy']],
+            ]),
+        );
+
+        self::assertSame(201, $this->client->getResponse()->getStatusCode());
+
+        $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
+    }
+
+    #[Test]
+    public function a_patched_product_matches_its_published_schema(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => 'application/merge-patch+json'],
+            content: '{"price": 49000}',
+        );
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+        $this->validateResponseAgainstSpec('patch', '/products/{code}', $this->client->getResponse());
+    }
+
+    /**
+     * Both the single-problem and the `errors` shapes, because they are different bodies
+     * validated against the same component — and the multi-failure one is the shape RFC 9457
+     * defines `errors` for and which no read endpoint had ever published.
+     */
+    #[Test]
+    public function every_kind_of_write_error_matches_the_published_problem_schema(): void
+    {
+        foreach ([
+            '{"price": 100, "translations": {"cs": {"name": "X", "slug": "Not A Slug"}}}' => 'one bad field',
+            '{"code": "bad code", "price": 100, "translations": {"cs": {"name": "", "slug": "no"}}}' => 'several bad fields',
+            '{"price": "not a number"}' => 'a value of the wrong type',
+            '{"unknown": 1, "price": 100}' => 'an unknown member',
+            'not json at all' => 'an unreadable body',
+        ] as $body => $kind) {
+            $this->client->request(
+                'POST',
+                '/products',
+                server: ['CONTENT_TYPE' => 'application/json'],
+                content: $body,
+            );
+
+            self::assertGreaterThanOrEqual(400, $this->client->getResponse()->getStatusCode(), $kind);
+
+            $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
+        }
+    }
+
+    /**
      * `next` and `total` are both conditionally present, so a page that has neither and a
      * page that has both are genuinely different shapes — a schema can describe one and be
      * wrong about the other.

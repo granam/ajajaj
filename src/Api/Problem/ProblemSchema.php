@@ -37,10 +37,15 @@ namespace Ajajaj\Api\Problem;
  * plus `additionalProperties`: the schema states that unknown members are expected and how
  * they will be named, rather than implying the documented set is exhaustive.
  *
- * There is deliberately no `errors` member. RFC 9457 defines that extension as an array
- * describing *each* validation error, so it belongs to a body reporting several distinct
- * failures — which the write API will produce and these read endpoints never do. Publishing
- * one failure under a member named `errors` said the wrong thing about the body.
+ * `errors` is optional, never required. RFC 9457 defines it as an array describing *each*
+ * validation error, so it appears only on a body reporting several distinct failures — a
+ * request breaking two rules at once, which both a query string and a request body can do.
+ * A single failure is published as a plain problem, because wrapping it would make every
+ * client unwrap a one-element array forever for the common case.
+ *
+ * Each member is a whole problem validated against this same definition, which is why
+ * nothing domain-specific may enter it: one definition describing both the envelope and its
+ * members would otherwise tell a client that a bad `limit` might carry a product.
  */
 final class ProblemSchema
 {
@@ -170,13 +175,27 @@ final class ProblemSchema
                             'description' => 'The header at fault, when the input travelled in one.',
                             'example' => 'Accept',
                         ],
+                        'pointer' => [
+                            'type' => 'string',
+                            'description' => 'An RFC 6901 JSON Pointer to the member of the request '
+                                . 'body at fault, when the input travelled in one. The empty string '
+                                . 'addresses the whole body, which is what a body that could not be '
+                                . 'read at all reports.',
+                            'example' => '/translations/cs/slug',
+                        ],
                         'value' => [
-                            // Both types, because this echoes back whatever the client sent:
-                            // `sort=price` is a string, `limit=5000` is parsed as an integer.
-                            // Declaring only string made the contract test fail on limit —
-                            // correctly, which is the whole reason that test exists.
-                            'type' => ['string', 'integer'],
-                            'description' => 'The rejected value, when the problem concerns one.',
+                            // Every JSON scalar, because this echoes back whatever the client
+                            // sent. `sort=price` is a string and `limit=5000` an integer —
+                            // declaring only string made the contract test fail on limit,
+                            // correctly, which is the whole reason that test exists. A request
+                            // *body* widens it again: a member can arrive as null, which under
+                            // merge-patch means "clear this" and is the one value that must
+                            // survive to the client, and booleans and floats are ordinary
+                            // there where a query string had only text.
+                            'type' => ['string', 'integer', 'number', 'boolean', 'null'],
+                            'description' => 'The rejected value, when the problem concerns one. '
+                                . 'A structured value is named by its type rather than echoed, so '
+                                . 'an error body cannot be inflated by the request that caused it.',
                             'example' => 'price',
                         ],
                     ],

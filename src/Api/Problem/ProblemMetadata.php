@@ -86,6 +86,31 @@ final readonly class ProblemMetadata
     }
 
     /**
+     * A problem about a field of a request body, addressed by RFC 6901 JSON Pointer.
+     *
+     * The pointer is built by {@see ViolationPointer} rather than written at the throw site,
+     * so one member never gets two spellings — which is why this is a factory at all, exactly
+     * as forParameter() is.
+     *
+     * `value` is kept even when null, unlike forParameter(), which filters it out. Under
+     * merge-patch semantics a member that arrived as `null` is not an absent value but the
+     * one that means "clear this" — dropping it would erase the distinction the write
+     * contract rests on, and leave `given` describing a member the client never sent.
+     *
+     * @param mixed                $value    what the client sent, already reduced to something
+     *                                       publishable — a nested object echoed into an error
+     *                                       body can be arbitrarily large
+     * @param array<string, mixed> $expected what the value had to satisfy
+     */
+    public static function forPointer(string $pointer, mixed $value = null, array $expected = []): self
+    {
+        return new self(
+            given: ['pointer' => $pointer, 'value' => $value],
+            expected: $expected,
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

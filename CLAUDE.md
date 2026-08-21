@@ -72,6 +72,8 @@ evidence, and the evidence is cited there.
 | Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | A Render hook reshapes each resource; it may never change the page's **membership** — enforced in dev/test, opt-in in prod | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
+| PATCH is JSON Merge Patch; there is **no PUT**, and no DELETE | [docs/write-api.md](docs/write-api.md) |
+| A request body's failures are 422s addressed by JSON Pointer | [docs/write-api.md](docs/write-api.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | this file, below |
 | An availability filter names states, unions them, and defaults to none | this file, below |
@@ -835,6 +837,77 @@ handles *"overly sensitive"* with subjects needing repeated attempts, so a conti
 control must always be accompanied by min/max text inputs. That is a storefront concern, but
 it decides the API's shape — the endpoint has to accept an arbitrary pair, so `Criteria`
 needs a genuine range vocabulary.
+
+## Writes: merge-patch, and why there is no PUT
+
+**`POST /products` creates, `PATCH /products/{code}` changes, and nothing replaces.** The
+reasoning is [docs/write-api.md](docs/write-api.md); what follows is what bites while writing
+code.
+
+**PATCH is JSON Merge Patch (RFC 7386), sent as `application/merge-patch+json`.** Its three
+states are the ones `docs/priorities.md` had already committed to for imports — an omitted
+member preserves, `null` clears, `""` is an ordinary value — so the standard was adopted
+rather than a convention invented that would mean the same thing with none of the
+recognisability.
+
+**PUT is refused, not merely unbuilt**, and answers 405. Full replacement means an omitted
+field unsets the value, which is the *opposite* of the import rule; offering both gives one
+product two write paths whose omission semantics disagree, with nothing at the HTTP layer to
+make a client notice which it holds. That is the silent-data-loss class the priorities
+document convicts WooCommerce of. DELETE is absent for a different reason: what a merchant
+means by it is a visibility flag, which does not exist yet, so neither half is offered.
+
+**`deserialize: false` on every write operation, and it is load-bearing.** API Platform would
+decode the body into `ProductResource`, whose properties are typed and non-nullable — so
+`absent` and `null` become one value before any code runs and the whole contract dies at the
+framework boundary, invisibly, with every field still looking right. `MergePatchDocument`
+holds the decoded array instead and is asked `names()` / `clears()` before `value()`.
+
+Two consequences that are easy to miss, both found by a failing test rather than by reading:
+
+- **`read: false` too, on PATCH.** API Platform's `ReadProvider` otherwise runs first and
+  404s before the processor is reached, because the operation declares no provider — and it
+  cannot: applying a patch needs the *entity*, while a provider yields the read DTO, which
+  has no setters and is not what gets persisted.
+- **The 415 moved with the body.** `DeserializeListener` is where API Platform raises it, and
+  `deserialize: false` skips that listener — so plain JSON was accepted on PATCH, which is
+  exactly the ambiguity refusing PUT exists to prevent. `JsonMergePatchReader` now takes the
+  accepted media types per operation and refuses the rest.
+
+**`validate: false` as well, and not because validation is unwanted.** API Platform's
+`ValidateListener` publishes a `ConstraintViolationList` body, which is not RFC 9457 and does
+not match the published Problem schema. The writer validates the **entity** — where the
+constraints already live, next to the columns they describe — and renders violations as
+`errors` with `given.pointer`, so this API has one error shape rather than two.
+
+**Validation failures are 422 and address the body by JSON Pointer.** `translations[cs].slug`
+becomes `/translations/cs/slug` through `ViolationPointer`, in one place, so a member never
+gets two spellings. 400 stays for a body that could not be *read* — absent, not JSON, or JSON
+that is not an object — because the client's remedy differs. Several failing fields are
+several problems in `errors`; one failure stays one problem, the same rule
+`criteriaFrom()` applies to query parameters.
+
+**The OpenAPI problem decorator covers every method, not just GET.** It was GET-only for as
+long as the API was read-only, and a write operation inherits API Platform's stock `Error`
+and `ConstraintViolation` schemas unless something replaces them — so `POST /products`
+published a 422 shaped like a ConstraintViolationList while returning a problem. Nothing
+failed; the documentation was simply wrong, which is worse than missing, because a generated
+client trusts it. `ApiMatchesDocumentationTest` now validates real write responses too.
+
+**What a write may not do**, each refused rather than ignored so a client is never told 200
+for something that did not happen: change `code` (it is the address the resource answers at),
+send `currency` without `price` (it would reinterpret the existing amount in another
+currency), or name a member the resource does not have.
+
+**When variants get their own endpoint, `PATCH /variants/{sku}` must carry no `stock`
+member.** Stock is a ledger, so "set stock to 5" is a POST of an entry, not an update of a
+number — and a PATCH field would let a warehouse adjustment and an order-driven change travel
+different paths, which is the corruption the ledger exists to prevent. Nothing enforces this
+yet except the note here and in the document.
+
+**Auth: these endpoints are open.** [docs/auth.md](docs/auth.md) has the model and nothing
+enforces it. That was correct while the API was read-only and is not now — stated here rather
+than shipped quietly. The write API is what makes it undeferrable.
 
 ## Stock: availability now, quantity later
 

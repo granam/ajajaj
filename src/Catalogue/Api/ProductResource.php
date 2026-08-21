@@ -7,8 +7,11 @@ namespace Ajajaj\Catalogue\Api;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
 use ApiPlatform\OpenApi\Model\Parameter as ParameterModel;
+use ApiPlatform\OpenApi\Model\RequestBody as RequestBodyModel;
 use ApiPlatform\OpenApi\Model\Response as ResponseModel;
 
 /**
@@ -152,10 +155,246 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             // tag, and this project tags the dotted id (see CLAUDE.md).
             provider: 'ajajaj.catalogue.api.product_provider',
         ),
+        new Post(
+            uriTemplate: '/products',
+            status: 201,
+            // Deserialization and validation are both off, and neither is an optimisation.
+            //
+            // API Platform would deserialize the body into this DTO, whose properties are
+            // typed and non-nullable — so `absent` and `null` become indistinguishable before
+            // any code runs, and the three-state contract dies at the framework boundary
+            // (docs/write-api.md). The processor reads the raw body instead.
+            //
+            // Validation is off for a different reason: API Platform's ValidateListener
+            // publishes its own ConstraintViolationList body, which is not RFC 9457 and does
+            // not match the published Problem schema. The writer validates the *entity* and
+            // renders violations as `errors` with `given.pointer`, so there is exactly one
+            // error shape in this API.
+            deserialize: false,
+            validate: false,
+            openapi: new OperationModel(
+                summary: 'Create a product.',
+                description: <<<'MARKDOWN'
+                    **`price` is required**, in minor units, and is the only required member:
+                    a product cannot exist without one and no default would be right. `code`
+                    is generated from the catalogue's sequence when omitted, so a shop that
+                    does not care about codes never has to invent one; supply it to keep an
+                    identifier a supplier or ERP already uses.
+
+                    `currency` defaults to the shop's own. `translations` is an object keyed
+                    by BCP 47 locale, each holding `name`, `slug` and an optional
+                    `description`.
+
+                    **Validation failures answer 422** with one problem per failing field in
+                    `errors`, each addressing its field by JSON Pointer in `given.pointer`.
+                    Every field is reported, so a client corrects a whole body in one round
+                    trip rather than one field per attempt.
+
+                    An unknown member is refused rather than ignored: a misspelled field
+                    accepted quietly would return 201 having stored nothing under that name.
+
+                    **`Idempotency-Key` is accepted and currently ignored.** It is reserved
+                    so that replay protection can be added without a client change; until it
+                    is, a retried create makes a second product. Do not rely on it yet.
+                    MARKDOWN,
+                requestBody: new RequestBodyModel(
+                    description: 'The product to create.',
+                    content: new \ArrayObject([
+                        'application/json' => [
+                            'schema' => self::WRITE_SCHEMA,
+                            'example' => [
+                                'code' => '1560',
+                                'price' => 47000,
+                                'currency' => 'CZK',
+                                'available' => true,
+                                'translations' => [
+                                    'cs' => [
+                                        'name' => 'Kolagen Premium',
+                                        'slug' => 'kolagen-premium',
+                                        'description' => 'Mořský kolagen s vitamínem C.',
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ]),
+                    required: true,
+                ),
+                parameters: [
+                    new ParameterModel(
+                        name: 'Idempotency-Key',
+                        in: 'header',
+                        description: 'Reserved for replay protection, and ignored today. A client '
+                            . 'may send it; it does not yet prevent a retry creating a second product.',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                ],
+                responses: [
+                    '201' => new ResponseModel(description: 'The product as a later GET would return it.'),
+                    '400' => new ResponseModel(
+                        description: 'The body was empty, was not JSON, or was JSON that is not an object.',
+                    ),
+                    '422' => new ResponseModel(
+                        description: 'The body parsed but a field broke a rule. One problem per '
+                            . 'field in `errors`, each addressed by `given.pointer`.',
+                    ),
+                ],
+            ),
+            processor: 'ajajaj.catalogue.api.product_write_processor',
+        ),
+        new Patch(
+            uriTemplate: '/products/{code}',
+            uriVariables: ['code'],
+            // The media type that carries the semantics. RFC 7386 registers it, and naming it
+            // is what tells a client the omission rule without reading prose: a member left
+            // out is preserved, not cleared. Accepting plain application/json here would let
+            // a client send a merge patch believing PUT semantics applied.
+            inputFormats: ['mergepatch' => ['application/merge-patch+json']],
+            // API Platform's ReadProvider would otherwise run first and 404 before the
+            // processor is reached: it looks for a provider to fetch the product into, and
+            // this operation declares none because the processor loads it itself. It has to —
+            // applying a patch needs the entity, while a provider yields the read DTO, which
+            // has no setters and is not what gets persisted.
+            read: false,
+            deserialize: false,
+            validate: false,
+            openapi: new OperationModel(
+                summary: 'Change a product, leaving out what should stay as it is.',
+                description: <<<'MARKDOWN'
+                    **JSON Merge Patch (RFC 7386), sent as
+                    `application/merge-patch+json`.** Three states, and the difference between
+                    the first two is the whole point:
+
+                    | What you send | What happens |
+                    |---|---|
+                    | member omitted | left exactly as it was |
+                    | `"description": null` | cleared |
+                    | `"description": ""` | set to the empty string |
+
+                    This matches the CSV import, where an omitted column preserves and a
+                    present-but-empty column clears — so the same product cannot be changed
+                    two ways with contradictory results.
+
+                    **There is no PUT.** Full replacement would mean an omitted field unsets
+                    the value, the opposite of the rule above, and nothing at the HTTP layer
+                    would make a client notice which semantics it was getting. `PUT` answers
+                    405.
+
+                    `translations` is patched per locale: naming `cs` leaves `pl` untouched,
+                    and `"pl": null` removes that locale's translation entirely. Removing a
+                    locale that was never translated succeeds and changes nothing, as
+                    merge-patch requires.
+
+                    **`code` cannot be changed** — it is the identifier this product is
+                    addressed by, and moving it inside a request that also changes other
+                    fields would silently relocate the resource. Sending it answers 422
+                    rather than ignoring it.
+
+                    **`currency` may not be sent alone.** It would reinterpret the existing
+                    amount in another currency — 47000 CZK becoming 47000 EUR — so send
+                    `price` alongside it.
+                    MARKDOWN,
+                requestBody: new RequestBodyModel(
+                    description: 'The members to change. Anything omitted is left alone.',
+                    content: new \ArrayObject([
+                        'application/merge-patch+json' => [
+                            'schema' => self::WRITE_SCHEMA,
+                            'example' => [
+                                'price' => 52000,
+                                'translations' => ['cs' => ['description' => null]],
+                            ],
+                        ],
+                    ]),
+                    required: true,
+                ),
+                responses: [
+                    '200' => new ResponseModel(description: 'The product as it now stands.'),
+                    '400' => new ResponseModel(
+                        description: 'The body was empty, was not JSON, or was JSON that is not an object.',
+                    ),
+                    '404' => new ResponseModel(description: 'No product carries this code.'),
+                    '415' => new ResponseModel(
+                        description: 'The body was not sent as `application/merge-patch+json`.',
+                    ),
+                    '422' => new ResponseModel(
+                        description: 'A field broke a rule, `code` was sent, or `currency` was sent '
+                            . 'without `price`. One problem per failure in `errors`.',
+                    ),
+                ],
+            ),
+            processor: 'ajajaj.catalogue.api.product_write_processor',
+        ),
     ],
 )]
 final readonly class ProductResource
 {
+    /**
+     * The shape a write body may take, published for both POST and PATCH.
+     *
+     * Written out rather than derived from this DTO's constructor, because the two are
+     * genuinely different contracts and conflating them would publish a lie in both
+     * directions: a write has no `availability` or `fallback` (both are resolved, never
+     * stored), and its `translations` are keyed by locale where a read returns one locale
+     * already chosen.
+     *
+     * `additionalProperties: false` is the documented half of a rule the writer enforces —
+     * an unknown member is refused, not ignored. A generated client then cannot send a
+     * misspelled field and believe it saved.
+     *
+     * No member is `required` here, because the schema serves PATCH too, where requiring
+     * anything would contradict merge-patch. POST's one requirement — `price` — is stated
+     * in its description and enforced by the writer, which is the only place that knows
+     * which operation it is answering.
+     */
+    private const array WRITE_SCHEMA = [
+        'type' => 'object',
+        'additionalProperties' => false,
+        'properties' => [
+            'code' => [
+                'type' => 'string',
+                'maxLength' => 64,
+                'pattern' => '^[\w-]+$',
+                'description' => 'Generated from the catalogue sequence when omitted on create. '
+                    . 'Cannot be changed afterwards.',
+                'example' => '1560',
+            ],
+            'price' => [
+                'type' => 'integer',
+                'description' => 'Minor units — 47000 is 470,00 Kč. Required when creating.',
+                'example' => 47000,
+            ],
+            'currency' => [
+                'type' => 'string',
+                'pattern' => '^[A-Z]{3}$',
+                'description' => 'ISO 4217. Defaults to the shop currency on create; on a patch '
+                    . 'it may only be sent together with price.',
+                'example' => 'CZK',
+            ],
+            'available' => [
+                'type' => 'boolean',
+                'description' => 'Whether the product may be sold. Never a quantity.',
+            ],
+            'translations' => [
+                'type' => 'object',
+                'description' => 'Keyed by BCP 47 locale. On a patch, each locale is patched '
+                    . 'independently and a locale sent as null is removed.',
+                'additionalProperties' => [
+                    'type' => ['object', 'null'],
+                    'additionalProperties' => false,
+                    'properties' => [
+                        'name' => ['type' => 'string', 'maxLength' => 255],
+                        'slug' => [
+                            'type' => 'string',
+                            'maxLength' => 255,
+                            'pattern' => '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+                        ],
+                        'description' => ['type' => ['string', 'null']],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
     public function __construct(
         /** The merchant-facing identifier, not the internal UUID. */
         public string $code,

@@ -1,0 +1,196 @@
+# The write API: verbs, omission semantics, and the shape of a body
+
+The API was read-only until this document. `GET /products` and `GET /products/{code}` were the
+only routes, and three pieces of the error contract — the `errors` array, `given.pointer`,
+`MultipleProblems` — were built for writes and had never carried one.
+
+This settles the verb question before the first write endpoint rather than after, because the
+decision collides with one already taken for imports and the collision is silent.
+
+## The collision
+
+`docs/priorities.md` commits to three-state partial-update semantics, copied from Shoptet:
+**`absent` ≠ `empty` ≠ `explicit clear`**. An omitted column preserves the value, a
+present-but-empty column clears it. That was reasoned about for CSV imports, where a column is
+either in the file or not.
+
+**PUT contradicts it.** PUT is full replacement, so an omitted field means "unset it" — the
+opposite of the import rule. Offering both gives one product two write paths whose omission
+semantics disagree, which is precisely the silent-data-loss class that document convicts
+WooCommerce of: a merchant who exports, edits one column and re-imports gets one behaviour, and
+the same merchant PUTting the same partial object gets another.
+
+The failure is invisible at the call site. Both requests succeed, both return 200, and the
+difference only shows up as fields that quietly emptied.
+
+## Decision: PATCH via JSON Merge Patch. No PUT.
+
+**`PATCH /products/{code}` with `Content-Type: application/merge-patch+json`** (RFC 7386), and
+**no PUT on any resource**.
+
+RFC 7386 defines exactly our three states, and defines them the way we had already decided:
+
+| Wire | Merge Patch meaning | Our rule |
+|---|---|---|
+| member omitted | leave the target alone | `absent` — preserve |
+| `"description": null` | remove the member | `explicit clear` |
+| `"description": ""` | set it to `""` | `empty` — an ordinary value |
+
+That is the import contract, already standardised, with a registered media type and a
+specification to point clients at. Inventing a convention that means the same thing would be
+strictly worse: the same semantics with none of the recognisability, and a client library that
+already speaks merge-patch would have to be told not to.
+
+**PUT is refused rather than merely unimplemented**, and a request to it answers `405` with
+`Allow: GET, PATCH, DELETE`. An absent verb reads as "not built yet"; a refused one says the
+API has an opinion. Whoever asks for PUT later can read this document and find the reason.
+
+### Why not PUT with documented, deliberately different semantics
+
+The option the issue lists, and the one that looks most accommodating: keep PUT for full
+replacement, keep PATCH for partial, document that they differ.
+
+They *do* differ, correctly, and that is the problem. The two verbs would be right in isolation
+and wrong together, because nothing at the HTTP layer makes a client notice which one it is
+holding. The distinction lives in prose, is load-bearing for data integrity, and fails silently
+— the three properties that together define the class of bug this project keeps refusing.
+
+An import that preserves omitted fields and a PUT that clears them cannot both be the obvious
+way to "update a product". One of them will be reached for by someone who read the other's
+documentation.
+
+### Why not JSON Patch (RFC 6902)
+
+The op-array alternative — `[{"op": "remove", "path": "/description"}]` — is more expressive and
+would pair neatly with the `given.pointer` member the error contract already reserves, since its
+`path` *is* a JSON Pointer.
+
+Refused on cost to clients, which is the whole audience. Merge Patch's body is the resource, so
+a client sends a subset of what it received; JSON Patch's body is a program against the
+resource, so a client must build op arrays and reason about `add` versus `replace` for a member
+that may or may not exist. For a catalogue whose writes are "change this price", "clear this
+description", that is a permanent tax for expressiveness nobody asked for.
+
+The `given.pointer` pairing survives anyway, and is the next section.
+
+**What Merge Patch cannot express, stated plainly**, because the RFC's own limitation is real:
+a `null` always means removal, so a member whose *value* is legitimately `null` cannot be set
+through merge-patch. No field on `ProductResource` has that shape — a null description means
+"no description", which removal expresses exactly — so the limitation costs nothing today. If a
+field ever genuinely needs a null value distinct from absence, that field gets JSON Patch on a
+sub-resource, not a second whole-API convention.
+
+## Validation failures address the body by JSON Pointer
+
+`given.pointer` was documented and unproduced. It is now what a body failure carries:
+
+```json
+{
+  "type": "/errors/invalid-request",
+  "title": "Invalid request",
+  "status": 422,
+  "detail": "2 problems with this request.",
+  "metadata": {},
+  "errors": [
+    {
+      "type": "/errors/invalid-request-field",
+      "title": "Invalid request field",
+      "status": 422,
+      "detail": "A slug may contain only lower-case letters, digits and single hyphens.",
+      "metadata": { "given": { "pointer": "/translations/cs/slug", "value": "Kolagen_XL" } }
+    },
+    {
+      "type": "/errors/invalid-request-field",
+      "title": "Invalid request field",
+      "status": 422,
+      "detail": "A product needs a code.",
+      "metadata": { "given": { "pointer": "/code", "value": "" } }
+    }
+  ]
+}
+```
+
+Three things this pins, each of which was a choice:
+
+**`pointer`, not `parameter`.** The location key names its kind, which is what
+`ProblemMetadata` was built for. A client that already reads `given.parameter` from a query
+failure does not have to guess whether a body failure reuses the name for something else, and
+one addressing scheme never has to be inferred from another.
+
+**A validator violation's property path is translated into a JSON Pointer, not published
+raw.** Symfony writes `translations[cs].slug`; RFC 6901 writes `/translations/cs/slug`. Those
+are different languages for the same address, and publishing the framework's dialect would make
+the wire format a fact about our dependency. `ViolationPointer` does the conversion in one
+place, so no producer can invent a second spelling — the same reasoning that made
+`ProblemMetadata::forParameter()` a factory rather than an array literal.
+
+**422, not 400.** A syntactically valid JSON body whose *content* breaks a rule is what 422
+means (RFC 9110 §15.5.21, via WebDAV). 400 stays for a body that is not JSON at all, or a
+`Content-Type` this endpoint does not accept — the client's remedy differs, so the status does.
+
+**Several failing fields are several problems**, in the `errors` array, exactly as several bad
+query parameters already are. This is the workload that member was designed for and had never
+carried; the singular `given`/`expected` pair needed no change to fit it, which was the point of
+settling that shape against the plural case.
+
+## Which resources get writes, and in what order
+
+**Product first, and product only, in this change.** The rest is recorded here so the asymmetry
+is explicit before someone writes the obvious wrong thing.
+
+| Resource | Verb | Why |
+|---|---|---|
+| Product | `POST /products`, `PATCH /products/{code}` | The atom. `ProductFactory` already generates a code when none is supplied |
+| Product | `DELETE /products/{code}` | Deliberately **not** built — see below |
+| Variant price | `PATCH /variants/{sku}` | Price lives on the variant, never the product (`docs/core-code-study.md`) |
+| Variant stock | **`POST /variants/{sku}/stock-entries`** | Stock is an append-only ledger, not a mutable quantity |
+
+**`PATCH /variants/{sku}` must never carry a `stock` field**, and that is the asymmetry worth
+stating loudest. Stock is a ledger (`docs/priorities.md`), so "set stock to 5" is not an update
+of a number — it is a POST of an entry that happens to bring the running total to 5. A PATCH
+field would make the ledger's whole guarantee optional: a warehouse adjustment and an
+order-driven change stop travelling the same path the moment one of them can write a column.
+
+Nothing prevents that today except this paragraph, because no variant endpoint exists yet.
+When one is written, the absence of a `stock` member is a contract, not an oversight.
+
+**DELETE is refused in favour of a status change**, and no DELETE route exists. For a catalogue,
+removing a product that appears in past orders is usually wrong, and every core surveyed that
+allows it has an entity graph that outlives the deletion anyway. What a merchant means by
+"delete" is "stop selling this and stop showing it", which is a visibility flag — and that flag
+does not exist yet, so it is honest to offer neither rather than to offer the destructive half.
+
+## Idempotency: designed in, not implemented
+
+**`POST /products` accepts an optional `Idempotency-Key` header, and today ignores it.**
+
+Cheap to design in and expensive to retrofit, exactly as the issue says — but "design in" here
+means the header is documented as reserved and a client may send it, not that replay protection
+works. Publishing it as functional before it stores anything would be a promise the shop cannot
+keep, and a client retrying a create would silently get two products while believing otherwise.
+
+Recorded so the eventual implementation is additive: a key that is stored later starts
+deduplicating requests that already carry it, and a client written today needs no change.
+`docs/priorities.md` names `423 Locked` as the guard for an operation already in flight — the
+same header is what that will key on.
+
+## Auth: the endpoints are public, and that is a gap with a name
+
+`docs/auth.md` has the model — permissions are code, roles are data, scope on the role
+assignment — and nothing enforces it. These write endpoints are therefore **open**, which is
+correct for a catalogue that is read-only and wrong the moment it is not.
+
+Stated rather than quietly shipped. This is the one item from the issue's list that is not
+settled by this document, because it is P1 work with its own design already written, not a
+question the write contract can answer. The write API is the reason it stops being deferrable.
+
+## What is not decided here
+
+**Bulk mutation.** `docs/priorities.md` argues it is a core seam rather than admin polish, and
+that bulk operations must travel the same event path as single ones. That is true and it is not
+this endpoint: a bulk contract needs the match-key modes (`update-only` / `upsert` /
+`create-only`) and the dry-run diff that document specifies, which is a design of its own. What
+this change owes it is that nothing here forecloses it — merge-patch semantics per item are
+exactly what a bulk PATCH would apply per row, so the omission rule is already the same in both.
+
+**The admin UI.** Out of scope by the issue's own statement.

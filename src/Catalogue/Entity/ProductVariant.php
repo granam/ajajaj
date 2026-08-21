@@ -29,7 +29,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 // Same exposure as Product::$code: a variant borrowing the product code, or one supplied
 // by an import, can collide with a generated value. Caught here so the admin gets a field
 // and a message rather than a driver exception.
-#[UniqueEntity(fields: ['sku'], message: 'A variant with SKU "{{ value }}" already exists.')]
+#[UniqueEntity(fields: ['sku'], message: 'A variant with SKU {{ value }} already exists.')]
 class ProductVariant
 {
     use IdentifiableEntity;
