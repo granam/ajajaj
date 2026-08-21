@@ -25,11 +25,20 @@ services:
             OPENSEARCH_URL: http://opensearch:9200
             MAILER_DSN: smtp://mailpit:1025
         volumes:
+            # The whole tree, which already carries var/ — no separate mount for it.
+            # An earlier one existed to stop an anonymous volume shadowing var/, on the
+            # grounds that dev inherits the prod stage's `VOLUME /app/var`. It does not:
+            # frankenphp_dev and frankenphp_prod are siblings of frankenphp_base and only
+            # prod declares that VOLUME, so `docker image inspect ajajaj-app:dev` reports
+            # no volumes at all and there is nothing to shadow.
+            #
+            # Removing it also fixes a trap it caused. A bind mount whose source does not
+            # exist is created by the Docker *daemon*, which runs as root — so var/ being
+            # gitignored meant every fresh clone or worktree got a root-owned var/, and
+            # the first `composer install` failed on `Unable to create the "cache"
+            # directory`. Without the mount Docker never creates it, and the container
+            # makes it as the app user through the tree mount above.
             - .:/app:cached
-            # The prod stage declares VOLUME /app/var, which dev inherits — without
-            # this, Docker mounts an anonymous volume there that shadows the bind
-            # mount above, hiding var/ from the host and breaking cache:clear.
-            - ./var:/app/var
         depends_on:
             postgres:
                 condition: service_healthy
