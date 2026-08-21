@@ -314,6 +314,36 @@ final class ProductWriteTest extends WebTestCase
         self::assertSame('/currency', self::pointerOf($body));
     }
 
+    /**
+     * Newly reachable, because until this branch nothing could set a price from a request:
+     * `Money` validates its currency and not its amount, deliberately, since a later refund is
+     * a signed amount over the same value object. So the sign is checked where the meaning is
+     * known — a *price* cannot be negative.
+     */
+    #[Test]
+    public function a_negative_price_is_refused_on_both_paths(): void
+    {
+        $created = $this->post([
+            'code' => 'NEG',
+            'price' => -5,
+            'translations' => ['cs' => ['name' => 'n', 'slug' => 'neg']],
+        ]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/price', self::pointerOf($created));
+
+        $patched = $this->patch('1560', ['price' => -1]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/price', self::pointerOf($patched));
+
+        // Zero is allowed: a giveaway is priced at nothing, which is a price.
+        $free = $this->patch('1560', ['price' => 0]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame(0, $free['price']);
+    }
+
     #[Test]
     public function a_price_is_required_when_creating(): void
     {
@@ -395,18 +425,18 @@ final class ProductWriteTest extends WebTestCase
     public function a_create_without_the_default_locale_is_refused_rather_than_stored(): void
     {
         foreach ([
-            'no translations at all' => [],
-            'only a non-default locale' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']],
-        ] as $kind => $translations) {
-            $body = $this->post(['code' => 'X' . \count($translations), 'price' => 100, 'translations' => $translations]);
+            'NONE' => [],
+            'ONLY-PL' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']],
+        ] as $code => $translations) {
+            $body = $this->post(['code' => $code, 'price' => 100, 'translations' => $translations]);
 
-            self::assertSame(422, $this->client->getResponse()->getStatusCode(), $kind);
-            self::assertSame('/translations', self::pointerOf($body), $kind);
+            self::assertSame(422, $this->client->getResponse()->getStatusCode(), $code);
+            self::assertSame('/translations', self::pointerOf($body), $code);
 
             // Nothing was stored, which is the half that matters: a persisted product with no
             // readable translation cannot be fetched or fixed through this API.
-            $this->client->request('GET', '/products/X' . \count($translations));
-            self::assertSame(404, $this->client->getResponse()->getStatusCode(), $kind);
+            $this->client->request('GET', '/products/' . $code);
+            self::assertSame(404, $this->client->getResponse()->getStatusCode(), $code);
         }
     }
 
@@ -418,12 +448,14 @@ final class ProductWriteTest extends WebTestCase
     #[Test]
     public function a_language_tag_longer_than_the_column_is_refused_rather_than_fatal(): void
     {
-        $this->patch('1560', ['translations' => ['zh-cmn-Hans-CN' => ['name' => 'n', 'slug' => 'nnn']]]);
-
-        $body = ResponseBody::json($this->client->getResponse());
+        $body = $this->patch('1560', ['translations' => ['zh-cmn-Hans-CN' => ['name' => 'n', 'slug' => 'nnn']]]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
         self::assertSame('/errors/invalid-request-field', $body['type']);
+        // The pointer, not just the type: `invalid-request-field` is what a bad slug and a
+        // blank name answer too, so without this the test would still pass on some *other*
+        // failure if the length constraint were removed.
+        self::assertSame('/translations/zh-cmn-Hans-CN/locale', self::pointerOf($body));
     }
 
     /**

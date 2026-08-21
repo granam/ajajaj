@@ -63,6 +63,31 @@ final class PatchedValues
         return null;
     }
 
+    /**
+     * An integer that is zero or more, for a member where a negative number is meaningless.
+     *
+     * A price is the case: it enters as minor units from a client, and nothing downstream
+     * refuses a negative one — `Money` validates its currency and not its amount, deliberately,
+     * because a later refund or adjustment is a signed amount over the same value object. So
+     * the sign is checked where the *meaning* is known, which is the member being read.
+     */
+    public function unsignedInteger(string $member, mixed $value): ?int
+    {
+        $integer = $this->integer($member, $value);
+
+        if ($integer === null) {
+            return null;
+        }
+
+        if ($integer < 0) {
+            $this->refuseMember($member, $value, \sprintf('%s cannot be negative, got %d.', $member, $integer));
+
+            return null;
+        }
+
+        return $integer;
+    }
+
     public function boolean(string $member, mixed $value): ?bool
     {
         if (\is_bool($value)) {

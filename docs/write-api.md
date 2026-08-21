@@ -191,6 +191,13 @@ locale is now required, refused before anything is stored.
 by the driver. The constraint now sits on the entity beside the column, which is where every
 write path picks it up, the import included.
 
+**A negative price was accepted, and only this branch made that reachable.** `Money`
+validates its currency and deliberately not its amount — a later refund or adjustment is a
+signed amount over the same value object — so nothing downstream refused one, and until there
+was a write endpoint nothing could supply one either. The bound therefore belongs where the
+*meaning* is known rather than on the value object: a price cannot be negative, and zero is
+allowed, because a giveaway is priced at nothing and that is a price.
+
 ## Which resources get writes, and in what order
 
 **Product first, and product only, in this change.** The rest is recorded here so the asymmetry

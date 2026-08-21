@@ -360,7 +360,9 @@ final readonly class ProductResource
             ],
             'price' => [
                 'type' => 'integer',
-                'description' => 'Minor units — 47000 is 470,00 Kč. Required when creating.',
+                'minimum' => 0,
+                'description' => 'Minor units — 47000 is 470,00 Kč. Required when creating. Zero '
+                    . 'is allowed; a negative price is not.',
                 'example' => 47000,
             ],
             'currency' => [

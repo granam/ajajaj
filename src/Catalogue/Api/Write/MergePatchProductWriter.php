@@ -65,7 +65,7 @@ final readonly class MergePatchProductWriter implements ProductWriter
             $problems[] = new InvalidRequestField('/price', null, 'price is required when creating a product.');
         }
 
-        $amount = $write->namesPrice() ? $values->integer('price', $write->price()) : null;
+        $amount = $write->namesPrice() ? $values->unsignedInteger('price', $write->price()) : null;
         $currency = $this->currencyFrom($write, $values);
         $code = $write->namesCode() ? $values->string('code', $write->code()) : null;
         $available = $write->namesAvailable() ? $values->boolean('available', $write->available()) : null;
@@ -190,7 +190,7 @@ final readonly class MergePatchProductWriter implements ProductWriter
             return;
         }
 
-        $amount = $values->integer('price', $write->price());
+        $amount = $values->unsignedInteger('price', $write->price());
         $currency = $write->namesCurrency()
             ? $values->string('currency', $write->currency())
             : $currentPrice->currency;
