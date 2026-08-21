@@ -6,6 +6,8 @@ namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
@@ -52,35 +54,6 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 {
     private const int MAXIMUM_LIMIT = 100;
 
-    /**
-     * Every query parameter this endpoint accepts.
-     *
-     * **This list is complete, and structurally so** — not because someone audited the
-     * codebase. `PipelineContext` carries only criteria, locale and currency, so a hook
-     * cannot read the request at all; this provider is by construction the only thing that
-     * reads a query parameter here. The day a plugin needs one, it declares it and the
-     * accepted set becomes the union of declarations rather than this constant.
-     *
-     * Kept beside the code that reads them: a parameter added below and forgotten here
-     * would be refused before it could be read, which fails loudly rather than silently.
-     *
-     * That covers this constant against the parsing, and nothing else — the documented list
-     * lives in `ProductResource` and would drift from this one in silence, since a parameter
-     * accepted but undocumented works perfectly while a client generated from the spec
-     * cannot reach it. `ApiMatchesDocumentationTest` is what ties the two together.
-     */
-    private const array ACCEPTED_PARAMETERS = [
-        'limit',
-        'after',
-        'sort',
-        'direction',
-        'countMode',
-        'currency',
-        'availability',
-        'priceMin',
-        'priceMax',
-    ];
-
     public function __construct(
         private ProductSource $productSource,
         private ProductPresenter $presenter,
@@ -88,6 +61,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private EntityManagerInterface $entityManager,
         private Pipeline $pipeline,
         private RequestStack $requestStack,
+        private QueryParameterRegistry $queryParameters,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -216,15 +190,20 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      * Collected rather than thrown, so a request with two typos reports both — the same
      * reasoning as the value checks below.
      *
+     * The accepted set is the union of what every module declared for this operation, so a
+     * plugin adding one does not edit this class. What it cannot do is add a name without
+     * also documenting it: the same registry answers `/docs`.
+     *
      * @return list<UnknownQueryParameter>
      */
     private function unknownParameters(Request $request): array
     {
+        $accepted = $this->queryParameters->acceptedNames(OperationName::ProductCollection);
         $unknown = [];
 
         foreach (\array_keys($request->query->all()) as $parameter) {
-            if (!\in_array($parameter, self::ACCEPTED_PARAMETERS, true)) {
-                $unknown[] = new UnknownQueryParameter((string) $parameter, self::ACCEPTED_PARAMETERS);
+            if (!$this->queryParameters->accepts(OperationName::ProductCollection, (string) $parameter)) {
+                $unknown[] = new UnknownQueryParameter((string) $parameter, $accepted);
             }
         }
 

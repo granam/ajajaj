@@ -52,3 +52,15 @@ services:
         class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Render ]
         tags: [ 'ajajaj.pipeline_hook' ]
+
+    # A declaration from outside Ajajaj\Catalogue, so the accepted set can be shown to be a
+    # union rather than the catalogue's own list. Registered here for the same reason the
+    # hooks above are: the tagged iterator is built at compile time, so a declaration the
+    # test constructed would never reach the registry.
+    ajajaj.test.query_parameters.plugin:
+        class: Ajajaj\Tests\Api\QueryParameter\Fixture\PluginQueryParameters
+        tags: [ 'ajajaj.api.query_parameters' ]
+
+    test.ajajaj.api.query_parameter_registry:
+        alias: ajajaj.api.query_parameter_registry
+        public: true

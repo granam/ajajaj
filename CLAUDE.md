@@ -77,6 +77,7 @@ evidence, and the evidence is cited there.
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Resolved values reach the filter engine through a **projector**, never a connector | [docs/projection.md](docs/projection.md) |
 | A validity window is **evaluated at read time**, never projected away | [docs/projection.md](docs/projection.md) |
+| Query parameters are **declared by their module**; the accepted set is the union | this file, below |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Version is negotiated on every route; format only where API Platform does not | this file, below |
@@ -469,13 +470,55 @@ Not debug-only, for the reason debug is additive everywhere else: a request that
 and 200s in production means developing against one contract and deploying another.
 
 Each endpoint publishes its own accepted set in `expected.allowed`, so a client correcting a
-typo is not offered names another endpoint takes. **That set is complete by construction, not
-by audit** — `PipelineContext` carries criteria, locale and currency, so a hook cannot read
-the request at all, and the provider is the only thing that reads a query parameter. When a
-plugin first needs one it will *declare* it, making the accepted set a union of declarations —
-the same shape as `DocumentsProblemType`, and additive, so nothing breaks. A wildcard prefix
-was considered and refused: an API that accepts input it cannot describe has stopped being
-able to publish its own contract.
+typo is not offered names another endpoint takes. **That set is the union of what every
+module declared** — a module implements `DeclaresQueryParameters`, `_instanceof` tags it, and
+`QueryParameterRegistry` answers both providers with the union for that operation. The same
+shape as `DocumentsProblemType` and `DeclaresCodeSequences`, and additive, so a module adding
+one breaks nothing.
+
+It replaced a constant on each provider. That constant was complete *by construction* —
+`PipelineContext` carries criteria, locale and currency, so a hook cannot read the request at
+all — and the pipeline exists to make that false: a Resolve-stage hook narrowing the catalogue
+for a customer group is the documented use case, and it met an allow-list it could not reach
+from outside `Ajajaj\Catalogue`.
+
+**One declaration, three effects**, which is the property worth protecting: the name enters
+the accepted set, the published OpenAPI operation, and what its module may read back. The
+accepted names and the `parameters:` list inside `#[ApiResource]` were previously two
+hand-kept copies that agreed only because one person edited both — and they fail in opposite
+directions, one refusing a parameter before it can be read, the other accepting one nothing
+documents. **The catalogue declares through the same interface a plugin would**, rather than
+keeping its constants and offering declaration only to everyone else: a mechanism core exempts
+itself from is one nobody exercises.
+
+Two consequences that are easy to get wrong. **The OpenAPI half must be a factory decorator**,
+never the attribute — attribute arguments must be constant expressions, so a set collected
+from tagged services cannot be written into `#[ApiResource]` at all, the same constraint that
+makes `ProblemSchemaOpenApiFactory` a decorator. And **a declaration names its operation**,
+because the same name means different things per route and most mean nothing on more than one:
+`limit` on a single product would send a client correcting a typo towards a name that endpoint
+also refuses.
+
+**A collision fails the container build, not the request.** Two modules declaring one name on
+one operation throws from `QueryParameterRegistryPass` at compile time. Resolved by renaming,
+deliberately rather than by precedence: last-wins would make a parameter's meaning depend on
+service registration order, and first-wins would ignore a plugin's declaration while still
+accepting the name, so the plugin's own reads would return another module's value. Both turn a
+visible build failure into a wrong answer at runtime.
+
+A wildcard prefix was considered and refused: an API that accepts input it cannot describe has
+stopped being able to publish its own contract. The union keeps that closed — a name nobody
+declared is still refused, which is the property that made refusing unknown names worth doing.
+
+**Headers are outside this mechanism.** `Accept-Language` is negotiated, not declared, and
+stays written by hand on the operation; a plugin wanting a header has the same problem and
+does not yet have this answer.
+
+**Where a declared value arrives is not settled**, deliberately. Today a declaration makes a
+name acceptable and documented; reading it back needs either a map on `PipelineContext` —
+which widens the one object every hook touches — or a narrow accessor returning only what the
+asking module declared, so one plugin cannot read another's input. The second is more work and
+keeps the seam honest. Settle it against a real consumer rather than in the abstract.
 
 **Name a parameter for what it takes, not for what it concerns.** `?count=exact` read as
 though `count` wanted a number — it is the shape most APIs give it. The mode is the value, so

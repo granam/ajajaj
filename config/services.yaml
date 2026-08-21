@@ -33,6 +33,13 @@ services:
         Ajajaj\Catalogue\Code\DeclaresCodeSequences:
             tags: [ 'ajajaj.catalogue.code_sequences' ]
 
+        # And again: a module declares the query parameters it adds to an operation, and an
+        # untagged declaration would leave the endpoint refusing as unknown the very name
+        # its author had just declared — pointing the investigation at the endpoint rather
+        # than at the missing tag.
+        Ajajaj\Api\QueryParameter\DeclaresQueryParameters:
+            tags: [ 'ajajaj.api.query_parameters' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -184,6 +191,32 @@ services:
         class: Ajajaj\Catalogue\Code\ProductFactory
     Ajajaj\Catalogue\Code\ProductFactory:
         alias: ajajaj.catalogue.product_factory
+
+    # The union of every module's declarations, built once at compile time. Both providers
+    # refuse unknown names against it and the OpenAPI decorator publishes it, so a name
+    # cannot be accepted without being documented, or documented without being accepted.
+    ajajaj.api.query_parameter_registry:
+        class: Ajajaj\Api\QueryParameter\QueryParameterRegistry
+        arguments:
+            $declarations: !tagged_iterator ajajaj.api.query_parameters
+    Ajajaj\Api\QueryParameter\QueryParameterRegistry:
+        alias: ajajaj.api.query_parameter_registry
+
+    # Appends every declared parameter to the operation that accepts it. A decorator because
+    # attribute arguments must be constant expressions, so a set collected from tagged
+    # services cannot be written into #[ApiResource] at all.
+    ajajaj.api.declared_parameter_open_api_factory:
+        class: Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory
+        decorates: api_platform.openapi.factory
+        arguments:
+            $decorated: '@.inner'
+    Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory:
+        alias: ajajaj.api.declared_parameter_open_api_factory
+
+    ajajaj.catalogue.api.query_parameters:
+        class: Ajajaj\Catalogue\Api\QueryParameter\CatalogueQueryParameters
+    Ajajaj\Catalogue\Api\QueryParameter\CatalogueQueryParameters:
+        alias: ajajaj.catalogue.api.query_parameters
 
     ajajaj.catalogue.api.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider

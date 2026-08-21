@@ -81,110 +81,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     **Locale and currency** behave exactly as on a single product, including
                     per-field `fallback` disclosure.
                     MARKDOWN,
+                // Query parameters are declared, not listed here — see
+                // CatalogueQueryParameters, which is also what the provider refuses unknown
+                // names against, so the two cannot disagree. Only the header remains: it is a
+                // different namespace, and one this mechanism deliberately does not cover.
                 parameters: [
-                    new ParameterModel(
-                        name: 'limit',
-                        in: 'query',
-                        description: 'Products per page, 1-100. Defaults to 30.',
-                        required: false,
-                        schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 30],
-                    ),
-                    new ParameterModel(
-                        name: 'after',
-                        in: 'query',
-                        description: 'Opaque cursor from the previous response\'s `next`.',
-                        required: false,
-                        schema: ['type' => 'string'],
-                    ),
-                    new ParameterModel(
-                        name: 'sort',
-                        in: 'query',
-                        description: 'Field to sort by: code or createdAt. Defaults to createdAt.',
-                        required: false,
-                        schema: ['type' => 'string', 'enum' => ['code', 'createdAt'], 'default' => 'createdAt'],
-                    ),
-                    new ParameterModel(
-                        name: 'direction',
-                        in: 'query',
-                        description: 'asc or desc. Defaults to asc.',
-                        required: false,
-                        schema: ['type' => 'string', 'enum' => ['asc', 'desc'], 'default' => 'asc'],
-                    ),
-                    new ParameterModel(
-                        name: 'countMode',
-                        in: 'query',
-                        description: 'none, estimate or exact. Defaults to none, because counting a '
-                            . 'filtered catalogue costs a scan most callers never read. When a total '
-                            . 'is returned, read `totalIsExact` rather than assuming: `estimate` may '
-                            . 'answer precisely, and a future implementation may cap or approximate.',
-                        required: false,
-                        schema: ['type' => 'string', 'enum' => ['none', 'estimate', 'exact'], 'default' => 'none'],
-                    ),
-                    new ParameterModel(
-                        name: 'currency',
-                        in: 'query',
-                        description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
-                        required: false,
-                        schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
-                    ),
-                    new ParameterModel(
-                        name: 'availability',
-                        in: 'query',
-                        description: 'Keep only products a client can get in one of these states, '
-                            . 'comma-separated: in_stock, out_of_stock, on_backorder, pre_order. '
-                            . 'Several states are a union, as ticking two boxes of one facet is. '
-                            . 'Omitted, nothing is filtered — the catalogue is not narrowed to '
-                            . 'sellable products by default, so an export sees everything and a '
-                            . 'storefront asks for what it wants to show. A product matches when '
-                            . 'any one of its variants does.',
-                        required: false,
-                        schema: [
-                            'type' => 'string',
-                            'example' => 'in_stock,on_backorder',
-                        ],
-                    ),
-                    new ParameterModel(
-                        name: 'priceMin',
-                        in: 'query',
-                        description: 'Keep only products with a variant priced at or above this, in '
-                            . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
-                            . 'requested `currency`. Combine with `priceMax` for a band, or send '
-                            . 'either alone for an open-ended one. A product matches when any one of '
-                            . 'its variants does.',
-                        required: false,
-                        schema: [
-                            'type' => 'integer',
-                            'minimum' => 0,
-                            // Published so the spec refuses what the API refuses: a bound is
-                            // rejected above this, and a client generated from a schema without
-                            // it would emit a value its own contract called valid.
-                            'maximum' => \PHP_INT_MAX,
-                            // Canonical spelling only — `0050000` is refused, so the pattern
-                            // says so rather than leaving a client to discover it at runtime.
-                            'pattern' => '^(0|[1-9][0-9]*)$',
-                            'example' => 40000,
-                        ],
-                    ),
-                    new ParameterModel(
-                        name: 'priceMax',
-                        in: 'query',
-                        description: 'Keep only products with a variant priced at or below this, in '
-                            . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
-                            . 'requested `currency`. Must not be below `priceMin`.',
-                        required: false,
-                        schema: [
-                            'type' => 'integer',
-                            'minimum' => 0,
-                            // Published so the spec refuses what the API refuses: a bound is
-                            // rejected above this, and a client generated from a schema without
-                            // it would emit a value its own contract called valid.
-                            'maximum' => \PHP_INT_MAX,
-                            // Canonical spelling only — `0050000` is refused, so the pattern
-                            // says so rather than leaving a client to discover it at runtime.
-                            'pattern' => '^(0|[1-9][0-9]*)$',
-                            'example' => 60000,
-                        ],
-                    ),
                     new ParameterModel(
                         name: 'Accept-Language',
                         in: 'header',
@@ -207,10 +108,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         new Get(
             uriTemplate: '/products/{code}',
             uriVariables: ['code'],
-            // Everything the *provider* does has to be declared here by hand. API Platform
-            // infers the schema from this DTO's constructor, but it cannot see inside
-            // ProductProvider — so the currency parameter, the locale negotiation and the
-            // 406 would be invisible to a client reading the documentation.
+            // API Platform infers the schema from this DTO's constructor but cannot see
+            // inside ProductProvider, so what the provider does is documented rather than
+            // derived. Its query parameters come from the declarations; the locale
+            // negotiation and the 406 are still stated here, having no declaration to
+            // carry them.
             openapi: new OperationModel(
                 summary: 'One product, in the requested locale and currency.',
                 description: <<<'MARKDOWN'
@@ -226,14 +128,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     price in is refused with `406` rather than converted at a rate, because
                     a converted price is not a price anyone chose to display.
                     MARKDOWN,
+                // Query parameters are declared, not listed here — see
+                // CatalogueQueryParameters, which is also what the provider refuses unknown
+                // names against, so the two cannot disagree. Only the header remains: it is a
+                // different namespace, and one this mechanism deliberately does not cover.
                 parameters: [
-                    new ParameterModel(
-                        name: 'currency',
-                        in: 'query',
-                        description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
-                        required: false,
-                        schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
-                    ),
                     new ParameterModel(
                         name: 'Accept-Language',
                         in: 'header',

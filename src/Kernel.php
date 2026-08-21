@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj;
 
+use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
 class Kernel extends BaseKernel
@@ -32,5 +34,17 @@ class Kernel extends BaseKernel
         }
 
         return $buildDir . '/' . $this->environment;
+    }
+
+    /**
+     * Two modules claiming one query parameter name stop the build rather than the request.
+     *
+     * The registry would catch it either way, but only once something asked it a question —
+     * which in production is a request against an already-deployed container. Compiling the
+     * declarations here moves that to the build, where a misconfiguration belongs.
+     */
+    protected function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new QueryParameterRegistryPass());
     }
 }

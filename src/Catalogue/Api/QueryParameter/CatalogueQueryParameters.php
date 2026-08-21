@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Catalogue\Api\QueryParameter;
+
+use Ajajaj\Api\QueryParameter\DeclaresQueryParameters;
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameter;
+
+/**
+ * What the catalogue's own read endpoints accept.
+ *
+ * The catalogue declares its parameters through the same interface a plugin would, rather
+ * than keeping the constants it used to own and offering declaration only to everyone else.
+ * That is deliberate: a mechanism core exempts itself from is one nobody exercises, and the
+ * first plugin to declare a parameter would be the first to find out whether it works.
+ *
+ * Paging, sorting, counting and filtering belong to the collection; `currency` to both,
+ * because a price is quoted per currency whether one product is asked for or thirty. Locale
+ * is absent from both — it travels in `Accept-Language`, and headers are a different
+ * namespace this mechanism deliberately does not cover.
+ *
+ * `priceMin`/`priceMax` are declared beside `currency` rather than near it in some price
+ * module, and that is not an accident of where the code sits: a bound is read in the
+ * requested currency, so the two are one question. Splitting them across declarations would
+ * let a module remove `currency` while the bounds it gives meaning to stayed accepted.
+ *
+ * The descriptions and schemas published here are the ones a client reads in `/docs`. They
+ * used to live in ProductResource's `#[ApiResource]` attribute, separately from the accepted
+ * names, so the documentation and the allow-list could disagree without anything failing.
+ */
+final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
+{
+    public function queryParameters(): array
+    {
+        return [
+            new QueryParameter(
+                name: 'limit',
+                operation: OperationName::ProductCollection,
+                description: 'Products per page, 1-100. Defaults to 30.',
+                schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 30],
+            ),
+            new QueryParameter(
+                name: 'after',
+                operation: OperationName::ProductCollection,
+                description: 'Opaque cursor from the previous response\'s `next`.',
+                schema: ['type' => 'string'],
+            ),
+            new QueryParameter(
+                name: 'sort',
+                operation: OperationName::ProductCollection,
+                description: 'Field to sort by: code or createdAt. Defaults to createdAt.',
+                schema: ['type' => 'string', 'enum' => ['code', 'createdAt'], 'default' => 'createdAt'],
+            ),
+            new QueryParameter(
+                name: 'direction',
+                operation: OperationName::ProductCollection,
+                description: 'asc or desc. Defaults to asc.',
+                schema: ['type' => 'string', 'enum' => ['asc', 'desc'], 'default' => 'asc'],
+            ),
+            new QueryParameter(
+                name: 'countMode',
+                operation: OperationName::ProductCollection,
+                description: 'none, estimate or exact. Defaults to none, because counting a '
+                    . 'filtered catalogue costs a scan most callers never read. When a total '
+                    . 'is returned, read `totalIsExact` rather than assuming: `estimate` may '
+                    . 'answer precisely, and a future implementation may cap or approximate.',
+                schema: ['type' => 'string', 'enum' => ['none', 'estimate', 'exact'], 'default' => 'none'],
+            ),
+            new QueryParameter(
+                name: 'currency',
+                operation: OperationName::ProductCollection,
+                description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
+                schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
+            ),
+            new QueryParameter(
+                name: 'currency',
+                operation: OperationName::Product,
+                description: 'ISO 4217 code, e.g. CZK. Defaults to the shop currency.',
+                schema: ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'example' => 'CZK'],
+            ),
+            new QueryParameter(
+                name: 'availability',
+                operation: OperationName::ProductCollection,
+                description: 'Keep only products a client can get in one of these states, '
+                    . 'comma-separated: in_stock, out_of_stock, on_backorder, pre_order. '
+                    . 'Several states are a union, as ticking two boxes of one facet is. '
+                    . 'Omitted, nothing is filtered — the catalogue is not narrowed to '
+                    . 'sellable products by default, so an export sees everything and a '
+                    . 'storefront asks for what it wants to show. A product matches when '
+                    . 'any one of its variants does.',
+                schema: ['type' => 'string', 'example' => 'in_stock,on_backorder'],
+            ),
+            new QueryParameter(
+                name: 'priceMin',
+                operation: OperationName::ProductCollection,
+                description: 'Keep only products with a variant priced at or above this, in '
+                    . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
+                    . 'requested `currency`. Combine with `priceMax` for a band, or send '
+                    . 'either alone for an open-ended one. A product matches when any one of '
+                    . 'its variants does.',
+                schema: [
+                    'type' => 'integer',
+                    'minimum' => 0,
+                    // Published so the spec refuses what the API refuses: a bound is
+                    // rejected above this, and a client generated from a schema without
+                    // it would emit a value its own contract called valid.
+                    'maximum' => \PHP_INT_MAX,
+                    // Canonical spelling only — `0050000` is refused, so the pattern
+                    // says so rather than leaving a client to discover it at runtime.
+                    'pattern' => '^(0|[1-9][0-9]*)$',
+                    'example' => 40000,
+                ],
+            ),
+            new QueryParameter(
+                name: 'priceMax',
+                operation: OperationName::ProductCollection,
+                description: 'Keep only products with a variant priced at or below this, in '
+                    . 'minor units — 50000 is 500,00 Kč. Inclusive, and interpreted in the '
+                    . 'requested `currency`. Must not be below `priceMin`.',
+                schema: [
+                    'type' => 'integer',
+                    'minimum' => 0,
+                    'maximum' => \PHP_INT_MAX,
+                    'pattern' => '^(0|[1-9][0-9]*)$',
+                    'example' => 60000,
+                ],
+            ),
+        ];
+    }
+}

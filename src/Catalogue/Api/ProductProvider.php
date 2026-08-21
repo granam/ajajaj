@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Entity\Product;
@@ -25,16 +27,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 final readonly class ProductProvider implements ProviderInterface
 {
-    /**
-     * Every query parameter this endpoint accepts. Locale travels in Accept-Language, which
-     * is a header rather than a parameter and so is not listed here.
-     */
-    private const array ACCEPTED_PARAMETERS = ['currency'];
-
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ProductPresenter $presenter,
         private RequestStack $requestStack,
+        private QueryParameterRegistry $queryParameters,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -88,9 +85,9 @@ final readonly class ProductProvider implements ProviderInterface
     /**
      * Refuses a parameter this endpoint does not accept, rather than ignoring it.
      *
-     * The accepted set is complete by construction, not by audit: nothing but this provider
-     * reads a query parameter on this route. See ProductCollectionProvider for the same rule
-     * and why a plugin will declare its own rather than being exempted from this one.
+     * The accepted set is the union of what every module declared for this operation, so a
+     * plugin adding one does not edit this class — and a name nobody declared is still
+     * refused, which is the property that made refusing unknown names worth doing.
      *
      * Only the first unknown name is reported — unlike the collection endpoint, which
      * collects, because that one validates values too and a client fixing them one round
@@ -105,8 +102,11 @@ final readonly class ProductProvider implements ProviderInterface
         }
 
         foreach (\array_keys($request->query->all()) as $parameter) {
-            if (!\in_array($parameter, self::ACCEPTED_PARAMETERS, true)) {
-                throw new UnknownQueryParameter((string) $parameter, self::ACCEPTED_PARAMETERS);
+            if (!$this->queryParameters->accepts(OperationName::Product, (string) $parameter)) {
+                throw new UnknownQueryParameter(
+                    (string) $parameter,
+                    $this->queryParameters->acceptedNames(OperationName::Product),
+                );
             }
         }
     }
