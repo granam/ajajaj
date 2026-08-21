@@ -427,6 +427,26 @@ final class ProductWriteTest extends WebTestCase
     }
 
     /**
+     * The same wound from the other side, and worse: removing the shop locale's translation
+     * left a product no GET could render — and because the listing renders every product, one
+     * such row 500'd the whole collection endpoint, not just its own page.
+     */
+    #[Test]
+    public function the_default_locale_cannot_be_removed_by_a_patch(): void
+    {
+        $body = $this->patch('1560', ['translations' => ['cs' => null]]);
+
+        self::assertSame(422, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/translations/cs', self::pointerOf($body));
+
+        // The product is intact, and so is the listing that renders it.
+        self::assertSame('Kolagenový krém', $this->get('/products/1560')['name']);
+
+        $this->client->request('GET', '/products');
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
      * The one place create and patch deliberately disagree. `null` means "remove this locale",
      * which is a no-op on a patch and meaningless on a create — so a create refuses it rather
      * than answering 201 for a locale the client believes it supplied.

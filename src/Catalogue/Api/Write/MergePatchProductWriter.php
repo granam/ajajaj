@@ -332,6 +332,25 @@ final readonly class MergePatchProductWriter implements ProductWriter
             }
 
             if ($write->clearsTranslation($locale)) {
+                // The shop's own locale cannot be removed, for the same reason a create must
+                // supply it: the read path walks requested -> parent -> default and treats
+                // "none answered" as unrecoverable. Removing it left a product no GET could
+                // render — and because the listing renders every product, one such row 500'd
+                // the whole collection endpoint rather than just its own page.
+                if ($locale === $this->defaultLocale) {
+                    $values->refuseMember(
+                        'translations/' . $locale,
+                        null,
+                        \sprintf(
+                            'The translation in "%s", the shop locale, cannot be removed; without '
+                            . 'it the product cannot be displayed in any locale.',
+                            $locale,
+                        ),
+                    );
+
+                    continue;
+                }
+
                 $this->removeTranslation($product, $locale);
 
                 continue;

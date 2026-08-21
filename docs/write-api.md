@@ -172,6 +172,12 @@ that is what makes it safe under concurrency. So a create that built the product
 validating burnt a code on every refused attempt, and a client retrying a 422 left permanent
 gaps in the generated series. Validate, then construct.
 
+**Neither path may leave a product without the shop's own locale**, and the two halves were
+found a review apart — which is the lesson worth keeping: guarding `create()` looked like the
+fix, and the same wound was open on `PATCH` from the other direction. Removing the default
+locale's translation was in fact the worse of the two, because the listing renders every
+product, so one such row 500'd the whole collection endpoint rather than just its own page.
+
 **A create without the shop's own locale persisted a product nothing could read.** The read
 path walks requested → parent → default and treats "none answered" as unrecoverable, so a
 product created with only a Polish translation returned 500 while rendering the very response
