@@ -20,6 +20,9 @@ final class Criteria
     /** @var array<string, scalar> */
     private array $filters = [];
 
+    /** @var list<ResolvedFilter> */
+    private array $resolvedFilters = [];
+
     /** @var list<Sorting> */
     private array $sorting = [];
 
@@ -44,6 +47,36 @@ final class Criteria
     public function filters(): array
     {
         return $this->filters;
+    }
+
+    /**
+     * Filters on a value a resolver produced, rather than on a stored column.
+     *
+     * A separate vocabulary from `filterBy()` on purpose, and the separation is the point:
+     * a stored fact is answered by the column, while a resolved value is only ever answered
+     * by whatever the projector materialised — at a *coordinate*, since the same variant has
+     * a different resolved price per currency. `filterBy()` has nowhere to put that
+     * coordinate, and overloading it would make the two indistinguishable to a source that
+     * must treat them differently (docs/projection.md).
+     *
+     * Still names a field and never a column: which engine holds the projection is the
+     * source's business.
+     */
+    public function filterByResolved(ResolvedFilter $filter): void
+    {
+        $this->resolvedFilters[] = $filter;
+    }
+
+    /**
+     * A list rather than a map keyed by field: a client may constrain one field twice —
+     * two separate price bands, or the same field at two coordinates — and a map would
+     * silently keep only the last.
+     *
+     * @return list<ResolvedFilter>
+     */
+    public function resolvedFilters(): array
+    {
+        return $this->resolvedFilters;
     }
 
     public function sortBy(string $field, SortDirection $direction = SortDirection::Ascending): void

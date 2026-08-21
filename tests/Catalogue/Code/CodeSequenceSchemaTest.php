@@ -44,7 +44,7 @@ final class CodeSequenceSchemaTest extends KernelTestCase
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
-        $schema = (new SchemaTool($entityManager))
+        $schema = new SchemaTool($entityManager)
             ->getSchemaFromMetadata($entityManager->getMetadataFactory()->getAllMetadata());
 
         $expected = \array_map(

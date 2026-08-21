@@ -215,6 +215,54 @@ services:
     Ajajaj\Catalogue\Source\ProductSource:
         alias: ajajaj.catalogue.product_source
 
+    # Projection: how a resolved value reaches the engine that filters. Three parts, and the
+    # split is the design — a resolver produces a value, a projector moves it, a source
+    # filters on what it was fed. A resolver is never asked for something queryable, which is
+    # what lets a plugin pricing from a supplier API take part at all (docs/projection.md).
+
+    # Which contexts must be covered. P0 is the one configured currency, because
+    # VariantPriceResolver varies with nothing else — enumerating a dimension it ignores
+    # would multiply rows without varying a value. Replaced alongside the resolver that
+    # starts distinguishing groups or countries.
+    ajajaj.catalogue.projected_contexts:
+        class: Ajajaj\Catalogue\Projection\ConfiguredContexts
+        arguments:
+            $currencies: [ '%env(AJAJAJ_DEFAULT_CURRENCY)%' ]
+    Ajajaj\Catalogue\Projection\ProjectedContexts:
+        alias: ajajaj.catalogue.projected_contexts
+
+    # Paired with the source above: whatever filters owns its own storage, so a writer is
+    # swapped with the source it feeds rather than shared between two.
+    ajajaj.catalogue.projection_writer:
+        class: Ajajaj\Catalogue\Projection\DoctrineProjectionWriter
+    Ajajaj\Catalogue\Projection\ProjectionWriter:
+        alias: ajajaj.catalogue.projection_writer
+
+    ajajaj.pricing.context_fan_out:
+        class: Ajajaj\Pricing\Price\ContextFanOut
+    Ajajaj\Pricing\Price\ContextFanOut:
+        alias: ajajaj.pricing.context_fan_out
+
+    # Synchronous in P0: a variant write touches one variant, so there is nothing to queue.
+    # The incremental, batched, resumable version is a different implementation of the same
+    # interface, needed when a price-list edit starts touching arbitrarily many variants.
+    ajajaj.catalogue.projector:
+        class: Ajajaj\Catalogue\Projection\ResolvingProjector
+    Ajajaj\Catalogue\Projection\Projector:
+        alias: ajajaj.catalogue.projector
+
+    # Invalidation. Note what is *absent*: nothing time-driven. A projection row carries its
+    # own validity window and the read predicate evaluates the instant, so no job runs
+    # because a promotion started — the reverse of the obvious design, and the survey's most
+    # useful result (docs/projection.md).
+    ajajaj.catalogue.projection_invalidation_listener:
+        class: Ajajaj\Catalogue\Projection\ProjectionInvalidationListener
+        tags:
+            - { name: doctrine.event_listener, event: onFlush }
+            - { name: doctrine.event_listener, event: postFlush }
+    Ajajaj\Catalogue\Projection\ProjectionInvalidationListener:
+        alias: ajajaj.catalogue.projection_invalidation_listener
+
     # Every PipelineHook is collected by tag, then ordered by its own after/before
     # constraints at first use. The tag is applied by autoconfiguration below, so a hook is
     # registered by implementing the interface and nothing else.

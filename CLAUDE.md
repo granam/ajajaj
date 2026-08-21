@@ -74,6 +74,8 @@ evidence, and the evidence is cited there.
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | this file, below |
 | Sources filter on **resolved** values, never on stored columns | this file, below |
+| Resolved values reach the filter engine through a **projector**, never a connector | [docs/projection.md](docs/projection.md) |
+| A validity window is **evaluated at read time**, never projected away | [docs/projection.md](docs/projection.md) |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Version is negotiated on every route; format only where API Platform does not | this file, below |
@@ -654,6 +656,31 @@ The consequence is that resolved values must be **materialised** for whatever en
 written from the resolver's answer, not copied from the column — and kept current when their
 inputs change. That invalidation is the real cost, and it is why "just add a column to
 `FILTERABLE`" is never the answer for a resolved field.
+
+**The mechanism is a projector, and it is [docs/projection.md](docs/projection.md).** A
+resolver produces a value, a `Projector` walks and writes, a `ProjectionWriter` stores it for
+the engine that filters. What must *not* happen is the tempting shortcut of having the
+resolver hand the source something queryable — a fragment, a criteria object, a "connector" —
+which is the same leak as Sylius's `createListQueryBuilder(): QueryBuilder` one layer down: a
+plugin pricing from a supplier API can produce a *value* and can never produce a `WHERE`
+clause.
+
+Three consequences of that document worth knowing without reading it:
+
+- **A projection is fed, not shared.** Storage belongs to whatever filters, so an OpenSearch
+  source is handed documents rather than made to read PostgreSQL. Only the value plus its
+  coordinates crosses the seam.
+- **A validity window is carried on the row and evaluated in the read predicate**, never
+  projected away. So nothing re-runs because time passed — the reverse of the obvious design,
+  and the survey's most useful result. The instant is bound as a parameter, per the clock rule
+  above.
+- **The staleness contract**: a stale projection may return the wrong set and the wrong order;
+  it may never be the origin of a number a client sees. Identifiers alone do not buy that —
+  an aggregation over a projected field is a displayed value too.
+
+`Criteria::filterByResolved()` is the vocabulary, deliberately separate from `filterBy()`: a
+resolved value is only meaningful at a *coordinate* (a price is per currency), and a stored
+fact has nowhere to put one.
 
 **Which engine filters is deliberately not assumed.** `ProductSource::matching()` returns
 identifiers and mentions no Doctrine type precisely so an implementation can be OpenSearch,

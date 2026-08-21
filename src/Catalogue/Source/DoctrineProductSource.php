@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Source;
 
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Entity\ProductVariant;
+use Ajajaj\Catalogue\Projection\ProjectionRow;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -34,8 +37,11 @@ final readonly class DoctrineProductSource implements ProductSource
      * resolves them, so the column is the answer. `price` and `available` do not — a
      * resolver owns each, the column is merely its input, and mapping one here would make
      * this listing disagree with the product page as soon as that resolver stops being a
-     * passthrough. Filtering on a resolved value means materialising the resolver's answer;
-     * see the filtering rule in CLAUDE.md.
+     * passthrough.
+     *
+     * A resolved value is filtered through `Criteria::filterByResolved()` instead, against
+     * the projection a projector materialised from the resolver's own answer — a separate
+     * vocabulary precisely so the two cannot be confused here (docs/projection.md).
      */
     private const array SORTABLE = [
         'code' => 'product.code',
@@ -48,6 +54,7 @@ final readonly class DoctrineProductSource implements ProductSource
 
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {}
 
     public function matching(Criteria $criteria): ProductMatches
@@ -66,6 +73,8 @@ final readonly class DoctrineProductSource implements ProductSource
                 ->andWhere(\sprintf('%s = :filter_%s', $column, $field))
                 ->setParameter('filter_' . $field, $value);
         }
+
+        $this->applyResolvedFilters($queryBuilder, $criteria);
 
         foreach ($sorting as $sort) {
             $queryBuilder->addOrderBy(
@@ -111,6 +120,93 @@ final readonly class DoctrineProductSource implements ProductSource
             // count answers false here, and no caller changes.
             totalIsExact: $total === null ? null : true,
         );
+    }
+
+    /**
+     * Constrains the page to products with a variant whose *projected* value matches.
+     *
+     * **An EXISTS subquery per filter, never a join**, and the choice is load-bearing three
+     * times over. A join multiplies a product by its matching variants, so a two-variant
+     * product in range appears twice in the page and twice in `count=exact` — the cheap
+     * mistake this issue's sibling warned about. `EXISTS` asks a yes/no question about the
+     * set instead, so a product appears once however many variants match.
+     *
+     * It also decides the multi-variant semantic deliberately: **any variant matching makes
+     * the product match.** That is what a shopper means by "products under 500" — one they
+     * can buy for under 500 — and it is the only reading under which narrowing a range can
+     * never make a product they already saw disappear for a reason they cannot see.
+     *
+     * And separate subqueries rather than one is what keeps two filters independent: price
+     * in range *and* availability in stock may be satisfied by two different variants, which
+     * is again what a shopper means. One subquery constraining both would silently demand a
+     * single variant satisfying everything.
+     *
+     * The projection is joined **only** here. Nothing reads a value out of it — the seam's
+     * whole guarantee is that a stale projection may pick the wrong products, never show the
+     * wrong number (docs/projection.md).
+     */
+    private function applyResolvedFilters(\Doctrine\ORM\QueryBuilder $queryBuilder, Criteria $criteria): void
+    {
+        $resolvedFilters = $criteria->resolvedFilters();
+
+        if ($resolvedFilters === []) {
+            return;
+        }
+
+        // One instant for every subquery in this request, taken from the clock and bound as
+        // a parameter. Never NOW(): a frozen clock in a test cannot reach into the database,
+        // PriceContext::$at would be silently overridden, and under worker mode two queries
+        // in one request can otherwise observe two different database instants (CLAUDE.md).
+        $now = $this->clock->now();
+
+        foreach ($resolvedFilters as $index => $filter) {
+            $subQuery = $this->entityManager->createQueryBuilder()
+                ->select('1')
+                ->from(ProductVariant::class, \sprintf('filtered_variant_%d', $index))
+                ->innerJoin(
+                    ProjectionRow::class,
+                    \sprintf('projection_%d', $index),
+                    \Doctrine\ORM\Query\Expr\Join::WITH,
+                    \sprintf(
+                        'projection_%1$d.variant = filtered_variant_%1$d
+                         AND projection_%1$d.field = :projected_field_%1$d
+                         AND projection_%1$d.coordinates = :projected_coordinates_%1$d',
+                        $index,
+                    ),
+                )
+                ->andWhere(\sprintf('filtered_variant_%d.product = product', $index))
+                // The validity window, evaluated at read time rather than projected away.
+                // Null on both ends means "always", which is every row today — so the
+                // predicate is written to pass a null bound rather than to require one.
+                ->andWhere(\sprintf(
+                    '(projection_%1$d.validFrom IS NULL OR projection_%1$d.validFrom <= :projection_now)
+                     AND (projection_%1$d.validUntil IS NULL OR projection_%1$d.validUntil > :projection_now)',
+                    $index,
+                ));
+
+            $queryBuilder
+                ->setParameter(\sprintf('projected_field_%d', $index), $filter->field->value)
+                ->setParameter(\sprintf('projected_coordinates_%d', $index), $filter->coordinates->canonical());
+
+            if ($filter->range !== null) {
+                if ($filter->range->minimum !== null) {
+                    $subQuery->andWhere(\sprintf('projection_%d.numericValue >= :projected_min_%1$d', $index));
+                    $queryBuilder->setParameter(\sprintf('projected_min_%d', $index), $filter->range->minimum);
+                }
+
+                if ($filter->range->maximum !== null) {
+                    $subQuery->andWhere(\sprintf('projection_%d.numericValue <= :projected_max_%1$d', $index));
+                    $queryBuilder->setParameter(\sprintf('projected_max_%d', $index), $filter->range->maximum);
+                }
+            } else {
+                $subQuery->andWhere(\sprintf('projection_%d.textValue IN (:projected_values_%1$d)', $index));
+                $queryBuilder->setParameter(\sprintf('projected_values_%d', $index), $filter->anyOf);
+            }
+
+            $queryBuilder->andWhere(\sprintf('EXISTS (%s)', $subQuery->getDQL()));
+        }
+
+        $queryBuilder->setParameter('projection_now', $now);
     }
 
     /**
@@ -276,6 +372,11 @@ final readonly class DoctrineProductSource implements ProductSource
                 ->andWhere(\sprintf('%s = :filter_%s', self::FILTERABLE[$field], $field))
                 ->setParameter('filter_' . $field, $value);
         }
+
+        // The same predicate as the page query, so a filtered count counts filtered rows.
+        // Building it separately here is what let the two drift, so both go through one
+        // method rather than two copies that agree today.
+        $this->applyResolvedFilters($queryBuilder, $criteria);
 
         return (int) $queryBuilder->getQuery()->getSingleScalarResult();
     }
