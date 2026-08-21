@@ -161,6 +161,39 @@ final class DeclaredQueryParameterTest extends WebTestCase
     }
 
     /**
+     * The message names both declaring classes.
+     *
+     * A collision is resolved by editing one of two files, and naming only the loser pointed
+     * at whichever the container reached first — routinely a core declaration the author
+     * never touched. Being told to rename the file you must not rename is worse than being
+     * told nothing.
+     */
+    #[Test]
+    public function a_collision_names_both_declarations(): void
+    {
+        $first = self::declaring(new QueryParameter(
+            name: 'customerGroup',
+            operation: OperationName::ProductCollection,
+            description: 'One module.',
+            schema: ['type' => 'string'],
+        ));
+        $second = self::declaring(new QueryParameter(
+            name: 'customerGroup',
+            operation: OperationName::ProductCollection,
+            description: 'Another module, same name.',
+            schema: ['type' => 'integer'],
+        ));
+
+        try {
+            new QueryParameterRegistry([$first, $second]);
+            self::fail('A duplicate declaration must be refused.');
+        } catch (DuplicateQueryParameter $collision) {
+            self::assertStringContainsString($first::class, $collision->getMessage());
+            self::assertStringContainsString($second::class, $collision->getMessage());
+        }
+    }
+
+    /**
      * The same name on two operations is not a collision — `currency` is genuinely both
      * endpoints' parameter, and the catalogue declares it twice today.
      */

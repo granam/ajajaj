@@ -109,9 +109,16 @@ services:
     # Adds the Problem schema to the generated document. Errors are thrown rather than
     # returned, so API Platform has no class to reflect and would otherwise publish 400 and
     # 406 with no schema at all.
+    #
+    # decoration_priority is stated on every decorator of this service rather than left to
+    # definition order, which is what Symfony falls back on. Both this and the declared-
+    # parameter factory rebuild each PathItem from the one they were handed, so a reordering
+    # — moving a block, or splitting one into a file loaded earlier — would drop whatever the
+    # outer one had added, and /docs would quietly stop describing it.
     ajajaj.api.problem_schema_open_api_factory:
         class: Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory
         decorates: api_platform.openapi.factory
+        decoration_priority: 10
         arguments:
             $decorated: '@.inner'
             $problemTypeDocumentation: !tagged_iterator ajajaj.api.problem_type_documentation
@@ -208,6 +215,8 @@ services:
     ajajaj.api.declared_parameter_open_api_factory:
         class: Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory
         decorates: api_platform.openapi.factory
+        # Lower than the problem-schema factory, so this runs inside it. See the note there.
+        decoration_priority: 5
         arguments:
             $decorated: '@.inner'
     Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory:

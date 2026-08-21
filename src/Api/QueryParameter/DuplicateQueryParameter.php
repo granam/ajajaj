@@ -21,18 +21,28 @@ namespace Ajajaj\Api\QueryParameter;
  */
 final class DuplicateQueryParameter extends \LogicException
 {
+    /**
+     * Both declaring classes are named, in the order they were collected.
+     *
+     * Naming only the second one made the message point at whichever class the container
+     * happened to reach first — routinely a core declaration the author never touched, whose
+     * file is the one they should *not* rename. A collision is resolved by editing one of two
+     * files, so the message has to name both of them.
+     */
     public function __construct(
         public readonly string $parameter,
         public readonly OperationName $operation,
         public readonly string $declaredBy,
+        public readonly string $alreadyDeclaredBy,
     ) {
         parent::__construct(\sprintf(
-            'Two modules declare the query parameter "%s" on %s; %s is the second. '
-            . 'Rename one — a name cannot carry two meanings on one operation, and choosing '
-            . 'between them by registration order would decide it invisibly.',
+            'Both %s and %s declare the query parameter "%s" on %s. Rename it in one of them '
+            . '— a name cannot carry two meanings on one operation, and choosing between them '
+            . 'by registration order would decide it invisibly.',
+            $alreadyDeclaredBy,
+            $declaredBy,
             $parameter,
             $operation->value,
-            $declaredBy,
         ));
     }
 }

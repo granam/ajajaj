@@ -32,20 +32,26 @@ final readonly class QueryParameterRegistry
     {
         $byOperation = [];
 
+        // Which class declared each name, kept only so a collision can name both files
+        // rather than just the one that lost. Discarded once the loop is done.
+        $declaredBy = [];
+
         foreach ($declarations as $declaration) {
             foreach ($declaration->queryParameters() as $parameter) {
                 $operation = $parameter->operation->value;
-                $existing = $byOperation[$operation][$parameter->name] ?? null;
+                $alreadyDeclaredBy = $declaredBy[$operation][$parameter->name] ?? null;
 
-                if ($existing !== null) {
+                if ($alreadyDeclaredBy !== null) {
                     throw new DuplicateQueryParameter(
                         $parameter->name,
                         $parameter->operation,
                         $declaration::class,
+                        $alreadyDeclaredBy,
                     );
                 }
 
                 $byOperation[$operation][$parameter->name] = $parameter;
+                $declaredBy[$operation][$parameter->name] = $declaration::class;
             }
         }
 

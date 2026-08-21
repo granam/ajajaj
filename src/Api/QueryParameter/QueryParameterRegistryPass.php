@@ -31,18 +31,56 @@ final class QueryParameterRegistryPass implements CompilerPassInterface
         $declarations = [];
 
         foreach (\array_keys($container->findTaggedServiceIds(self::TAG)) as $serviceId) {
-            $class = $container->getDefinition($serviceId)->getClass();
-
-            if ($class === null || !\is_a($class, DeclaresQueryParameters::class, allow_string: true)) {
-                continue;
-            }
-
-            $declaration = new $class();
-            $declarations[] = $declaration;
+            $declarations[] = $this->declarationOf($container, $serviceId);
         }
 
         // Constructing it is the check: a duplicate throws here, while the container is
-        // being compiled, and the build stops with the two declaring classes named.
+        // being compiled, and the build stops with both declaring classes named.
         new QueryParameterRegistry($declarations);
+    }
+
+    /**
+     * A tagged service that cannot be checked fails the build rather than being skipped.
+     *
+     * Each branch below was a `continue`, which is the wrong shape for a guard on a
+     * correctness check: skipping the one declaration this pass cannot resolve drops it from
+     * the collision check while leaving it tagged and live, so the duplicate it takes part in
+     * reaches runtime — the outcome the pass exists to prevent, arrived at silently.
+     */
+    private function declarationOf(ContainerBuilder $container, string $serviceId): DeclaresQueryParameters
+    {
+        // An alias makes getDefinition() throw ServiceNotFoundException, which reads as a
+        // missing service rather than as a tag on the wrong kind of thing.
+        if ($container->hasAlias($serviceId)) {
+            throw new \LogicException(\sprintf(
+                'The alias "%s" carries the "%s" tag. Tag the service it points at instead: a '
+                . 'declaration has to be a class this pass can construct while compiling.',
+                $serviceId,
+                self::TAG,
+            ));
+        }
+
+        $class = $container->getDefinition($serviceId)->getClass();
+
+        if ($class === null) {
+            throw new \LogicException(\sprintf(
+                'The service "%s" carries the "%s" tag but its definition names no class, so '
+                . 'its declarations cannot be checked for collisions before the build ends.',
+                $serviceId,
+                self::TAG,
+            ));
+        }
+
+        if (!\is_a($class, DeclaresQueryParameters::class, allow_string: true)) {
+            throw new \LogicException(\sprintf(
+                'The service "%s" carries the "%s" tag but %s does not implement %s.',
+                $serviceId,
+                self::TAG,
+                $class,
+                DeclaresQueryParameters::class,
+            ));
+        }
+
+        return new $class();
     }
 }
