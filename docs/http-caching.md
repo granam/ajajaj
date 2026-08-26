@@ -43,8 +43,7 @@ exists rather than a one-line config change.
 
 ### The ETag is emitted and never read
 
-A second finding, not in the issue and worth recording because it is cheap to fix and
-currently pure cost:
+A second finding, not in the issue, and currently pure cost:
 
 ```
 $ curl -sD- -o/dev/null -H 'If-None-Match: "aab43822175ac2dd"' 'http://localhost:19080/products?limit=1'
@@ -54,10 +53,16 @@ Etag: "aab43822175ac2dd"
 
 The ETag is **stable across requests** — so it is a valid validator — but a conditional
 request gets `200`, not `304`. Nothing calls `Response::isNotModified()`; grep for it across
-`vendor/api-platform/` and `src/` returns nothing. Symfony would honour it if asked.
+`vendor/api-platform/` and `src/` returns nothing. Symfony implements the comparison correctly,
+including RFC 7232's weak-comparison rule; it is simply never invoked. Emitting a validator and
+consuming one are two jobs, and only the first is wired.
 
 So today the ETag costs a full render *and* a full transfer, and buys nothing. It is the
 cache-control story in miniature: machinery present, contract absent.
+
+**Which does not make it cheap to fix** — see decision 3. Wiring up the consumer half is small;
+deciding what the validator should *be* is not, because the one we have is hashed from the
+answer itself and so can only ever save bytes, never work.
 
 ### API Platform's purger is installed, unwired, and would not fit anyway
 
@@ -345,16 +350,35 @@ first authenticated response will be stored in a shared cache the moment it appe
 answers it. Today it receives the same blanket `no-cache, private` as everything else, which
 happens to be safe — but by accident, which is precisely the state this document ends.
 
-### 3. Make the ETag do its job
+### 3. Turn the ETag off, and decide separately what one should be
 
-`If-None-Match` must return `304`. The validator already exists and is stable; nothing calls
-`Response::isNotModified()`. This is a small change with a large payoff and it is independent
-of every other decision here: a `304` skips serialisation and the response body, and it works
-for the authenticated `no-store` case too, where no shared cache is permitted but a client may
-still revalidate.
+**Off first.** The validator is real — stable across requests, so a client could rely on it —
+but nothing honours it, and it is not cheap: `AddHeadersProcessor` computes
+`hash('xxh3', (string) $content)` from the **fully rendered body**, then sends that body anyway.
+So the API pays to publish a promise it does not keep, and a well-behaved client that
+revalidates gets a full transfer for its trouble.
 
-Spree does this (`stale?`, `request.fresh?`); Shopware does it through Symfony's `HttpCache`.
-Do it before, or alongside, anything involving a proxy.
+Disabling is one key (`cache_headers.etag: false`), reversible, and settles nothing.
+
+**What a useful ETag is, is a genuinely open question, and bundling it here would answer it by
+accident.** As a correctness mechanism the body hash is fine — it cannot disagree with what was
+sent. As an efficiency mechanism it is self-defeating: everything expensive has already happened
+by the time the validator exists, so a `304` saves bytes and no work. Whether that trade is
+worth making depends on whether transfer or compute is the bottleneck, which is a measurement
+this project has not taken.
+
+There is also a sequencing argument for waiting. A cheaper validator has to be derived from
+something known *before* the answer — and it must fold in every dimension that varies the
+response, or two contexts share a validator and a client is told "not modified" about a body it
+has never seen, silently. That is the same dimension list as the cache key below, and the tag
+work in decision 6 produces a third candidate. Deciding this first means inventing a mechanism
+and then reconciling it with two others.
+
+Spree derives its collection validator from `MAX(updated_at)` plus a count and the query
+parameters, and folds currency, locale and channel into it — an existence proof that the cheap
+version is possible, and a reminder of how much has to go into the key. Shopware answers
+conditional requests through Symfony's `HttpCache` rather than in the application, which is the
+other half of the question: *who* answers `304` matters as much as what the validator is.
 
 ### 4. Where the cache lives: the app's own Caddy, not a new Varnish container
 
@@ -578,7 +602,7 @@ but it is the missing link between the two, and its absence is why the latch rea
 | Shared cache stores the anonymous catalogue? | **Yes** — `public, max-age=0, s-maxage=300`, plus `stale-while-revalidate` and `stale-if-error` |
 | Authenticated responses? | **`private, no-store`**, decided by whether the request is authenticated — not by `Vary: Authorization` |
 | `/health`? | **`no-store`**, exempt like it is exempt from version negotiation |
-| ETag? | **Make it answer `304`** — it is emitted today and never read |
+| ETag? | **Off for now** — hashed from the rendered body, honoured by nothing; what a useful validator is, is decided separately |
 | Where does the cache live? | **The app's own Caddy (Souin)** — the host Caddy is v1 and cannot host it; no second proxy, no new container |
 | Valkey? | **Not for this.** Application-level caching is a different mechanism for a different problem |
 | ESI? | **Out, permanently** — we publish JSON, composition belongs to the storefront |
@@ -602,6 +626,9 @@ but it is the missing link between the two, and its absence is why the latch rea
   so the two should be settled against the same real consumer.
 - **The activation register's own caching**, which `docs/determinism-and-activation.md` already
   lists as open and which is a Valkey question, not an HTTP one.
+- **Whether this API should have an `ETag` at all**, and if so what it is derived from and who
+  answers `304`. Decision 3 only stops paying for the one we have; the replacement needs a
+  measurement and the dimension list that decision 5 settles.
 
 ## What this implies, as separate work
 
@@ -611,7 +638,11 @@ own issue once the shape is settled:
 1. Send `public, s-maxage` on the anonymous catalogue, `private, no-store` when authenticated,
    `no-store` on `/health`. The TTLs are `cache_headers` config; the guest/authenticated split
    is a listener, because `AddHeadersProcessor` cannot branch per request.
-2. Honour `If-None-Match` and answer `304`.
+2. Turn the ETag **off**. It is hashed from the fully rendered body and no conditional
+   request is ever honoured, so it is cost with no benefit. What a useful validator would be
+   derived from — and whether the application or the shared cache answers `304` — is a separate
+   decision, and one worth taking after the cache key and the tag emitter exist, since both
+   produce something cheaper to validate against.
 3. Build Caddy with Souin and give it a bounded cache.
 4. Compute the cacheability of a response from the *declared* determinism of its active hooks,
    rather than latching it as they run.
