@@ -93,8 +93,15 @@ jobs:
             # verify the seams against code that is not the code under test, and the build
             # args resolved above would have nothing to apply to. `make ci` gets this from
             # its own `build` step; this workflow does not call make.
+            #
+            # Its own tag, and that completes the isolation COMPOSE_PROJECT_NAME starts.
+            # Docker namespaces containers, networks and volumes by compose project, but
+            # **not images** — a tag is global to the daemon. Building `ajajaj-app:dev`
+            # here would retag the image `ci.yml` pins, so an overlapping PR check would
+            # recreate its app container from the dispatched commit's code and report on
+            # something that is not its own. compose.mariadb.yaml points `image:` here.
             - name: Build the image under test
-              run: docker build --target frankenphp_dev --build-arg USER_ID="$USER_ID" --build-arg GROUP_ID="$GROUP_ID" --build-arg WITH_XDEBUG="$WITH_XDEBUG" -t ajajaj-app:dev .
+              run: docker build --target frankenphp_dev --build-arg USER_ID="$USER_ID" --build-arg GROUP_ID="$GROUP_ID" --build-arg WITH_XDEBUG="$WITH_XDEBUG" -t ajajaj-app:seams .
 
             - name: Start stack
               run: docker compose up -d --wait
@@ -162,15 +169,15 @@ jobs:
               run: docker compose down --volumes --remove-orphans
 
             # config/ is tracked, and "Apply the port's configuration" copied the port's
-            # overrides into it. actions/checkout would reset it next run, but only if the
-            # next job checks out with the default clean:true — and until then anyone
-            # inspecting this persistent runner finds a working tree silently pointed at
-            # another engine.
+            # overrides into it. Restoring it here rather than relying on the next job's
+            # checkout: until that runs, anyone inspecting this persistent runner finds a
+            # working tree silently pointed at another engine.
             #
-            # Both halves are needed: `checkout` restores files the port overwrote, and
-            # `clean -fd` removes ones it *added* — a port shipping its own
-            # config/packages/*.yaml leaves a file `checkout` knows nothing about, which
-            # would then be loaded by every later job on this runner.
+            # Both halves are needed, and the second is the one that is easy to miss.
+            # `checkout` restores files the port *overwrote*; only `clean -fd` removes ones
+            # it *added* — a port shipping its own config/packages/*.yaml leaves a file
+            # `checkout` knows nothing about, which Symfony would then load in every later
+            # job on this runner. Verified against a scratch repository rather than assumed.
             - name: Restore the tracked configuration
               if: always()
               run: |

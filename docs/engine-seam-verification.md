@@ -124,14 +124,19 @@ tick and no information. A run asserts, in order:
 - migrations from **that engine's own set** apply from nothing (`migrations:reset`);
 - `doctrine:schema:validate` passes afterwards — the check that catches mapping drift, and the one
   that is genuinely engine-specific;
-- fixtures load, which exercises both generators for real rather than in isolation;
 - the catalogue endpoints answer and the API contract test passes — **the published contract must
   not vary by engine**, which is the single most important assertion here;
-- and the honest negative: what *fails*, recorded rather than fixed.
+- the honest negative: what *fails*, recorded rather than fixed;
+- and **last**, fixtures load, which exercises both generators for real rather than in isolation.
 
-That last one is a rule, not a caveat. A port that cannot do disjunctive facet counts is information
-about where the seam actually sits; papering over it converts the only useful output of this
-exercise into a green tick.
+Fixtures come last because `tests/bootstrap.php` runs `migrations:reset` on *every* PHPUnit
+invocation, dropping the schema and replaying it. Loaded before the test steps they are destroyed by
+them, and the step then asserts nothing beyond "the command exited 0" — so the position is
+load-bearing rather than a matter of reading order.
+
+The honest negative is a rule, not a caveat. A port that cannot do disjunctive facet counts is
+information about where the seam actually sits; papering over it converts the only useful output of
+this exercise into a green tick.
 
 ## Out of scope
 

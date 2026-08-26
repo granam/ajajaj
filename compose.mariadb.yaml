@@ -11,6 +11,10 @@
 # sized against, and nothing here needs both.
 services:
     app:
+        # Its own tag rather than the shared ajajaj-app:dev. Docker namespaces containers,
+        # networks and volumes by compose project but not images, so reusing that tag would
+        # let this harness overwrite the image a concurrently running PR check is pinned to.
+        image: ajajaj-app:seams
         environment:
             # serverVersion pins the platform DBAL selects. Without it DBAL asks the
             # server and picks a MariaDB platform by reported version, which makes the
@@ -57,10 +61,16 @@ services:
             MARIADB_DATABASE: ${MARIADB_DB:-ajajaj}
             MARIADB_USER: ${MARIADB_USER:-ajajaj}
             MARIADB_PASSWORD: ${MARIADB_PASSWORD:-ajajaj}
-            # Nothing here connects as root — the app uses MARIADB_USER and the
-            # healthcheck runs inside the container — so root gets a password nobody
-            # knows rather than the app user's, which would make the two
+            # Nothing here connects as root: the app uses MARIADB_USER, and the probe
+            # below authenticates as a dedicated `healthcheck` account the entrypoint
+            # provisions with its own /var/lib/mysql/.my-healthcheck.cnf. So root gets a
+            # password nobody knows, rather than the app user's — which would make the two
             # indistinguishable for no benefit.
+            #
+            # Verified rather than reasoned: with this set, root is actively denied inside
+            # the container (ERROR 1045) and the healthcheck still passes. That is worth
+            # knowing before swapping the probe — one using the default client identity,
+            # such as `mysqladmin ping` as root, would start failing here.
             MARIADB_RANDOM_ROOT_PASSWORD: "yes"
         healthcheck:
             # healthcheck.sh ships in the image and is the maintainer's supported probe;
