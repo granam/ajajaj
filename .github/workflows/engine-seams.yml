@@ -38,8 +38,13 @@ on:
 concurrency:
     # Shares one group with every engine, not one per engine: the objection is the runner's
     # single Docker daemon and 4 GB, so two of these at once is exactly what must not
-    # happen. Distinct from ci.yml's group, so this never cancels the check guarding main —
-    # but it does queue behind nothing, so do not fire it while a PR check is running.
+    # happen. Distinct from ci.yml's group, so this never cancels the check guarding main.
+    #
+    # That distinctness is also why COMPOSE_PROJECT_NAME below is not optional. Separate
+    # groups mean a dispatched run and a PR check may overlap by design, and the runner's
+    # own .env pins COMPOSE_PROJECT_NAME=ajajaj-ci for both — so without an override the
+    # two share container names and volumes, and this job's teardown would destroy the
+    # stack of the check guarding main.
     group: engine-seams
     cancel-in-progress: false
 
@@ -51,6 +56,10 @@ jobs:
         env:
             WITH_XDEBUG: 0
             COMPOSE_FILE: compose.yaml:compose.ci.yaml:compose.mariadb.yaml
+            # Overrides the ajajaj-ci the runner's .env sets for every job here. Shell
+            # environment beats the .env file, so this genuinely separates this run's
+            # containers and volumes from the PR check's — see the concurrency note above.
+            COMPOSE_PROJECT_NAME: ajajaj-seams
             # Where the port's migrations land inside the container. var/ is gitignored and
             # already mounted, so nothing new has to be wired to reach them.
             AJAJAJ_MIGRATIONS_DIR: /app/var/port/migrations
@@ -77,6 +86,15 @@ jobs:
             # and report as a failure of whatever it is testing.
             - name: Discard any previous run's stack
               run: docker compose down --volumes --remove-orphans
+
+            # compose.yaml pins `image: ajajaj-app:dev`, so `up` reuses whatever carries
+            # that tag rather than building. On a persistent runner that is the image the
+            # last CI run left behind — a different commit — so without this the job would
+            # verify the seams against code that is not the code under test, and the build
+            # args resolved above would have nothing to apply to. `make ci` gets this from
+            # its own `build` step; this workflow does not call make.
+            - name: Build the image under test
+              run: docker build --target frankenphp_dev --build-arg USER_ID="$USER_ID" --build-arg GROUP_ID="$GROUP_ID" --build-arg WITH_XDEBUG="$WITH_XDEBUG" -t ajajaj-app:dev .
 
             - name: Start stack
               run: docker compose up -d --wait
@@ -106,9 +124,6 @@ jobs:
             - name: Mapping matches the schema
               run: ./bin/sf --env=test doctrine:schema:validate
 
-            - name: Fixtures load, exercising both generators
-              run: ./bin/sf --env=test doctrine:fixtures:load --no-interaction
-
             # The published contract must not vary by engine — the single most important
             # assertion here, which is why these run rather than the whole suite.
             #
@@ -130,6 +145,27 @@ jobs:
               continue-on-error: true
               run: ./bin/php vendor/bin/phpunit
 
+            # Last, and that ordering is load-bearing rather than cosmetic. tests/bootstrap.php
+            # runs `migrations:reset` on every PHPUnit invocation, which drops the schema and
+            # replays it — so fixtures loaded before the test steps are destroyed by them, and
+            # the step would assert nothing beyond "the command exited 0". Running it after the
+            # last PHPUnit invocation is what makes the loaded rows survive to be the result.
+            #
+            # This is the step that exercises both generators for real: every product gets an
+            # id from EntityIdGenerator and a code from CodeGenerator, which on an engine with
+            # neither uuidv7() nor sequences is precisely the pair a port had to replace.
+            - name: Fixtures load, exercising both generators
+              run: ./bin/sf --env=test doctrine:fixtures:load --no-interaction
+
             - name: Tear down
               if: always()
               run: docker compose down --volumes --remove-orphans
+
+            # config/ is tracked, and "Apply the port's configuration" copied the port's
+            # overrides into it.
+            # actions/checkout would reset it next run, but only if the next job checks out
+            # with the default clean:true — and until then anyone inspecting this
+            # persistent runner finds a working tree silently pointed at another engine.
+            - name: Restore the tracked configuration
+              if: always()
+              run: git checkout -- config/

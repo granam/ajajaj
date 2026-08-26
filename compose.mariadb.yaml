@@ -18,6 +18,12 @@ services:
             # the kind of drift this harness exists to expose rather than to suffer.
             DATABASE_URL: mysql://${MARIADB_USER:-ajajaj}:${MARIADB_PASSWORD:-ajajaj}@mariadb:3306/${MARIADB_DB:-ajajaj}?serverVersion=${MARIADB_VERSION:-11.4.0-MariaDB}&charset=utf8mb4
 
+            # A raw container path, not the `%kernel.project_dir%/migrations` spelling
+            # .env.dist uses: config/packages/nextras_migrations.yaml wraps this in
+            # `%env(resolve:...)%`, so a Symfony parameter expression is expanded and an
+            # absolute path passes through untouched. Both work; copying the .env.dist
+            # form into a plain compose file without `resolve:` in mind would not.
+            #
             # The port supplies its own migrations; this only says where they are. The
             # matching `nextras_migrations.driver` is NOT settable from here — the bundle
             # resolves it against a compile-time map, so an env-var placeholder fails
@@ -51,7 +57,11 @@ services:
             MARIADB_DATABASE: ${MARIADB_DB:-ajajaj}
             MARIADB_USER: ${MARIADB_USER:-ajajaj}
             MARIADB_PASSWORD: ${MARIADB_PASSWORD:-ajajaj}
-            MARIADB_ROOT_PASSWORD: ${MARIADB_PASSWORD:-ajajaj}
+            # Nothing here connects as root — the app uses MARIADB_USER and the
+            # healthcheck runs inside the container — so root gets a password nobody
+            # knows rather than the app user's, which would make the two
+            # indistinguishable for no benefit.
+            MARIADB_RANDOM_ROOT_PASSWORD: "yes"
         healthcheck:
             # healthcheck.sh ships in the image and is the maintainer's supported probe;
             # mysqladmin ping answers before the database accepts connections, which lets
