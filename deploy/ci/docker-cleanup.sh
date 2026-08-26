@@ -38,7 +38,11 @@ if pgrep --exact 'Runner.Worker' >/dev/null 2>&1; then
     exit 0
 fi
 
-if docker ps --format '{{.Names}}' | grep --quiet '^ajajaj-ci-'; then
+# Both CI projects: the pull-request check runs as ajajaj-ci, and the manually
+# dispatched engine-seam job as ajajaj-seams (it needs its own project so its teardown
+# cannot reach the PR check's containers and volumes — see .github/workflows/engine-seams.yml).
+# Matching only one of them would leave the other's stack unprotected here.
+if docker ps --format '{{.Names}}' | grep --quiet --extended-regexp '^ajajaj-(ci|seams)-'; then
     echo "a CI stack is up; skipping cleanup until the next timer firing"
     exit 0
 fi
@@ -58,6 +62,8 @@ docker image prune --force
 # not the timing.
 docker container prune --force --filter 'label=com.docker.compose.project=ajajaj-ci'
 docker network prune --force --filter 'label=com.docker.compose.project=ajajaj-ci'
+docker container prune --force --filter 'label=com.docker.compose.project=ajajaj-seams'
+docker network prune --force --filter 'label=com.docker.compose.project=ajajaj-seams'
 
 # CI volumes, likewise label-scoped. The production volumes ajajaj_postgres-data and
 # ajajaj_valkey-data carry the live database and must never match here.
@@ -67,11 +73,17 @@ docker network prune --force --filter 'label=com.docker.compose.project=ajajaj-c
 # the guard `docker volume rm` exits 123 through xargs, `set -e` ends the run, and the
 # deploy-image pruning below never happens — the cleanup would then quietly do nothing
 # on exactly the busy days it is needed.
-docker volume ls --quiet --filter 'label=com.docker.compose.project=ajajaj-ci' \
-    | while read -r volume; do
-        docker volume rm "$volume" >/dev/null 2>&1 \
-            || echo "skipping $volume, still in use"
-    done
+#
+# Both CI projects again, and the seam job's are the ones that would otherwise
+# accumulate: it runs rarely and tears its own volumes down, but a run killed midway
+# leaves them behind with nothing else scoped to remove them.
+for project in ajajaj-ci ajajaj-seams; do
+    docker volume ls --quiet --filter "label=com.docker.compose.project=$project" \
+        | while read -r volume; do
+            docker volume rm "$volume" >/dev/null 2>&1 \
+                || echo "skipping $volume, still in use"
+        done
+done
 
 # Old deploy images, newest first, skipping the ones worth keeping. The currently
 # running image is protected regardless of position: it is read from the live container

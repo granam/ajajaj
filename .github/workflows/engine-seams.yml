@@ -87,14 +87,16 @@ jobs:
             - name: Discard any previous run's stack
               run: docker compose down --volumes --remove-orphans
 
-            # compose.yaml pins `image: ajajaj-app:dev`, so `up` reuses whatever carries
-            # that tag rather than building. On a persistent runner that is the image the
-            # last CI run left behind — a different commit — so without this the job would
-            # verify the seams against code that is not the code under test, and the build
-            # args resolved above would have nothing to apply to. `make ci` gets this from
-            # its own `build` step; this workflow does not call make.
+            # The merged compose set pins `image: ajajaj-app:seams`, so `up` reuses
+            # whatever already carries that tag rather than building. On a persistent
+            # runner that is the image the last *dispatched* run left behind — a different
+            # commit — so without this step the job would verify the seams against code
+            # that is not the code under test, and the build args resolved above would have
+            # nothing to apply to. `make ci` gets this from its own `build` step; this
+            # workflow does not call make. Do not drop it because a tag of our own looks
+            # safe: a stale `:seams` is exactly as wrong as a stale `:dev` would be.
             #
-            # Its own tag, and that completes the isolation COMPOSE_PROJECT_NAME starts.
+            # That the tag is ours completes the isolation COMPOSE_PROJECT_NAME starts.
             # Docker namespaces containers, networks and volumes by compose project, but
             # **not images** — a tag is global to the daemon. Building `ajajaj-app:dev`
             # here would retag the image `ci.yml` pins, so an overlapping PR check would
