@@ -162,10 +162,17 @@ jobs:
               run: docker compose down --volumes --remove-orphans
 
             # config/ is tracked, and "Apply the port's configuration" copied the port's
-            # overrides into it.
-            # actions/checkout would reset it next run, but only if the next job checks out
-            # with the default clean:true — and until then anyone inspecting this
-            # persistent runner finds a working tree silently pointed at another engine.
+            # overrides into it. actions/checkout would reset it next run, but only if the
+            # next job checks out with the default clean:true — and until then anyone
+            # inspecting this persistent runner finds a working tree silently pointed at
+            # another engine.
+            #
+            # Both halves are needed: `checkout` restores files the port overwrote, and
+            # `clean -fd` removes ones it *added* — a port shipping its own
+            # config/packages/*.yaml leaves a file `checkout` knows nothing about, which
+            # would then be loaded by every later job on this runner.
             - name: Restore the tracked configuration
               if: always()
-              run: git checkout -- config/
+              run: |
+                  git checkout -- config/
+                  git clean -fd config/
