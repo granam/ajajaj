@@ -100,6 +100,7 @@ evidence, and the evidence is cited there.
 | Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
 | Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
 | Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
+| The anonymous catalogue is **shared-cacheable**; the key is resolver dimensions | [docs/http-caching.md](docs/http-caching.md) |
 
 ## Symfony: LTS only
 
