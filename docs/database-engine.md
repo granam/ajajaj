@@ -41,7 +41,16 @@ portability buys less than it appears to.
 
 ## What a port actually has to supply
 
-Three things, and nothing else. This list is the promise.
+Three things — plus, on an engine the migration runner does not already drive, a fourth. This
+list is the promise.
+
+**The fourth was found by checking rather than by reading, and it is why the count is not simply
+three.** `Nextras\Migrations` ships exactly two drivers, `MySqlDriver` and `PgSqlDriver`, and the
+bundle resolves `nextras_migrations.driver` against a compile-time map holding only `mysql` and
+`pgsql`. That driver is not about your migrations — it is how the runner creates and locks **its
+own bookkeeping table** — so an engine outside that map needs an `IDriver` implementation before a
+single migration of yours can run. MySQL and MariaDB are inside it and need nothing; SQL Server and
+SQLite are not. See [engine-seam-verification.md](engine-seam-verification.md).
 
 ### 1. Its own migration set
 
@@ -147,6 +156,17 @@ the codes come from sequences: an engine without them has no orphan sequence for
 
 The interesting part is not the wiring but the guarantee, above — whatever replaces `nextval`
 has to say what it does about two concurrent creates.
+
+### 4. A migration-runner driver, but only off the beaten map
+
+Nothing to do on MySQL or MariaDB: `nextras_migrations.driver: mysql` is already in the map, and the
+port changes that one line as described above.
+
+On SQL Server or SQLite there is no driver to name. A port there implements
+`Nextras\Migrations\IDriver` — `setupConnection`, `emptyDatabase`, the transaction and lock
+methods, and the bookkeeping-table queries — and registers it, or replaces the migration runner
+altogether. Worth knowing before costing such a port: it is a materially larger piece of work than
+the two generators above, which are one method each.
 
 ## Everything else is already clean, and was checked
 

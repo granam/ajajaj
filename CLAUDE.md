@@ -88,6 +88,7 @@ evidence, and the evidence is cited there.
 | Scope belongs to the **role assignment**, not the permission | [docs/auth.md](docs/auth.md) |
 | A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
 | PostgreSQL is the committed engine; every place it binds is a seam | [docs/database-engine.md](docs/database-engine.md) |
+| Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
 
 ## Symfony: LTS only
 

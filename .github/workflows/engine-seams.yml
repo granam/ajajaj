@@ -1,0 +1,135 @@
+# Verifies the engine seams against a second database — see docs/engine-seam-verification.md.
+#
+# Manually triggered, and deliberately not part of the pull-request check. The runner is a
+# self-hosted 4 GB vpsFree guest that also hosts this project's deployed stage stack, with
+# one Docker daemon and one set of container names; a matrix across engines on every PR is
+# the thing that constraint rules out. A schedule was rejected too: a periodic run on a
+# strained shared box produces red builds nobody asked for at times nobody is watching, and
+# an unowned red build gets ignored. Triggering by hand keeps a run attached to whoever
+# wanted the answer.
+#
+# This runs a *port*, which lives outside this repository — the core ships the harness and
+# no implementation of its own seams, because an in-tree implementation could reach past
+# them and would prove nothing. Point `port-repository` at one.
+name: Engine seams
+
+on:
+    workflow_dispatch:
+        inputs:
+            engine:
+                description: Engine to verify the seams against
+                type: choice
+                default: mariadb
+                options:
+                    # Only MariaDB today, and the list is short on purpose. It has neither
+                    # sequences nor UUIDv7, so it exercises both generator seams properly,
+                    # and nextras already ships the migration-runner driver it needs.
+                    # SQL Server and SQLite have no such driver, so a port there implements
+                    # IDriver before a single migration runs; SQLite is out entirely (no
+                    # concurrent writers, which is the premise both generators rest on).
+                    - mariadb
+            port-repository:
+                description: 'Repository supplying the port (owner/name), e.g. granam/ajajaj-mariadb-port'
+                required: true
+            port-ref:
+                description: Branch, tag or SHA of the port to check out
+                default: main
+
+concurrency:
+    # Shares one group with every engine, not one per engine: the objection is the runner's
+    # single Docker daemon and 4 GB, so two of these at once is exactly what must not
+    # happen. Distinct from ci.yml's group, so this never cancels the check guarding main —
+    # but it does queue behind nothing, so do not fire it while a PR check is running.
+    group: engine-seams
+    cancel-in-progress: false
+
+jobs:
+    verify:
+        name: ${{ inputs.engine }}
+        runs-on: [self-hosted, linux, docker]
+        timeout-minutes: 30
+        env:
+            WITH_XDEBUG: 0
+            COMPOSE_FILE: compose.yaml:compose.ci.yaml:compose.mariadb.yaml
+            # Where the port's migrations land inside the container. var/ is gitignored and
+            # already mounted, so nothing new has to be wired to reach them.
+            AJAJAJ_MIGRATIONS_DIR: /app/var/port/migrations
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Check out the port
+              uses: actions/checkout@v6
+              with:
+                  repository: ${{ inputs.port-repository }}
+                  ref: ${{ inputs.port-ref }}
+                  path: var/port
+
+            - name: Resolve build user
+              run: |
+                  echo "USER_ID=$(id -u)" >> "$GITHUB_ENV"
+                  echo "GROUP_ID=$(id -g)" >> "$GITHUB_ENV"
+
+            - name: Prepare var/
+              run: mkdir -p var/cache var/log var/tmp
+
+            # A persistent runner keeps containers and volumes between runs, and a run
+            # interrupted midway leaves a half-migrated database the next run would inherit
+            # and report as a failure of whatever it is testing.
+            - name: Discard any previous run's stack
+              run: docker compose down --volumes --remove-orphans
+
+            - name: Start stack
+              run: docker compose up -d --wait
+
+            - name: Install dependencies
+              run: ./bin/composer install --no-interaction --no-progress
+
+            # The port supplies the config override the env var cannot: nextras resolves
+            # `driver` against a compile-time map, so pointing AJAJAJ_MIGRATIONS_DIR at a
+            # MySQL set while the driver stays on pgsql fails on the runner's own
+            # bookkeeping table before reaching a migration. The two must move together.
+            - name: Apply the port's configuration
+              run: |
+                  if [ ! -d var/port/config ]; then
+                      echo "::error::The port must supply config/ overriding at least nextras_migrations.driver."
+                      exit 1
+                  fi
+                  cp -r var/port/config/. config/
+
+            # Each step below is one of the assertions docs/engine-seam-verification.md
+            # names. They are separate steps rather than one `make` target so a failure
+            # says which assertion failed — the point of the exercise is which seam gave
+            # way, not a red tick.
+            - name: Migrations apply from nothing
+              run: ./bin/sf --env=test doctrine:database:create --if-not-exists && ./bin/sf --env=test migrations:reset --no-interaction
+
+            - name: Mapping matches the schema
+              run: ./bin/sf --env=test doctrine:schema:validate
+
+            - name: Fixtures load, exercising both generators
+              run: ./bin/sf --env=test doctrine:fixtures:load --no-interaction
+
+            # The published contract must not vary by engine — the single most important
+            # assertion here, which is why these run rather than the whole suite.
+            #
+            # Both paths, because they answer different halves of it: tests/Api covers the
+            # vocabulary every route shares (negotiation, problem shape), while
+            # tests/Catalogue/Api holds ApiMatchesDocumentationTest, which fetches
+            # /docs.json from the running API and validates real responses against it field
+            # by field. The second is the one that would catch an engine rendering a value
+            # differently, so naming only tests/Api would miss the assertion this step is
+            # named for.
+            - name: The published contract is unchanged
+              run: ./bin/php vendor/bin/phpunit tests/Api tests/Catalogue/Api
+
+            # Recorded rather than fixed. A port that cannot do something is information
+            # about where the seam actually sits; papering over it turns the only useful
+            # output of this exercise into a green tick. So the full suite runs for its
+            # report and does not decide the job.
+            - name: Everything else, recorded not enforced
+              continue-on-error: true
+              run: ./bin/php vendor/bin/phpunit
+
+            - name: Tear down
+              if: always()
+              run: docker compose down --volumes --remove-orphans

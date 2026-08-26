@@ -1,0 +1,72 @@
+# The MariaDB half of the engine-seam harness — see docs/engine-seam-verification.md.
+#
+# This file is a *harness*, not support. It gives a port somewhere to point; it carries no
+# implementation of the seams, because an implementation living in this repository could
+# reach past them to compensate and would therefore prove nothing about whether they are
+# sufficient. The generators, the migration set and the fixtures come from outside.
+#
+# Composed on top of compose.yaml and compose.ci.yaml, in that order, so it inherits the
+# memory caps that keep this runner's OOM killer deterministic. It replaces the database
+# rather than adding one: two engines up at once would not fit the budget those caps are
+# sized against, and nothing here needs both.
+services:
+    app:
+        environment:
+            # serverVersion pins the platform DBAL selects. Without it DBAL asks the
+            # server and picks a MariaDB platform by reported version, which makes the
+            # generated schema depend on whichever image tag the runner last pulled —
+            # the kind of drift this harness exists to expose rather than to suffer.
+            DATABASE_URL: mysql://${MARIADB_USER:-ajajaj}:${MARIADB_PASSWORD:-ajajaj}@mariadb:3306/${MARIADB_DB:-ajajaj}?serverVersion=${MARIADB_VERSION:-11.4.0-MariaDB}&charset=utf8mb4
+
+            # The port supplies its own migrations; this only says where they are. The
+            # matching `nextras_migrations.driver` is NOT settable from here — the bundle
+            # resolves it against a compile-time map, so an env-var placeholder fails
+            # container compilation outright. A port overrides that one config line, and
+            # both must move together or the runner builds its own bookkeeping table in
+            # the wrong dialect. See docs/database-engine.md.
+            AJAJAJ_MIGRATIONS_DIR: ${AJAJAJ_MIGRATIONS_DIR:-/app/var/port/migrations}
+        depends_on:
+            mariadb:
+                condition: service_healthy
+            postgres: !reset null
+
+    # Removed rather than left idle: `!reset` on depends_on above stops the app waiting
+    # for it, and `replicas: 0` stops compose starting it at all, so its 256 MB stays
+    # available to the engine actually under test.
+    postgres:
+        deploy:
+            replicas: 0
+
+    mariadb:
+        # 11.4 is the current LTS line, which is what a third party would most plausibly
+        # arrive with. MariaDB rather than MySQL because it is the engine with neither
+        # sequences nor UUIDv7 and a nextras driver that already exists — the one target
+        # where both generator seams are genuinely exercised and nothing else is missing.
+        image: mariadb:11.4
+        restart: unless-stopped
+        # Same trade as the Postgres service: this database is disposable harness state,
+        # so durability is given up for speed.
+        command: --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --skip-innodb-adaptive-hash-index
+        environment:
+            MARIADB_DATABASE: ${MARIADB_DB:-ajajaj}
+            MARIADB_USER: ${MARIADB_USER:-ajajaj}
+            MARIADB_PASSWORD: ${MARIADB_PASSWORD:-ajajaj}
+            MARIADB_ROOT_PASSWORD: ${MARIADB_PASSWORD:-ajajaj}
+        healthcheck:
+            # healthcheck.sh ships in the image and is the maintainer's supported probe;
+            # mysqladmin ping answers before the database accepts connections, which lets
+            # the app start against a server that is not ready and fail as a connection
+            # error inside a migration instead of here.
+            test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+        # Matches the Postgres cap in compose.ci.yaml. Re-measure with `docker stats`
+        # before changing it — the caps in that file total close to what this box has.
+        mem_limit: 256m
+        volumes:
+            - mariadb-data:/var/lib/mysql
+
+
+volumes:
+    mariadb-data: ~
