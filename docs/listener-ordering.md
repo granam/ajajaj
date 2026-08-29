@@ -1,7 +1,9 @@
 # Listener ordering
 
 Applies to both mechanisms in [pipeline-hooks.md](pipeline-hooks.md): the four pipeline stages, and
-notification-event listeners when those arrive.
+notification-event listeners when those arrive — **and to service decoration**, which is ordered by
+the same names through the same sort. See "Service decoration" below; the rule is not listener-only,
+and reading it that way is what let `decoration_priority` back in once already.
 
 ## The problem with numeric priority
 
@@ -71,6 +73,53 @@ The deleted-listener case deserves care. If `core.criteria_defaults` is removed 
 declares `after` it, failing the build is right for internal plugins — it surfaces immediately.
 Whether that stays right if third-party plugins ever return is a question for that decision, not
 this one.
+
+## Service decoration
+
+Symfony orders decorators of one service by `decoration_priority`, which is the integer this
+document rejects, arrived at from the other direction: nobody chose it, it is simply what the
+framework offers. So decorators declare position the same way listeners do, and
+`OrderedDecoratorPass` emits the numbers.
+
+```yaml
+ajajaj.api.declared_parameter_open_api_factory:
+    decorates: api_platform.openapi.factory
+    tags:
+        - { name: ajajaj.ordered_decorator, decorator: declared_parameters, after: [problem_schema] }
+```
+
+`decorator` is the stable name, deliberately not the service id — an id is a deployment detail a
+shop may re-point, while the name is what another decorator's constraint says. `after` and `before`
+mean what they mean for hooks: **call order**. `after: problem_schema` says this decorator's work
+happens after that one's, so it is the *outer* one and sees the other's result.
+
+Three things are worth knowing before touching this.
+
+**The numbers run opposite to the reading most people arrive at.** Symfony wraps the *highest*
+`decoration_priority` first, which makes it the *innermost* — so the outer decorator gets the lower
+number. Nothing in the option's name says which end is which, and an inverted implementation looks
+entirely correct. It is pinned by a test that compiles a real chain and asserts the resulting call
+order, not by one that asserts the integers.
+
+**An unknown target fails the build here, where the pipeline ignores it.** For hooks an absent name
+is an uninstalled plugin, which is a normal configuration; for decorators there is no such case,
+because every decorator of one service is compiled into one container. A name nothing declares is
+therefore a typo, and ignoring it would restore precisely the silent arbitrary order this replaces.
+`UnknownTarget` is the enum that makes each caller say which it means, so neither inherits the
+other's answer by accident.
+
+**Getting it wrong costs more here than for listeners.** A listener ordered wrongly usually still
+runs. A decorator ordered wrongly can silently *discard* another's work, because each one rebuilds
+and returns the object it was handed — the symptom being a missing member in a generated document,
+which nothing fails on unless someone thought to assert it. That is what happened when a second
+decorator of `api_platform.openapi.factory` arrived: neither declared a priority, so Symfony broke
+the tie by definition order within one YAML file, and moving a block would have dropped whatever
+the outer one had added.
+
+The sort itself is shared. `Ajajaj\Ordering\RelativeOrderResolver` orders anything implementing
+`RelativelyOrdered`, and both `HookOrderResolver` and the decorator pass adapt onto it — a second
+topological sort would be a second place to get the cycle detection below wrong.
+
 
 ## Anchors
 

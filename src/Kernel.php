@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj;
 
 use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
+use Ajajaj\Ordering\OrderedDecoratorPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
@@ -46,5 +47,11 @@ class Kernel extends BaseKernel
     protected function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new QueryParameterRegistryPass());
+
+        // The default TYPE_BEFORE_OPTIMIZATION is what makes this work: Symfony resolves
+        // decoration in DecoratorServicePass, which runs in the *optimization* stage and
+        // consumes the priorities written here. Emitting them any later would set a number on
+        // a definition whose decoration had already been resolved — no error, and no effect.
+        $container->addCompilerPass(new OrderedDecoratorPass());
     }
 }

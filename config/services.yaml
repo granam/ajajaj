@@ -110,15 +110,16 @@ services:
     # returned, so API Platform has no class to reflect and would otherwise publish 400 and
     # 406 with no schema at all.
     #
-    # decoration_priority is stated on every decorator of this service rather than left to
-    # definition order, which is what Symfony falls back on. Both this and the declared-
+    # Its position is declared, not numbered: `decorator` is the stable name other decorators
+    # order themselves against, and OrderedDecoratorPass turns the constraints into the
+    # integers Symfony sorts by. Ordering matters here because both this and the declared-
     # parameter factory rebuild each PathItem from the one they were handed, so a reordering
-    # — moving a block, or splitting one into a file loaded earlier — would drop whatever the
-    # outer one had added, and /docs would quietly stop describing it.
+    # would drop whatever the outer one had added and /docs would quietly stop describing it.
     ajajaj.api.problem_schema_open_api_factory:
         class: Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory
         decorates: api_platform.openapi.factory
-        decoration_priority: 10
+        tags:
+            - { name: ajajaj.ordered_decorator, decorator: problem_schema }
         arguments:
             $decorated: '@.inner'
             $problemTypeDocumentation: !tagged_iterator ajajaj.api.problem_type_documentation
@@ -215,8 +216,11 @@ services:
     ajajaj.api.declared_parameter_open_api_factory:
         class: Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory
         decorates: api_platform.openapi.factory
-        # Lower than the problem-schema factory, so this runs inside it. See the note there.
-        decoration_priority: 5
+        tags:
+            # `after` is call order, the same sentence PipelineHook's after/before make: this
+            # factory's work happens after the problem-schema factory's, so it appends its
+            # parameters to a document that already carries the error schemas.
+            - { name: ajajaj.ordered_decorator, decorator: declared_parameters, after: [problem_schema] }
         arguments:
             $decorated: '@.inner'
     Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory:

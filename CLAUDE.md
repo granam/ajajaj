@@ -67,7 +67,7 @@ evidence, and the evidence is cited there.
 | Facet value = canonical code **+ separate translatable label** | [docs/core-code-study.md](docs/core-code-study.md) |
 | Disjunctive facet counts are a **contract**, not an option | [docs/data-sources.md](docs/data-sources.md) |
 | No Doctrine types anywhere in the pipeline, including Build | [docs/data-sources.md](docs/data-sources.md) |
-| Listener order is **relative** (`after`/`before`), never numeric priority | [docs/listener-ordering.md](docs/listener-ordering.md) |
+| Listener **and decorator** order is relative (`after`/`before`), never numeric priority | [docs/listener-ordering.md](docs/listener-ordering.md) |
 | Compile the whole listener graph; gate activation at runtime | [docs/determinism-and-activation.md](docs/determinism-and-activation.md) |
 | Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
