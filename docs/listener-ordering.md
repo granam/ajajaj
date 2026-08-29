@@ -174,9 +174,21 @@ Three rules follow from an anchor being a fixed point rather than a graph member
 
 - **An anchor is a ceiling, not a member.** It is stripped before the sort — left in, it would be
   refused as a name nothing declares — and read separately to decide where the block sits.
-- **`before: <anchor>` is refused.** The mechanism can push our block below a vendor listener and
-  not above it; raising ours would need a floor as well. Refused rather than ignored, because an
-  ignored constraint leaves its author believing an ordering holds that nothing enforces.
+- **Both directions work, and neither is harder than the other.** `after: X` bounds the block from
+  above and `before: Y` from below; one bound leaves the opposite direction open, so the block can
+  be any size either way. This was refused for a while on the reasoning that raising a block needed
+  a floor *and* a ceiling — it needs only the floor, exactly as lowering one needs only the ceiling.
+
+  Only a **two-sided** constraint has finite room: a block named between two vendor listeners gets
+  the integers between them, and nothing else. That is refused when it genuinely does not fit,
+  naming both anchors — but the budget is the gap between two adjacent vendor priorities, so it
+  takes an implausible number of listeners to exhaust. `after: router` plus `before: locale` gives
+  15 usable integers, which is seven listeners at the current step.
+
+  A pair the *wrong way round* — after the later listener and before the earlier one — is refused
+  separately, and says so. It cannot hold at any block size, so reporting it as a crowding problem
+  would send its author looking for a block that is too big when a single listener fails just as
+  hard.
 - **An anchored block hangs downwards from its ceiling; an unanchored one hangs upwards from
   `0`.** The two cases pull in opposite directions, and both arrangements were shipped wrong once
   — which is why they are written down rather than left to be re-derived.
@@ -190,6 +202,9 @@ Three rules follow from an anchor being a fixed point rather than a graph member
   Unanchored, the *tail* lands on `0`, where an undeclared listener would have sat. Numbering from
   the head instead pushes the block under every vendor listener that also defaulted; an earlier
   revision emitted `-2`/`-4` and moved Symfony's own exception logger ahead of both of ours.
+
+  Floored, the *tail* has to clear the floor, so the head rises with the block's size — the mirror
+  of the anchored case.
 
   Both mistakes are invisible in the relative order of our own listeners, and the anchored one is
   invisible entirely while only a single listener is anchored — which is the situation today.

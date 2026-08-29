@@ -29,6 +29,33 @@ final class OrderedListenerPassTest extends TestCase
     }
 
     /**
+     * A chain of listeners, each after the previous, all squeezed between the two kernel.request
+     * anchors — the only shape with a finite budget.
+     */
+    private function addChainBetweenAnchors(ContainerBuilder $container, int $count): void
+    {
+        $previous = null;
+
+        for ($index = 0; $index < $count; $index++) {
+            $name = 'listener_' . $index;
+            $after = ['router'];
+
+            if ($previous !== null) {
+                $after[] = $previous;
+            }
+
+            $this->addListener($container, $name, [
+                'listener' => $name,
+                'event' => 'kernel.request',
+                'after' => $after,
+                'before' => ['locale'],
+            ]);
+
+            $previous = $name;
+        }
+    }
+
+    /**
      * @return list<array{id: string, priority: int}>
      */
     private function dispatchOrder(ContainerBuilder $container, string $event): array
@@ -253,12 +280,13 @@ final class OrderedListenerPassTest extends TestCase
     }
 
     /**
-     * The ceiling can only push our block below a vendor listener, so a constraint asking to
-     * run above one cannot be honoured. Refused rather than dropped: an ignored constraint
-     * leaves its author believing an ordering holds that nothing enforces.
+     * A `before` anchor is the mirror of an `after` one and no harder: one bound leaves the
+     * opposite direction open, so the block can be any size. This was refused for a while on
+     * the reasoning that raising a block needed a floor *and* a ceiling — it needs only the
+     * floor, exactly as lowering one needs only the ceiling.
      */
     #[Test]
-    public function ordering_before_an_anchor_fails_the_build(): void
+    public function ordering_before_an_anchor_puts_the_block_above_it(): void
     {
         $container = new ContainerBuilder();
         $this->addListener($container, 'early', [
@@ -267,8 +295,141 @@ final class OrderedListenerPassTest extends TestCase
             'before' => ['router'],
         ]);
 
+        new OrderedListenerPass()->process($container);
+
+        self::assertSame(
+            [['id' => 'early', 'priority' => 34]],
+            $this->dispatchOrder($container, 'kernel.request'),
+        );
+    }
+
+    /**
+     * The *last* member has to clear the floor, so the head rises with the block's size —
+     * the mirror of an anchored block descending from its ceiling.
+     */
+    #[Test]
+    public function every_listener_of_a_floored_block_stays_above_the_anchor(): void
+    {
+        $container = new ContainerBuilder();
+        $this->addListener($container, 'first', [
+            'listener' => 'first',
+            'event' => 'kernel.request',
+            'before' => ['router', 'second'],
+        ]);
+        $this->addListener($container, 'second', [
+            'listener' => 'second',
+            'event' => 'kernel.request',
+            'before' => ['router', 'third'],
+        ]);
+        $this->addListener($container, 'third', [
+            'listener' => 'third',
+            'event' => 'kernel.request',
+            'before' => ['router'],
+        ]);
+
+        new OrderedListenerPass()->process($container);
+
+        $ordered = $this->dispatchOrder($container, 'kernel.request');
+        self::assertSame(['first', 'second', 'third'], \array_column($ordered, 'id'));
+
+        foreach ($ordered as $listener) {
+            self::assertGreaterThan(
+                32,
+                $listener['priority'],
+                \sprintf('"%s" was placed at or below the router it declared it runs before.', $listener['id']),
+            );
+        }
+    }
+
+    /**
+     * The only case with finite room, and the reason the pass computes both bounds rather than
+     * one: a block named between two vendor listeners has exactly the integers between them.
+     * Here that is 17..31, and the block takes the top of it.
+     */
+    #[Test]
+    public function a_block_between_two_anchors_sits_between_them(): void
+    {
+        $container = new ContainerBuilder();
+        $this->addListener($container, 'between', [
+            'listener' => 'between',
+            'event' => 'kernel.request',
+            'after' => ['router'],
+            'before' => ['locale'],
+        ]);
+
+        new OrderedListenerPass()->process($container);
+
+        // Under the router at 32, over the locale listener at 16.
+        self::assertSame(
+            [['id' => 'between', 'priority' => 30]],
+            $this->dispatchOrder($container, 'kernel.request'),
+        );
+    }
+
+    /**
+     * The accepting side of the same boundary, which is what makes the pair pin it.
+     *
+     * Without this, a guard tightened by one step would still pass every other test in the file:
+     * the refusal below keeps refusing, and the single-listener case above sits at the top of the
+     * range where nothing is tight. Seven is the most that fits between 16 and 32.
+     */
+    #[Test]
+    public function a_block_that_exactly_fills_the_gap_between_two_anchors_is_accepted(): void
+    {
+        $container = new ContainerBuilder();
+        $this->addChainBetweenAnchors($container, 7);
+
+        new OrderedListenerPass()->process($container);
+
+        $ordered = $this->dispatchOrder($container, 'kernel.request');
+
+        self::assertCount(7, $ordered);
+        self::assertSame([30, 28, 26, 24, 22, 20, 18], \array_column($ordered, 'priority'));
+
+        foreach ($ordered as $listener) {
+            self::assertGreaterThan(16, $listener['priority']);
+            self::assertLessThan(32, $listener['priority']);
+        }
+    }
+
+    /**
+     * Two anchors that cross cannot both hold at any block size, so this is not the crowding
+     * failure below and must not be reported as one — "order some against each other" and
+     * "anchor them to a wider pair" are useless advice for a pair that contradicts itself.
+     */
+    #[Test]
+    public function two_anchors_the_wrong_way_round_fail_the_build_as_a_contradiction(): void
+    {
+        $container = new ContainerBuilder();
+        $this->addListener($container, 'impossible', [
+            'listener' => 'impossible',
+            'event' => 'kernel.request',
+            'after' => ['locale'],
+            'before' => ['router'],
+        ]);
+
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/not above it/');
+        $this->expectExceptionMessageMatches('/the wrong way round/');
+
+        new OrderedListenerPass()->process($container);
+    }
+
+    /**
+     * Refused rather than emitted anyway, which would silently push members through one of the
+     * anchors they named. Adjacent vendor priorities are the whole budget, so this is the one
+     * shape the mechanism genuinely cannot satisfy — and it takes an implausible number of
+     * listeners to reach, which is why the message says how to get out of it.
+     */
+    #[Test]
+    public function a_block_too_large_for_the_gap_between_two_anchors_fails_the_build(): void
+    {
+        $container = new ContainerBuilder();
+
+        // 16 and 32 leave 15 usable integers, so 8 listeners at a step of 2 cannot fit.
+        $this->addChainBetweenAnchors($container, 8);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/anchored between priority 16 and 32/');
 
         new OrderedListenerPass()->process($container);
     }

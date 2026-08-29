@@ -50,9 +50,9 @@ final readonly class OrderedListener implements RelativelyOrdered
      * The same listener with anchor names dropped from its constraints.
      *
      * An anchor names a listener outside the graph being sorted — one we do not own and
-     * cannot reorder — so it constrains the *numbers* rather than the sequence. The sort must
-     * not see it, or it refuses a name nothing in the graph declares; the pass reads the
-     * anchors separately, off the original.
+     * cannot reorder — so it bounds the *numbers* rather than taking a place in the sequence.
+     * The sort must not see it, or it refuses a name nothing in the graph declares; the pass
+     * reads the anchors separately, off the original.
      */
     public function withoutAnchors(): self
     {

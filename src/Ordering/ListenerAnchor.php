@@ -33,10 +33,18 @@ enum ListenerAnchor: string
      */
     case Router = 'router';
 
+    /**
+     * Symfony's LocaleListener, which sets the request locale from `_locale`. It runs *after*
+     * the router, so anything that must see a locale already resolved sits below it — and
+     * anything that must influence what it reads sits above.
+     */
+    case Locale = 'locale';
+
     public function priority(): int
     {
         return match ($this) {
             self::Router => 32,
+            self::Locale => 16,
         };
     }
 
@@ -48,13 +56,14 @@ enum ListenerAnchor: string
     {
         return match ($this) {
             self::Router => 'Symfony\Component\HttpKernel\EventListener\RouterListener::onKernelRequest',
+            self::Locale => 'Symfony\Component\HttpKernel\EventListener\LocaleListener::onKernelRequest',
         };
     }
 
     public function event(): string
     {
         return match ($this) {
-            self::Router => 'kernel.request',
+            self::Router, self::Locale => 'kernel.request',
         };
     }
 }

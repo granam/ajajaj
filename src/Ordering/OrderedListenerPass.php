@@ -87,31 +87,15 @@ final class OrderedListenerPass implements CompilerPassInterface
         );
 
         // Anchors are stripped before resolving: they name listeners that are not in this
-        // graph — we do not own them and cannot move them — so they are a *ceiling* on the
-        // numbers, handled below, not a member the sort could place. Left in, every one would
-        // be refused as an unknown target.
+        // graph — we do not own them and cannot move them — so they bound the numbers rather
+        // than taking a place in the sequence. Left in, every one would be refused as an
+        // unknown target.
         $ordered = $resolver->order(\array_map(
             static fn(OrderedListener $listener): OrderedListener => $listener->withoutAnchors(),
             $listeners,
         ));
 
-        // Highest priority runs first, so the head of the resolved list — which runs first —
-        // takes the highest number and they descend from there.
-        //
-        // Where the block sits depends on whether an anchor constrains it, and the two cases
-        // pull in opposite directions:
-        //
-        //  - anchored, so the *head* starts just below the anchor and the block descends from
-        //    there. Growing the block must not push its head up through the listener every
-        //    member declared it runs after — which is what starting from the tail would do,
-        //    silently, as soon as a second listener joined the block;
-        //  - unanchored, so the *tail* lands on 0, where an undeclared listener would have sat.
-        //    Starting from the head would push the block below every vendor listener that also
-        //    defaulted; an earlier revision did exactly that and moved Symfony's own exception
-        //    logger ahead of both of ours.
-        $anchorCeiling = $this->ceilingFor($event, $listeners);
-
-        $priority = $anchorCeiling ?? (\count($ordered) - 1) * self::STEP;
+        $priority = $this->headPriorityFor($event, $listeners, \count($ordered));
 
         foreach ($ordered as $listener) {
             \assert($listener instanceof OrderedListener);
@@ -129,44 +113,91 @@ final class OrderedListenerPass implements CompilerPassInterface
     }
 
     /**
-     * The priority the highest-ranking listener takes, when an anchor constrains the block —
-     * or null when none does.
+     * The priority the first-running listener takes, from which the block descends.
      *
-     * An anchor names a vendor listener that some of ours must follow, so the whole block goes
-     * underneath the lowest such anchor. Blunter than placing each listener in its own window
-     * — a listener with no anchor constraint is pushed down too — and deliberately so: the
-     * alternative is a partitioning that silently reorders our listeners relative to each
-     * other when an anchor is added, which is the failure this pass exists to prevent. Their
-     * order among themselves comes from their own constraints, and nothing here disturbs it.
+     * Anchors bound the block from either side, and neither side is harder than the other —
+     * one bound leaves the opposite direction open, so the block can be any size. Only a
+     * *two-sided* constraint has finite room, and then only because the two vendor listeners
+     * are adjacent integers apart.
+     *
+     *  - `after: X` puts a ceiling under X, and the block descends from just below it. It must
+     *    descend rather than build upwards from its tail, or growing the block pushes its head
+     *    through the very listener every member declared it runs after — at two members the
+     *    head ties X's own priority, and Symfony breaks a tie by registration order, so the
+     *    symptom is nondeterminism rather than a visibly wrong order.
+     *  - `before: Y` puts a floor above Y, and the head sits high enough that the *last*
+     *    member still clears it.
+     *  - Neither: the tail lands on 0, where an undeclared listener would have sat. Starting
+     *    from the head instead pushes the block below every vendor listener that also
+     *    defaulted; an earlier revision did that and moved Symfony's own exception logger
+     *    ahead of both of ours.
      *
      * @param list<OrderedListener> $listeners
      */
-    private function ceilingFor(string $event, array $listeners): ?int
+    private function headPriorityFor(string $event, array $listeners, int $count): int
     {
-        $ceiling = null;
+        $ceiling = $this->boundFrom($event, $listeners, 'after');
+        $floor = $this->boundFrom($event, $listeners, 'before');
+
+        // Distance from the tail to the head, which is what both bounds have to accommodate.
+        $span = ($count - 1) * self::STEP;
+
+        // Above the floor by a full step, so the lowest-ranked member still outranks it.
+        $lowestHead = $floor === null ? null : $floor + self::STEP + $span;
+
+        // Below the ceiling by a full step, so the highest-ranked member sits under it.
+        $highestHead = $ceiling === null ? null : $ceiling - self::STEP;
+
+        // Two anchors that cross leave no room at any size, so it is not a crowding problem and
+        // must not be reported as one: "order some against each other" and "anchor them to a
+        // wider pair" are both useless advice for a pair that contradicts itself, and would send
+        // the reader looking for a block that is too big when a single listener fails just as
+        // hard.
+        if ($floor !== null && $ceiling !== null && $floor >= $ceiling) {
+            throw new \LogicException(\sprintf(
+                'Listeners on "%s" are ordered after a listener at priority %d and before one at '
+                . 'priority %d, which cannot both hold — the first runs later than the second. '
+                . 'One of the two anchors is the wrong way round.',
+                $event,
+                $floor,
+                $ceiling,
+            ));
+        }
+
+        if ($lowestHead !== null && $highestHead !== null && $lowestHead > $highestHead) {
+            throw new \LogicException(\sprintf(
+                'Listeners on "%s" are anchored between priority %d and %d, which leaves room '
+                . 'for fewer than the %d declared there. Order some of them against each other '
+                . 'rather than against both anchors, or anchor them to a wider pair.',
+                $event,
+                $floor,
+                $ceiling,
+                $count,
+            ));
+        }
+
+        // A ceiling wins where both apply, because it is the bound that fails silently: too low
+        // and the block merely sits further down among listeners that do not care, while too
+        // high puts it through the listener it declared it runs after.
+        return $highestHead ?? $lowestHead ?? $span;
+    }
+
+    /**
+     * The tightest anchor priority constraining this block from one side, or null if none does.
+     *
+     * `after` anchors give a ceiling and take the lowest, `before` anchors give a floor and
+     * take the highest — in both cases the bound that satisfies every one of them.
+     *
+     * @param list<OrderedListener> $listeners
+     */
+    private function boundFrom(string $event, array $listeners, string $constraint): ?int
+    {
+        $bound = null;
 
         foreach ($listeners as $listener) {
-            // `before: <anchor>` is refused rather than dropped. The ceiling mechanism can only
-            // push our block *below* a vendor listener, so a constraint asking to run above one
-            // cannot be honoured — and silently ignoring it would leave the author believing an
-            // ordering holds that nothing enforces, which is the failure this pass exists to
-            // prevent. Raising ours above a vendor listener needs a floor as well as a ceiling;
-            // no case in this project wants one, so it is refused rather than guessed at.
-            foreach ($listener->before() as $target) {
-                $anchor = ListenerAnchor::tryFrom($target);
+            $targets = $constraint === 'after' ? $listener->after() : $listener->before();
 
-                if ($anchor !== null) {
-                    throw new \LogicException(\sprintf(
-                        'The service "%s" declares "before: %s", and that anchor names a listener '
-                        . 'this project does not own. Anchors can only place ours below a vendor '
-                        . 'listener, not above it.',
-                        $listener->serviceId,
-                        $anchor->value,
-                    ));
-                }
-            }
-
-            foreach ($listener->after() as $target) {
+            foreach ($targets as $target) {
                 $anchor = ListenerAnchor::tryFrom($target);
 
                 if ($anchor === null) {
@@ -175,24 +206,26 @@ final class OrderedListenerPass implements CompilerPassInterface
 
                 if ($anchor->event() !== $event) {
                     throw new \LogicException(\sprintf(
-                        'The service "%s" listens on "%s" but is ordered after the "%s" anchor, '
+                        'The service "%s" listens on "%s" but is ordered %s the "%s" anchor, '
                         . 'which names a listener on "%s". A listener can only be ordered '
                         . 'against something that runs on the same event.',
                         $listener->serviceId,
                         $event,
+                        $constraint,
                         $anchor->value,
                         $anchor->event(),
                     ));
                 }
 
-                $ceiling = $ceiling === null
-                    ? $anchor->priority()
-                    : \min($ceiling, $anchor->priority());
+                $bound = match (true) {
+                    $bound === null => $anchor->priority(),
+                    $constraint === 'after' => \min($bound, $anchor->priority()),
+                    default => \max($bound, $anchor->priority()),
+                };
             }
         }
 
-        // One step under the anchor, so every member sits below the listener it follows.
-        return $ceiling === null ? null : $ceiling - self::STEP;
+        return $bound;
     }
 
     /**
