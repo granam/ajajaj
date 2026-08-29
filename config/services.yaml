@@ -64,7 +64,12 @@ services:
     ajajaj.api.content_negotiation_listener:
         class: Ajajaj\Api\ContentNegotiationListener
         tags:
-            - { name: kernel.event_listener, event: kernel.request }
+            # `after: router` is the constraint the class docblock always stated in prose: it
+            # reads route attributes, so it cannot run before the router populates them. An
+            # anchor because RouterListener is Symfony's and has no name in our vocabulary —
+            # and its number is asserted against the real dispatcher by a test, so a framework
+            # upgrade that moves it fails there instead of silently reordering this.
+            - { name: ajajaj.ordered_listener, listener: content_negotiation, event: kernel.request, after: [router] }
     Ajajaj\Api\ContentNegotiationListener:
         alias: ajajaj.api.content_negotiation_listener
 
@@ -84,9 +89,10 @@ services:
     ajajaj.api.unsupported_format_exception_listener:
         class: Ajajaj\Api\UnsupportedFormatExceptionListener
         tags:
-            # Ahead of the renderer, which must see the translated exception rather than the
-            # framework's.
-            - { name: kernel.event_listener, event: kernel.exception, priority: 16 }
+            # The renderer must see the translated exception rather than the framework's. That
+            # was `priority: 16` with this sentence beside it — the intent in prose, the number
+            # in code, and nothing tying them together.
+            - { name: ajajaj.ordered_listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
     Ajajaj\Api\UnsupportedFormatExceptionListener:
         alias: ajajaj.api.unsupported_format_exception_listener
 
@@ -95,7 +101,7 @@ services:
         arguments:
             $debug: '%kernel.debug%'
         tags:
-            - { name: kernel.event_listener, event: kernel.exception }
+            - { name: ajajaj.ordered_listener, listener: json_exception, event: kernel.exception }
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
 

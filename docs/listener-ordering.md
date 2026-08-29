@@ -121,7 +121,98 @@ The sort itself is shared. `Ajajaj\Ordering\RelativeOrderResolver` orders anythi
 topological sort would be a second place to get the cycle detection below wrong.
 
 
+## Symfony event listeners
+
+`kernel.event_listener` tags declare position by name, and `OrderedListenerPass` emits the
+priorities. Symfony's dispatcher keeps its integers and its sort; what goes away is a human
+choosing them.
+
+```yaml
+ajajaj.api.unsupported_format_exception_listener:
+    tags:
+        - { name: ajajaj.ordered_listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
+```
+
+That replaced `priority: 16` carrying the comment *"ahead of the renderer, which must see the
+translated exception rather than the framework's"* — the intent in prose, the number in code, and
+nothing tying them together. The renderer sat at `0` by omission rather than by declaration, so
+giving it any positive priority for an unrelated reason would have inverted the order with no test
+failing and nothing to grep for.
+
+**Listeners are ordered per event.** The same name on two events is two graphs, not a collision:
+most names mean nothing on more than one event, and a constraint can only address something that
+runs alongside it.
+
+**Ours are interleaved with the framework's, which decoration never is.** A decorator chain
+contains only decorators, so relative ordering can describe the whole of it; `kernel.request`
+contains eight Symfony listeners around one of ours. That is the constraint that shapes the rest
+of this section.
+
+### Ordering against a listener we do not own
+
+A framework listener has no name in our vocabulary — `RouterListener` is a class at priority 32
+and nothing more. **An anchor gives it one.** `ListenerAnchor` records the name, the callable and
+the priority, and `after: router` is then an ordinary constraint:
+
+```yaml
+ajajaj.api.content_negotiation_listener:
+    tags:
+        - { name: ajajaj.ordered_listener, listener: content_negotiation, event: kernel.request, after: [router] }
+```
+
+That constraint is real, and was previously unwritten: `ContentNegotiationListener` reads route
+attributes, so it cannot run before the router populates them — and it did so only because the
+default priority happened to be lower than 32.
+
+**What keeps an anchor from being a second hard-coded number is that it is checked.** Its claim is
+about *someone else's* configuration, so it can stop being true without anything here changing.
+`ListenerAnchorsMatchDispatcherTest` asserts every anchor against the running dispatcher, so a
+framework upgrade that moves a listener fails a test naming it, rather than silently reordering
+ours around it.
+
+Three rules follow from an anchor being a fixed point rather than a graph member:
+
+- **An anchor is a ceiling, not a member.** It is stripped before the sort — left in, it would be
+  refused as a name nothing declares — and read separately to decide where the block sits.
+- **`before: <anchor>` is refused.** The mechanism can push our block below a vendor listener and
+  not above it; raising ours would need a floor as well. Refused rather than ignored, because an
+  ignored constraint leaves its author believing an ordering holds that nothing enforces.
+- **An anchored block hangs downwards from its ceiling; an unanchored one hangs upwards from
+  `0`.** The two cases pull in opposite directions, and both arrangements were shipped wrong once
+  — which is why they are written down rather than left to be re-derived.
+
+  Anchored, the *head* starts just below the anchor and the block descends. Numbering from the
+  tail instead lets the block grow *through* the listener every member declared it runs after: two
+  listeners put the head at the anchor's own priority, three put it above. Symfony breaks a
+  priority tie by registration order, so the first symptom is not a wrong order but a
+  nondeterministic one.
+
+  Unanchored, the *tail* lands on `0`, where an undeclared listener would have sat. Numbering from
+  the head instead pushes the block under every vendor listener that also defaulted; an earlier
+  revision emitted `-2`/`-4` and moved Symfony's own exception logger ahead of both of ours.
+
+  Both mistakes are invisible in the relative order of our own listeners, and the anchored one is
+  invisible entirely while only a single listener is anchored — which is the situation today.
+
+### An explicit priority is still available, and core does not use it
+
+A shop building on this core can always write a plain `kernel.event_listener` tag with a number.
+Sometimes that genuinely is the clearest thing — a listener that must sit at a specific point in a
+vendor sequence nobody has anchored.
+
+What is *not* allowed is declaring both on one service: `ajajaj.ordered_listener` plus a
+`priority` fails the build, because this pass emits the priority and the two cannot both hold.
+Silently letting the declared position win over the written number would be worse than either.
+
+Core itself uses anchors only. A number in our own config is the thing this document exists to
+remove, and "except where it is awkward" is how it comes back.
+
+
 ## Anchors
+
+Two things wear this name, and only one is built. The section above covers **anchors for
+listeners we do not own**, which exist: a name and a known priority for a framework listener, so
+ours can be ordered against it. What follows is the *pipeline's* anchor idea, which is not built.
 
 Pure relative ordering has a gap: a listener that must run *first*, before anything not yet
 written, has nothing to name. Named anchor points fix that — stable identities that exist to be
@@ -201,5 +292,10 @@ opposed to one that merely has nothing to follow.
 - **Whether notification events use the same mechanism.** They should, for consistency, but their
   ordering matters far less: fire-and-forget listeners that cannot alter the outcome mostly do not
   care who ran first. Revisit at P2 rather than building for it now.
-- **Naming convention.** `vendor.thing` reads well and matches the dotted service IDs used
-  elsewhere in this project. Not fixed yet.
+- **Naming convention.** Settled by use rather than by argument, and worth stating because the
+  two shipped mechanisms agree: decorators and listeners both use a bare snake_case name
+  (`problem_schema`, `json_exception`), not the dotted `vendor.thing` this once proposed. A name
+  is scoped to its graph — one decorated service, one event — so the dotted prefix would be
+  disambiguating against things that can never collide with it, while the service id beside it
+  already carries the module. Revisit if third-party plugins ever land, where a prefix earns its
+  keep.

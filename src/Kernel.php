@@ -6,6 +6,7 @@ namespace Ajajaj;
 
 use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 use Ajajaj\Ordering\OrderedDecoratorPass;
+use Ajajaj\Ordering\OrderedListenerPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
@@ -53,5 +54,10 @@ class Kernel extends BaseKernel
         // consumes the priorities written here. Emitting them any later would set a number on
         // a definition whose decoration had already been resolved — no error, and no effect.
         $container->addCompilerPass(new OrderedDecoratorPass());
+
+        // Emits kernel.event_listener tags, so it has to run before whatever reads them:
+        // FrameworkBundle registers RegisterListenersPass at TYPE_BEFORE_REMOVING, two stages
+        // after this default one, so a tag added here is still picked up.
+        $container->addCompilerPass(new OrderedListenerPass());
     }
 }
