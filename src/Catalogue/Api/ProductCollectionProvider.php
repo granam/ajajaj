@@ -549,6 +549,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             $parameter,
             ['minimum' => 0],
             \sprintf('%s must be a whole number of minor units — 50000 for 500,00 Kč', $parameter),
+            \sprintf('%s is larger than any price this shop can hold', $parameter),
             $problems,
         );
     }
@@ -576,6 +577,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             'limit',
             $expected,
             \sprintf('limit must be a whole number between 1 and %d', Criteria::MAXIMUM_LIMIT),
+            \sprintf('limit must be between 1 and %d', Criteria::MAXIMUM_LIMIT),
             $problems,
         );
 
@@ -617,6 +619,10 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      *                                                      published as the problem's remedy
      * @param string                              $rule     the same requirement in prose, which
      *                                                      the message reports the value against
+     * @param string                              $overflowRule what to say when the value is a
+     *                                                              well-spelled number too
+     *                                                              large to hold, which
+     *                                                              `$rule` describes wrongly
      * @param list<ProvidesApiProblem&\Throwable> $problems
      */
     private function wholeNumber(
@@ -624,6 +630,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         string $parameter,
         array $expected,
         string $rule,
+        string $overflowRule,
         array &$problems,
     ): ?int {
         $raw = $request->query->getString($parameter);
@@ -685,14 +692,15 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             // 9223372036854775807 does not survive JSON, where a client reading it as a double
             // gets 9223372036854776000 and sends back something larger still.
             //
-            // The message stays this branch's own, because the caller's rule describes the
-            // wrong failure here: a twenty-three-digit price *is* a whole number of minor
-            // units, and saying it is not misdirects whoever is reading the response.
+            // A rule of its own rather than the one above, because overflowing describes a
+            // different failure than misspelling and neither wording fits both: a
+            // twenty-three-digit price *is* a whole number of minor units, and a page size has
+            // nothing to do with what the shop holds.
             $problems[] = new InvalidQueryParameter(
                 $parameter,
                 $raw,
                 $expected,
-                \sprintf('%s is larger than this shop can hold, got "%s".', $parameter, $raw),
+                \sprintf('%s, got "%s".', $overflowRule, $raw),
             );
 
             return null;

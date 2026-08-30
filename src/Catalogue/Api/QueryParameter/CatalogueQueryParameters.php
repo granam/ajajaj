@@ -41,9 +41,8 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 name: 'limit',
                 operation: OperationName::ProductCollection,
                 description: \sprintf(
-                    'Products per page, %d-%d. Defaults to %d, which is also what an empty '
+                    'Products per page, 1-%d. Defaults to %d, which is also what an empty '
                         . 'value means — a control the client has not set.',
-                    1,
                     Criteria::MAXIMUM_LIMIT,
                     Criteria::DEFAULT_LIMIT,
                 ),
@@ -131,10 +130,13 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 schema: [
                     'type' => 'integer',
                     'minimum' => 0,
-                    // Published so the spec refuses what the API refuses: a bound is
-                    // rejected above this, and a client generated from a schema without
-                    // it would emit a value its own contract called valid.
-                    'maximum' => \PHP_INT_MAX,
+                    // No `maximum`. The real ceiling is PHP_INT_MAX, which cannot be
+                    // published honestly: JSON numbers are doubles to most clients, so
+                    // 9223372036854775807 reads back as 9223372036854776000 — larger than
+                    // the bound it claims to state, and refused by the API that published
+                    // it. A ceiling no client can round-trip sends one generated from this
+                    // spec into the retry loop the value existed to prevent, so the limit
+                    // is left to the runtime error, which names it in prose instead.
                     // Canonical spelling only — `0050000` is refused, so the pattern
                     // says so rather than leaving a client to discover it at runtime.
                     'pattern' => '^(0|[1-9][0-9]*)$',
@@ -150,7 +152,7 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 schema: [
                     'type' => 'integer',
                     'minimum' => 0,
-                    'maximum' => \PHP_INT_MAX,
+                    // No `maximum`, for the reason given on `priceMin`.
                     'pattern' => '^(0|[1-9][0-9]*)$',
                     'example' => 60000,
                 ],
