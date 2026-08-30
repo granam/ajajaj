@@ -10,6 +10,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
+use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
@@ -465,7 +466,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
         $expected = $metadata['expected'];
         self::assertIsArray($expected);
         self::assertSame(
-            100,
+            Criteria::MAXIMUM_LIMIT,
             $expected['maximum'],
             'The remedy is the bound the client can satisfy, not the one PHP\'s arithmetic hit.',
         );
@@ -501,7 +502,10 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $parameters[] = $given['parameter'];
         }
 
-        self::assertSame(['limit', 'countMode'], $parameters);
+        // Canonicalised: `errors` is a set of distinct failures, and nothing publishes an
+        // order for it. Pinning the order here would fail on a reordering of the reads in
+        // criteriaFrom() that no client could observe.
+        self::assertEqualsCanonicalizing(['limit', 'countMode'], $parameters);
     }
 
     #[Test]

@@ -41,17 +41,24 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 name: 'limit',
                 operation: OperationName::ProductCollection,
                 description: \sprintf(
-                    'Products per page, 1-100. Defaults to %d, which is also what an empty '
+                    'Products per page, %d-%d. Defaults to %d, which is also what an empty '
                         . 'value means — a control the client has not set.',
+                    1,
+                    Criteria::MAXIMUM_LIMIT,
                     Criteria::DEFAULT_LIMIT,
                 ),
                 schema: [
                     'type' => 'integer',
                     'minimum' => 1,
-                    'maximum' => 100,
-                    // Canonical spelling only — `005` is refused, so the pattern says so
-                    // rather than leaving a client to discover it at runtime. The same
-                    // check the price bounds publish, because they share the parser.
+                    'maximum' => Criteria::MAXIMUM_LIMIT,
+                    // Canonical spelling only — `005` is refused, and the price bounds
+                    // publish the same pattern for the same reason, because they share the
+                    // parser. Documentation rather than enforcement: JSON Schema applies
+                    // `pattern` to strings, so a validator will not bind it to an integer.
+                    // Stated anyway, so the spelling rule is discoverable in the spec
+                    // instead of only at runtime — and stated identically on all three
+                    // parameters, so whether to publish these as strings is one question
+                    // about the endpoint rather than a divergence between them.
                     'pattern' => '^(0|[1-9][0-9]*)$',
                     'default' => Criteria::DEFAULT_LIMIT,
                 ],

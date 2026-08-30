@@ -17,6 +17,17 @@ namespace Ajajaj\Catalogue\Source;
  */
 final class Criteria
 {
+    /**
+     * The page size a client that named none gets, and the largest it may ask for. Here
+     * rather than in the API layer because this is where they take effect — the provider
+     * enforces them and the published schema advertises them, and independent copies would
+     * disagree the first time one was changed, leaving the documented contract describing a
+     * ceiling the endpoint no longer has.
+     */
+    public const int DEFAULT_LIMIT = 30;
+
+    public const int MAXIMUM_LIMIT = 100;
+
     /** @var array<string, scalar> */
     private array $filters = [];
 
@@ -25,13 +36,6 @@ final class Criteria
 
     /** @var list<Sorting> */
     private array $sorting = [];
-
-    /**
-     * The page size a client that named none gets. Here rather than in the API layer because
-     * this is where it takes effect — the provider and the published schema both name it, and
-     * three independent copies of 30 would disagree the first time one was changed.
-     */
-    public const int DEFAULT_LIMIT = 30;
 
     public function __construct(
         private int $limit = self::DEFAULT_LIMIT,

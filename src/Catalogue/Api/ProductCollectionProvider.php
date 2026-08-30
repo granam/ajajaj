@@ -53,8 +53,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 final readonly class ProductCollectionProvider implements ProviderInterface
 {
-    private const int MAXIMUM_LIMIT = 100;
-
     public function __construct(
         private ProductSource $productSource,
         private ProductPresenter $presenter,
@@ -549,7 +547,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         return $this->wholeNumber(
             $request,
             $parameter,
-            ['minimum' => 0, 'maximum' => \PHP_INT_MAX],
+            ['minimum' => 0],
             \sprintf('%s must be a whole number of minor units — 50000 for 500,00 Kč', $parameter),
             $problems,
         );
@@ -571,13 +569,13 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      */
     private function requestedLimit(Request $request, array &$problems): int
     {
-        $expected = ['minimum' => 1, 'maximum' => self::MAXIMUM_LIMIT];
+        $expected = ['minimum' => 1, 'maximum' => Criteria::MAXIMUM_LIMIT];
 
         $limit = $this->wholeNumber(
             $request,
             'limit',
             $expected,
-            \sprintf('limit must be a whole number between 1 and %d', self::MAXIMUM_LIMIT),
+            \sprintf('limit must be a whole number between 1 and %d', Criteria::MAXIMUM_LIMIT),
             $problems,
         );
 
@@ -592,7 +590,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             return Criteria::DEFAULT_LIMIT;
         }
 
-        if ($limit < 1 || $limit > self::MAXIMUM_LIMIT) {
+        if ($limit < 1 || $limit > Criteria::MAXIMUM_LIMIT) {
             // Refused rather than clamped: silently returning 100 rows to a client that
             // asked for 5000 looks like the whole answer, and its paging logic never learns
             // otherwise.
@@ -600,7 +598,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 'limit',
                 $limit,
                 $expected,
-                \sprintf('limit must be between 1 and %d, got %d.', self::MAXIMUM_LIMIT, $limit),
+                \sprintf('limit must be between 1 and %d, got %d.', Criteria::MAXIMUM_LIMIT, $limit),
             );
         }
 
@@ -680,16 +678,21 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $largest = (string) \PHP_INT_MAX;
 
         if (\strlen($raw) > \strlen($largest) || (\strlen($raw) === \strlen($largest) && $raw > $largest)) {
-            // The caller's remedy, not `PHP_INT_MAX`. What overflowed is this method's own
-            // arithmetic, which is a fact about PHP rather than about the parameter — telling
-            // a client that `limit` may go up to 9223372036854775807 sends it to retry with a
-            // million and collect a second 400. `expected` is the member this API tells
-            // clients to act on, so it has to name the bound they can actually satisfy.
+            // The caller's remedy, never `PHP_INT_MAX`. What overflowed is this method's own
+            // arithmetic — a fact about PHP rather than about the parameter — so publishing it
+            // as `expected.maximum` sends a client to retry with a number that fails again:
+            // for `limit` because the real ceiling is 100, and for a price bound because
+            // 9223372036854775807 does not survive JSON, where a client reading it as a double
+            // gets 9223372036854776000 and sends back something larger still.
+            //
+            // The message stays this branch's own, because the caller's rule describes the
+            // wrong failure here: a twenty-three-digit price *is* a whole number of minor
+            // units, and saying it is not misdirects whoever is reading the response.
             $problems[] = new InvalidQueryParameter(
                 $parameter,
                 $raw,
                 $expected,
-                \sprintf('%s, got "%s".', $rule, $raw),
+                \sprintf('%s is larger than this shop can hold, got "%s".', $parameter, $raw),
             );
 
             return null;
