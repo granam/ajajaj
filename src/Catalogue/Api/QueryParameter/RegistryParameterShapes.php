@@ -20,12 +20,7 @@ final readonly class RegistryParameterShapes implements ParameterShapes
         $problems = [];
 
         foreach ($query as $name => $value) {
-            // Cast because PHP turns a numeric-string query key into an int — `?1[]=x` would
-            // otherwise be compared as an int against the string names the registry holds,
-            // and match nothing.
-            $name = (string) $name;
-
-            $accepted = $this->acceptedSpellingOf($operation, $name);
+            $accepted = $this->acceptedSpellingOf($operation, (string) $name);
 
             if ($accepted === null) {
                 // An unknown name, which the unknown-name check reports with its own remedy.
@@ -42,36 +37,67 @@ final readonly class RegistryParameterShapes implements ParameterShapes
         return $problems;
     }
 
-    /**
-     * How the client spelled this parameter, as a name it would recognise.
-     *
-     * Derived from the request rather than written as a literal, because
-     * `MisshapedQueryParameter` promises `given.parameter` is the spelling the client used —
-     * a client highlighting the offending token matches it against its own query string, and
-     * a hardcoded name finds nothing there. `availability[foo][]` and `availability[][]` are
-     * different mistakes and must not be reported as one.
-     *
-     * PHP has already parsed the brackets away, so the spelling is reconstructed from the
-     * shape that arrived: nesting depth becomes `[]` pairs, and a non-list array is spelled
-     * with the key it actually carried.
-     */
-    private function spellingOf(string $name, mixed $value): string
+    public function spellingOf(string|int $name, mixed $value): string
     {
+        // Cast because PHP turns a numeric-string query key into an int — `?1[]=x` would
+        // otherwise be concatenated as an int and compared against the string names the
+        // registry holds.
+        $name = (string) $name;
+
         if (!\is_array($value)) {
             return $name;
         }
 
         if (!\array_is_list($value)) {
-            $firstKey = \array_key_first($value);
-
-            return $name . '[' . (string) $firstKey . ']';
+            // The first key the client actually *wrote*, not simply the first key present.
+            // PHP merges `availability[]=a&availability[x]=b` into one array whose first key
+            // is `0` — a spelling that appears nowhere in the query, so blaming it sends a
+            // client looking for a token it never sent. A `[]` member is indistinguishable
+            // from an explicit `[0]` after parsing, so the offending key is the first
+            // non-sequential one: that is the one that cannot have come from `[]`.
+            return $name . '[' . (string) $this->firstUnexpectedKey($value) . ']';
         }
 
-        $first = $value[0] ?? null;
+        // Every member, not just the first. Sampling `$value[0]` called
+        // `?availability[]=in_stock&availability[][]=x` a well-formed list — its first member
+        // is a scalar — so the nested second member reached code that could only assume it
+        // had been refused, and a pure client mistake answered 500. Any nested member makes
+        // the whole value nested, whichever position it arrived in.
+        foreach ($value as $member) {
+            if (\is_array($member)) {
+                return $this->spellingOf($name . '[]', $member);
+            }
+        }
 
-        return \is_array($first)
-            ? $this->spellingOf($name . '[]', $first)
-            : $name . '[]';
+        return $name . '[]';
+    }
+
+    /**
+     * The first key that cannot have been written as `[]`.
+     *
+     * `[]` yields 0, 1, 2 … in order, so any key departing from that sequence was spelled out
+     * by the client and is the one to name.
+     *
+     * @param non-empty-array<array-key, mixed> $value a list has no unexpected key, so only a
+     *                                                 keyed array is ever asked — and a keyed
+     *                                                 array is never empty, since `[]` is a list
+     */
+    private function firstUnexpectedKey(array $value): string|int
+    {
+        $position = 0;
+
+        foreach (\array_keys($value) as $key) {
+            if ($key !== $position) {
+                return $key;
+            }
+
+            ++$position;
+        }
+
+        // Unreachable: a key sequence with no departure from 0, 1, 2 … is a list, and a list
+        // never reaches here. Stated rather than left to fall off the end, so the impossible
+        // case has a defined value instead of a TypeError.
+        return \array_key_first($value);
     }
 
     /**

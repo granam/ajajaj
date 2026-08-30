@@ -119,10 +119,11 @@ final readonly class ProductProvider implements ProviderInterface
                 continue;
             }
 
-            // With the brackets when a list arrived, so the name a client sees refused is the
-            // one it wrote — the accepted set beside it is published in wire spellings.
+            // Spelled as the client wrote it, through the same rule the shape check uses, so
+            // the name it sees refused is the one it sent — the accepted set beside it is
+            // published in wire spellings.
             throw new UnknownQueryParameter(
-                \is_array($value) ? $parameter . '[]' : (string) $parameter,
+                $this->parameterShapes->spellingOf($parameter, $value),
                 $this->queryParameters->acceptedNames(OperationName::Product),
             );
         }

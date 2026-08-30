@@ -42,4 +42,19 @@ interface ParameterShapes
      * @return list<MisshapedQueryParameter>
      */
     public function refuseMisshapenValues(array $query, OperationName $operation): array;
+
+    /**
+     * How the client spelled one parameter, as a name it would recognise.
+     *
+     * Published on the interface because the unknown-name check needs the same answer: a
+     * client writing `?bogus[foo]=x` must be told `bogus[foo]` is unknown, not `bogus[]` — a
+     * token appearing nowhere in its query. Both checks asking one implementation is what
+     * keeps the two from drifting, which they had begun to do while each spelled names its
+     * own way.
+     *
+     * @param array-key $name  as PHP parsed it, with the brackets already stripped
+     * @param mixed     $value the parsed value, whose shape is the only remaining evidence of
+     *                         how the name was spelled
+     */
+    public function spellingOf(string|int $name, mixed $value): string;
 }

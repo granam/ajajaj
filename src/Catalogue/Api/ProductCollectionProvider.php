@@ -212,12 +212,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 continue;
             }
 
-            // Reported with the brackets when a list arrived, because the accepted set beside
-            // it is published in wire spellings — telling a client that wrote `bogus[]` its
-            // parameter `bogus` is unknown, next to names like `availability[]`, invites it to
-            // conclude the brackets were the problem.
+            // Spelled as the client wrote it, through the same rule the shape check uses:
+            // the accepted set published beside this is in wire spellings, so telling a
+            // client that wrote `bogus[]` that `bogus` is unknown — next to names like
+            // `availability[]` — invites it to conclude the brackets were the problem. One
+            // implementation rather than a second copy here, which had already drifted into
+            // reporting `bogus[]` for a `?bogus[foo]=x` nobody wrote that way.
             $unknown[] = new UnknownQueryParameter(
-                \is_array($value) ? $parameter . '[]' : (string) $parameter,
+                $this->parameterShapes->spellingOf($parameter, $value),
                 $accepted,
             );
         }

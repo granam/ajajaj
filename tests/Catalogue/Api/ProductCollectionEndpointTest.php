@@ -1536,6 +1536,17 @@ final class ProductCollectionEndpointTest extends WebTestCase
                 'availability[foo][]=x' => 'availability[foo]',
                 'availability[][]=x' => 'availability[][]',
                 'availability=in_stock' => 'availability',
+                // PHP merges these into one array whose first key is `0` — a spelling that
+                // appears nowhere in the query. The offending key is the first that cannot
+                // have come from `[]`, which is the one the client wrote out.
+                'availability[]=in_stock&availability[x]=y' => 'availability[x]',
+                'availability[0]=a&availability[2]=b' => 'availability[2]',
+                // A nested member after a scalar one. Deciding the shape from the first
+                // member alone called this a well-formed list, so the nested member reached
+                // code that could only assume it had been refused — and a client mistake
+                // answered 500.
+                'availability[]=in_stock&availability[][]=x' => 'availability[][]',
+                'availability[]=in_stock&availability[1][]=x' => 'availability[][]',
             ] as $query => $spelling
         ) {
             $this->client->request('GET', '/products?' . $query);
@@ -1552,6 +1563,40 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
+     * A nested member anywhere in the list is refused, not only in first position.
+     *
+     * The shape was decided from `$value[0]`, so a list whose first member was a scalar
+     * looked well-formed however the rest arrived — and the nested member then reached a
+     * guard that could only state it was impossible, turning a client mistake into a 500.
+     * Position must not decide whether input is refused or crashes the request.
+     */
+    #[Test]
+    public function a_nested_member_is_refused_wherever_it_appears(): void
+    {
+        foreach (
+            [
+                'availability[][]=x&availability[]=in_stock',
+                'availability[]=in_stock&availability[][]=x',
+                'availability[]=a&availability[]=b&availability[][]=x',
+            ] as $query
+        ) {
+            $this->client->request('GET', '/products?' . $query);
+
+            self::assertSame(
+                400,
+                $this->client->getResponse()->getStatusCode(),
+                \sprintf('"%s" is a client mistake, not a server fault.', $query),
+            );
+
+            self::assertSame(
+                '/errors/misshaped-query-parameter',
+                ResponseBody::json($this->client->getResponse())['type'],
+                $query,
+            );
+        }
+    }
+
+    /**
      * An unknown name sent as a list is reported with its brackets, because the accepted set
      * published beside it uses wire spellings — telling a client that wrote `bogus[]` that
      * `bogus` is unknown, next to names like `availability[]`, invites it to conclude the
@@ -1560,18 +1605,30 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function an_unknown_name_is_reported_as_the_client_spelled_it(): void
     {
-        $this->client->request('GET', '/products?bogus[]=1');
+        foreach (
+            [
+                'bogus[]=1' => 'bogus[]',
+                'bogus=1' => 'bogus',
+                // Through the same spelling rule the shape check uses, rather than a second
+                // copy: this one reported `bogus[]` for every array shape, naming a token the
+                // client never wrote.
+                'bogus[foo]=1' => 'bogus[foo]',
+                'bogus[][]=1' => 'bogus[][]',
+            ] as $query => $spelling
+        ) {
+            $this->client->request('GET', '/products?' . $query);
 
-        $problem = ResponseBody::json($this->client->getResponse());
+            $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
 
-        $metadata = $problem['metadata'];
-        self::assertIsArray($metadata);
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
 
-        $given = $metadata['given'];
-        self::assertIsArray($given);
-        self::assertSame('bogus[]', $given['parameter']);
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame($spelling, $given['parameter'], $query);
+        }
     }
 
     /**

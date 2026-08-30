@@ -195,13 +195,24 @@ final class ProductEndpointTest extends WebTestCase
     #[Test]
     public function an_unknown_name_in_bracket_syntax_is_still_an_unknown_parameter(): void
     {
-        $this->client->request('GET', '/products/1560?nonsense[]=x');
+        foreach (['nonsense[]=x' => 'nonsense[]', 'nonsense[foo]=x' => 'nonsense[foo]'] as $query => $spelling) {
+            $this->client->request('GET', '/products/1560?' . $query);
 
-        self::assertSame(400, $this->client->getResponse()->getStatusCode());
-        self::assertSame(
-            '/errors/unknown-query-parameter',
-            ResponseBody::json($this->client->getResponse())['type'],
-        );
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $query);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            // The spelling the client used, through the shared rule rather than this
+            // endpoint's own copy of it — the two had already begun to disagree.
+            self::assertSame($spelling, $given['parameter'], $query);
+        }
     }
 
     /**
