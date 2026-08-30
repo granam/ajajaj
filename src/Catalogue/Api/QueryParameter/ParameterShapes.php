@@ -52,9 +52,14 @@ interface ParameterShapes
      * keeps the two from drifting, which they had begun to do while each spelled names its
      * own way.
      *
-     * @param array-key $name  as PHP parsed it, with the brackets already stripped
-     * @param mixed     $value the parsed value, whose shape is the only remaining evidence of
-     *                         how the name was spelled
+     * The name arrives as PHP parsed it, with the brackets already stripped — so the value's
+     * shape is the only remaining evidence of how the client spelled it.
+     *
+     * The guarantee is "a spelling the client could have written", not "the one it did": an
+     * explicit `[0]` is indistinguishable from `[]` after parsing, so `?bogus[0]=x` is
+     * reported as `bogus[]`. That direction is deliberate — the genuine `[]` is by far the
+     * commoner spelling, and naming it wrongly would misdirect nearly every client to
+     * favour the rare one.
      */
     public function spellingOf(string|int $name, mixed $value): string;
 }
