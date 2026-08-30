@@ -90,6 +90,41 @@ final class OrderedDecoratorPassTest extends TestCase
     }
 
     /**
+     * The mirror of the test above, and named for the direction so that dropping `before` from
+     * what the pass reads fails something that says so.
+     *
+     * The behaviour was already covered — the resolver folds `after` and `before` into one
+     * prerequisite graph, so both are exercised wherever a chain is asserted, and the two
+     * resolver suites test the pair directly. Dropping the `before` line from
+     * OrderedDecoratorPass::declarationOf() does fail the call-order test below.
+     *
+     * What it does not do is *say so*: that failure reads as a chain in the wrong order, which
+     * has several possible causes, and the direction that stopped being read is not one a
+     * reader would guess. This test fails by name instead.
+     */
+    #[Test]
+    public function a_decorator_declaring_before_gets_a_higher_priority_than_its_target(): void
+    {
+        $container = $this->containerWithDecorated();
+        $this->addDecorator($container, 'deco.outer', ['decorator' => 'parameters'], 'parameters');
+        $this->addDecorator(
+            $container,
+            'deco.inner',
+            ['decorator' => 'schema', 'before' => ['parameters']],
+            'schema',
+        );
+
+        new OrderedDecoratorPass()->process($container);
+
+        // `before` is call order: this decorator's work happens first, so it is the innermost —
+        // and Symfony wraps the highest decoration_priority first.
+        self::assertGreaterThan(
+            $this->priorityOf($container, 'deco.outer'),
+            $this->priorityOf($container, 'deco.inner'),
+        );
+    }
+
+    /**
      * The same claim, asserted through the behaviour rather than the numbers — which is what
      * the numbers are for, and the only form that would catch Symfony changing its own
      * convention. `before` is used here so both spellings are covered by a real chain.
