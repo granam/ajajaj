@@ -463,6 +463,39 @@ final class ProductCollectionEndpointTest extends WebTestCase
         );
     }
 
+    /**
+     * The collecting the endpoint does for every other parameter, which a malformed `limit`
+     * used to escape: `getInt()` threw where the others merely record a problem, so the
+     * request ended before `countMode` was ever read and the client heard about one mistake
+     * of the two it made — a round trip per mistake, which is what collecting exists to
+     * prevent.
+     */
+    #[Test]
+    public function a_malformed_limit_is_reported_beside_the_other_failures(): void
+    {
+        $this->client->request('GET', '/products?limit=abc&countMode=maybe');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsArray($errors);
+
+        $parameters = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            $metadata = $error['metadata'];
+            self::assertIsArray($metadata);
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            $parameters[] = $given['parameter'];
+        }
+
+        self::assertSame(['limit', 'countMode'], $parameters);
+    }
+
     #[Test]
     public function an_unpriced_currency_is_refused_rather_than_converted(): void
     {
