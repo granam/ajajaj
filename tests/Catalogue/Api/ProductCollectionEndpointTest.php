@@ -364,6 +364,105 @@ final class ProductCollectionEndpointTest extends WebTestCase
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
     }
 
+    /**
+     * A malformed `limit` used to escape this endpoint's vocabulary entirely: `getInt()`
+     * throws before the range check can build an `InvalidQueryParameter`, so the client got
+     * the framework's generic `bad-request` with an empty `metadata` and a `detail` naming a
+     * PHP filter flag. The status was right and the remedy was missing — the endpoint
+     * validated a price bound more carefully than its own page size.
+     */
+    #[Test]
+    public function a_limit_that_is_not_a_whole_number_is_refused_in_this_endpoint_s_vocabulary(): void
+    {
+        foreach (['abc', '5.9', '10abc', '1e2', '-1', ' 5', '+5'] as $malformed) {
+            $this->client->request('GET', '/products?limit=' . \urlencode($malformed));
+
+            self::assertSame(
+                400,
+                $this->client->getResponse()->getStatusCode(),
+                \sprintf('"%s" is not a whole number.', $malformed),
+            );
+
+            $problem = ResponseBody::json($this->client->getResponse());
+            self::assertSame('/errors/invalid-query-parameter', $problem['type'], $malformed);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame('limit', $given['parameter'], $malformed);
+            self::assertSame($malformed, $given['value'], 'A client must see back exactly what it sent.');
+
+            $expected = $metadata['expected'];
+            self::assertIsArray($expected);
+            self::assertSame(1, $expected['minimum'], 'The remedy is the accepted range.');
+            self::assertSame(100, $expected['maximum'], $malformed);
+        }
+    }
+
+    /**
+     * What a client sends for a control it has not set. Refusing it told the client about a
+     * filter flag; it has expressed no page size, so it gets the default one.
+     */
+    #[Test]
+    public function an_empty_limit_means_the_default_page_size(): void
+    {
+        $page = $this->get('/products?limit=');
+
+        self::assertNotEmpty($page['products'], 'An unset control is not a mistake.');
+    }
+
+    /**
+     * A leading zero is the same value spelled twice, and `limit` refuses it for the reason
+     * `priceMin` does: a parameter with no canonical form is a silent source of two cache
+     * entries for one question.
+     */
+    #[Test]
+    public function a_limit_carrying_leading_zeros_is_refused(): void
+    {
+        $this->client->request('GET', '/products?limit=005');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('005', $given['value'], 'A client must see back exactly what it sent.');
+    }
+
+    /**
+     * `ctype_digit` is happy with a number no int can hold, and `(int)` then saturates to
+     * `PHP_INT_MAX` rather than erroring — which would be reported as a limit of
+     * 9223372036854775807, a number the client never sent.
+     */
+    #[Test]
+    public function a_limit_larger_than_any_integer_is_reported_as_the_value_sent(): void
+    {
+        $this->client->request('GET', '/products?limit=99999999999999999999999');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame(
+            '99999999999999999999999',
+            $given['value'],
+            'Saturating to PHP_INT_MAX would report a number nobody sent.',
+        );
+    }
+
     #[Test]
     public function an_unpriced_currency_is_refused_rather_than_converted(): void
     {

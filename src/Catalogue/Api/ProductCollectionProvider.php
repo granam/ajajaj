@@ -55,6 +55,8 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 {
     private const int MAXIMUM_LIMIT = 100;
 
+    private const int DEFAULT_LIMIT = 30;
+
     public function __construct(
         private ProductSource $productSource,
         private ProductPresenter $presenter,
@@ -263,19 +265,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             $this->raise($problems);
         }
 
-        $limit = $request->query->getInt('limit', 30);
-
-        if ($limit < 1 || $limit > self::MAXIMUM_LIMIT) {
-            // Refused rather than clamped: silently returning 100 rows to a client that
-            // asked for 5000 looks like the whole answer, and its paging logic never learns
-            // otherwise.
-            $problems[] = new InvalidQueryParameter(
-                'limit',
-                $limit,
-                ['minimum' => 1, 'maximum' => self::MAXIMUM_LIMIT],
-                \sprintf('limit must be between 1 and %d, got %d.', self::MAXIMUM_LIMIT, $limit),
-            );
-        }
+        $limit = $this->requestedLimit($request, $problems);
 
         $allowedCounts = \array_column(CountMode::cases(), 'value');
         $requestedCount = $request->query->getString('countMode', 'none');
@@ -546,12 +536,10 @@ final readonly class ProductCollectionProvider implements ProviderInterface
     /**
      * One bound, parsed strictly, or null when the client sent none.
      *
-     * **Not `query->getInt()`**, which is the trap this method exists for: it casts, so
-     * `priceMax=abc` arrives as 0 and silently filters the catalogue to nothing free, while
-     * `priceMax=50.5` truncates to 50 and answers a question about a different price. Both
-     * return 200 with a plausible page, which is the failure this API refuses everywhere
-     * else. The raw string is checked instead, and anything that is not a whole number is
-     * reported.
+     * A bound is a whole number of *minor units*, so `priceMax=50.5` is refused rather than
+     * truncated to 50: `Money` refuses floats because 0.1 + 0.2 is not 0.3, and accepting a
+     * decimal here would reintroduce that at the API boundary — the one place a client's
+     * rounding and ours have no way to agree.
      *
      * Negative bounds are refused rather than clamped for the same reason `limit` is: a
      * client asking for a price under -1 has a bug, and answering it politely hides that.
@@ -560,6 +548,84 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      */
     private function priceBound(Request $request, string $parameter, array &$problems): ?int
     {
+        return $this->wholeNumber(
+            $request,
+            $parameter,
+            ['minimum' => 0],
+            \sprintf('%s must be a whole number of minor units — 50000 for 500,00 Kč', $parameter),
+            $problems,
+        );
+    }
+
+    /**
+     * The page size, parsed as strictly as a price bound and reported in the same vocabulary.
+     *
+     * **Not `query->getInt()`**, which is what this endpoint used to read it with. That method
+     * throws on anything `filter_var` will not take as an int, and it throws *before* the range
+     * check below can build an `InvalidQueryParameter` — so `?limit=abc` left this endpoint's
+     * vocabulary entirely and answered the framework's generic `bad-request`, with an empty
+     * `metadata` and a `detail` naming a PHP filter flag. The status was right and the remedy
+     * was missing, which made the endpoint validate a price bound more carefully than its own
+     * page size.
+     *
+     * @param list<ProvidesApiProblem&\Throwable> $problems collected, not thrown, so a request
+     *                                                      with two mistakes reports both
+     */
+    private function requestedLimit(Request $request, array &$problems): int
+    {
+        $expected = ['minimum' => 1, 'maximum' => self::MAXIMUM_LIMIT];
+
+        $limit = $this->wholeNumber(
+            $request,
+            'limit',
+            $expected,
+            \sprintf('limit must be a whole number between 1 and %d', self::MAXIMUM_LIMIT),
+            $problems,
+        );
+
+        // A client sending `?limit=` has set no page size rather than made a mistake — it is
+        // what an unset control serialises to — so it gets the default. Refusing it told such
+        // a client about a filter flag it has no way to act on.
+        if ($limit === null) {
+            return self::DEFAULT_LIMIT;
+        }
+
+        if ($limit < 1 || $limit > self::MAXIMUM_LIMIT) {
+            // Refused rather than clamped: silently returning 100 rows to a client that
+            // asked for 5000 looks like the whole answer, and its paging logic never learns
+            // otherwise.
+            $problems[] = new InvalidQueryParameter(
+                'limit',
+                $limit,
+                $expected,
+                \sprintf('limit must be between 1 and %d, got %d.', self::MAXIMUM_LIMIT, $limit),
+            );
+        }
+
+        return $limit;
+    }
+
+    /**
+     * A non-negative whole number under one spelling, or null when the client sent none.
+     *
+     * Shared by `limit` and the price bounds because the three ways a whole number can be
+     * misspelled do not vary with what it measures — only the remedy does, which is why the
+     * caller supplies both. Written once so a bound and a page size cannot drift into refusing
+     * different things.
+     *
+     * @param array<string, mixed>                $expected what the value had to satisfy,
+     *                                                      published as the problem's remedy
+     * @param string                              $rule     the same requirement in prose, which
+     *                                                      the message reports the value against
+     * @param list<ProvidesApiProblem&\Throwable> $problems
+     */
+    private function wholeNumber(
+        Request $request,
+        string $parameter,
+        array $expected,
+        string $rule,
+        array &$problems,
+    ): ?int {
         $raw = $request->query->getString($parameter);
 
         if ($raw === '') {
@@ -575,20 +641,16 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             $problems[] = new InvalidQueryParameter(
                 $parameter,
                 $raw,
-                ['minimum' => 0],
-                \sprintf(
-                    '%s must be a whole number of minor units — 50000 for 500,00 Kč — got "%s".',
-                    $parameter,
-                    $raw,
-                ),
+                $expected,
+                \sprintf('%s, got "%s".', $rule, $raw),
             );
 
             return null;
         }
 
-        // One spelling per bound. `0050000` and `50000` are the same price, and accepting both
-        // means a bound has no canonical form — harmless while nothing keys on it, and a
-        // silent source of two cache entries for one question the moment something does.
+        // One spelling per value. `0050000` and `50000` are the same number, and accepting
+        // both means the parameter has no canonical form — harmless while nothing keys on it,
+        // and a silent source of two cache entries for one question the moment something does.
         //
         // **Before the size check, and the order is load-bearing.** That one measures the
         // string's length, so a zero-padded value is "too large" by its padding rather than by
@@ -620,7 +682,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 $parameter,
                 $raw,
                 ['maximum' => \PHP_INT_MAX],
-                \sprintf('%s is larger than any price this shop can hold, got "%s".', $parameter, $raw),
+                \sprintf('%s is larger than any whole number this shop can hold, got "%s".', $parameter, $raw),
             );
 
             return null;
