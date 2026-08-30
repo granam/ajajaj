@@ -51,7 +51,6 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
     private const int UNTRANSLATED_PRICE = 62000;
 
-
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
 
@@ -1359,6 +1358,55 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         self::assertContains('/errors/non-scalar-query-parameter', $types);
         self::assertContains('/errors/unknown-query-parameter', $types);
+    }
+
+    /**
+     * The cost of refusing to coerce, pinned so a later refactor cannot reverse it quietly.
+     *
+     * Once anything was sent as an array, the remaining value checks do not run — so an
+     * unrelated bad `limit` in the same request goes unreported and the client hears about it
+     * on the next round trip. That is the deliberate trade: reading those values means
+     * coercing the array first, and every problem built from a coerced value describes
+     * something nobody sent. Reporting a real mistake late beats reporting an invented one
+     * now.
+     *
+     * An unknown *name* is different and still travels with the array problem, because
+     * recognising a name reads no value.
+     */
+    #[Test]
+    public function an_array_value_defers_the_other_value_checks_but_not_the_name_check(): void
+    {
+        $this->client->request('GET', '/products?availability[]=in_stock&limit=5000');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(
+            '/errors/non-scalar-query-parameter',
+            $problem['type'],
+            'A value that was never read cannot be reported as invalid.',
+        );
+
+        $this->client->request('GET', '/products?availability[]=in_stock&limit=5000&bogus=1');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        $types = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            $types[] = $error['type'];
+        }
+
+        self::assertSame(
+            ['/errors/unknown-query-parameter', '/errors/non-scalar-query-parameter'],
+            $types,
+            'The unknown name is reported beside the array; the unread limit still is not.',
+        );
     }
 
     /**
