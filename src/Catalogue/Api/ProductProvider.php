@@ -111,16 +111,20 @@ final readonly class ProductProvider implements ProviderInterface
             return;
         }
 
-        foreach (\array_keys($request->query->all()) as $parameter) {
+        foreach ($request->query->all() as $parameter => $value) {
             // `knows()`, not `accepts()`: a name whose other spelling this operation takes is
             // a known parameter in the wrong shape, which the shape check below reports with
             // the spelling to use rather than sending the client hunting for another name.
-            if (!$this->queryParameters->knows(OperationName::Product, (string) $parameter)) {
-                throw new UnknownQueryParameter(
-                    (string) $parameter,
-                    $this->queryParameters->acceptedNames(OperationName::Product),
-                );
+            if ($this->queryParameters->knows(OperationName::Product, (string) $parameter)) {
+                continue;
             }
+
+            // With the brackets when a list arrived, so the name a client sees refused is the
+            // one it wrote — the accepted set beside it is published in wire spellings.
+            throw new UnknownQueryParameter(
+                \is_array($value) ? $parameter . '[]' : (string) $parameter,
+                $this->queryParameters->acceptedNames(OperationName::Product),
+            );
         }
 
         $misshapen = $this->parameterShapes->refuseMisshapenValues(

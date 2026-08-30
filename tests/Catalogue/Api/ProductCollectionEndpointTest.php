@@ -1313,7 +1313,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function an_unknown_name_in_either_shape_is_still_an_unknown_parameter(): void
     {
-        foreach (['nonsense[]=x', 'nonsense=x'] as $query) {
+        foreach (['nonsense[]=x' => 'nonsense[]', 'nonsense=x' => 'nonsense'] as $query => $spelling) {
             $this->client->request('GET', '/products?' . $query);
 
             self::assertSame(400, $this->client->getResponse()->getStatusCode(), $query);
@@ -1327,7 +1327,10 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
             $given = $metadata['given'];
             self::assertIsArray($given);
-            self::assertSame('nonsense', $given['parameter'], $query);
+            // The spelling the client used, in both shapes: the name is what is unknown, and
+            // the brackets are reported back so the accepted set beside it — published in
+            // wire spellings — is not read as blaming them.
+            self::assertSame($spelling, $given['parameter'], $query);
         }
     }
 
@@ -1462,6 +1465,113 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $problem['type'],
             'One mistake is one problem: the value was never read, so there is nothing to report as invalid.',
         );
+    }
+
+    /**
+     * A keyed array is a third spelling, and refusing it is what makes "one name, one shape"
+     * true rather than merely intended.
+     *
+     * `?availability[foo]=in_stock` parses into an array just as `availability[]=in_stock`
+     * does, so a check asking only whether the value *is* an array accepted it — and the
+     * endpoint filtered the catalogue, answering 200 to a spelling nothing documents. The
+     * scalar direction was refused all along, so this was also an asymmetry: one wrong shape
+     * refused, another quietly honoured.
+     */
+    #[Test]
+    public function a_keyed_array_under_a_multi_value_name_is_refused(): void
+    {
+        foreach (['availability[foo]=in_stock', 'availability[5]=in_stock'] as $query) {
+            $this->client->request('GET', '/products?' . $query);
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $query);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/misshaped-query-parameter', $problem['type'], $query);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $expected = $metadata['expected'];
+            self::assertIsArray($expected);
+            self::assertSame('availability[]', $expected['parameter'], $query);
+        }
+    }
+
+    /**
+     * One malformed parameter is one problem, however many members carried the mistake.
+     *
+     * Reporting per member published two byte-identical problems for
+     * `?availability[][]=x&availability[][]=y` — `errors` is for genuinely distinct failures,
+     * and identical members tell a client there are two independent things to fix while
+     * giving it no way to tell them apart.
+     */
+    #[Test]
+    public function a_nested_array_is_one_problem_however_many_members_it_has(): void
+    {
+        $this->client->request('GET', '/products?availability[][]=x&availability[][]=y');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(
+            '/errors/misshaped-query-parameter',
+            $problem['type'],
+            'One mistake stays one problem rather than being wrapped in an envelope.',
+        );
+    }
+
+    /**
+     * `given.parameter` is the spelling the client used, which is the whole reason it is
+     * published: a client highlighting the offending token matches it against its own query
+     * string. A hardcoded name finds nothing there — and `availability[foo][]` and
+     * `availability[][]` are different mistakes that must not be reported as one.
+     */
+    #[Test]
+    public function a_misshapen_name_is_reported_as_the_client_spelled_it(): void
+    {
+        foreach (
+            [
+                'availability[foo][]=x' => 'availability[foo]',
+                'availability[][]=x' => 'availability[][]',
+                'availability=in_stock' => 'availability',
+            ] as $query => $spelling
+        ) {
+            $this->client->request('GET', '/products?' . $query);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame($spelling, $given['parameter'], $query);
+        }
+    }
+
+    /**
+     * An unknown name sent as a list is reported with its brackets, because the accepted set
+     * published beside it uses wire spellings — telling a client that wrote `bogus[]` that
+     * `bogus` is unknown, next to names like `availability[]`, invites it to conclude the
+     * brackets were the problem rather than the name.
+     */
+    #[Test]
+    public function an_unknown_name_is_reported_as_the_client_spelled_it(): void
+    {
+        $this->client->request('GET', '/products?bogus[]=1');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('bogus[]', $given['parameter']);
     }
 
     /**

@@ -119,6 +119,55 @@ final class DeclaredQueryParameterTest extends WebTestCase
     }
 
     /**
+     * A plugin's multi-value parameter gets the `[]` convention whole: the bracketed name is
+     * what the endpoint accepts, what it publishes, and what it offers a client correcting a
+     * typo.
+     *
+     * Declared by a module outside `Ajajaj\Catalogue`, because a convention core applies only
+     * to its own parameters is one a plugin author discovers is missing. The mechanism lives
+     * in `QueryParameter::wireName()`, so nothing about the bracket is the catalogue's to
+     * implement — this proves that rather than assuming it.
+     */
+    #[Test]
+    public function a_declared_multi_value_parameter_carries_its_brackets_everywhere(): void
+    {
+        $allowed = self::allowedNames($this->jsonFor('/products?nonsense=1'));
+
+        self::assertContains('warehouse[]', $allowed);
+        self::assertNotContains('warehouse', $allowed, 'One name, one shape.');
+
+        // And the bare spelling is refused as a shape mistake rather than an unknown name,
+        // with the bracketed one as the remedy.
+        $problem = $this->jsonFor('/products?warehouse=brno');
+
+        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
+        self::assertSame('warehouse', self::givenParameter($problem));
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame('warehouse[]', $expected['parameter']);
+    }
+
+    /**
+     * And the accepted spelling is accepted — the half that would otherwise pass by refusing
+     * everything.
+     */
+    #[Test]
+    public function a_declared_multi_value_parameter_accepts_its_bracketed_form(): void
+    {
+        $this->client->request('GET', '/products?warehouse[]=brno&warehouse[]=praha');
+
+        self::assertSame(
+            200,
+            $this->client->getResponse()->getStatusCode(),
+            'A declared parameter in its accepted shape is not a client mistake.',
+        );
+    }
+
+    /**
      * A parameter belongs to the operation it was declared for.
      *
      * `customerGroup` is declared on the collection alone, so offering it on the detail
@@ -159,6 +208,38 @@ final class DeclaredQueryParameterTest extends WebTestCase
                 operation: OperationName::ProductCollection,
                 description: 'Another module, same name.',
                 schema: ['type' => 'integer'],
+            )),
+        ]);
+    }
+
+    /**
+     * Two modules claiming one base name in *different shapes* collide too, and this is the
+     * case that escaped: `warehouse` and `warehouse[]` are two distinct wire names, so keying
+     * the collision check on the wire name found no duplicate at all.
+     *
+     * The damage was worse than a missed error. Both spellings became accepted, so the shape
+     * check never fired for either — the endpoint took `warehouse` and `warehouse[]` alike,
+     * silently switching off the "one name, one shape" discipline for that name, and neither
+     * module was told another had claimed it.
+     */
+    #[Test]
+    public function two_modules_declaring_one_name_in_different_shapes_is_refused(): void
+    {
+        $this->expectException(DuplicateQueryParameter::class);
+
+        new QueryParameterRegistry([
+            self::declaring(new QueryParameter(
+                name: 'warehouse',
+                operation: OperationName::ProductCollection,
+                description: 'One module, taking one value.',
+                schema: ['type' => 'string'],
+            )),
+            self::declaring(new QueryParameter(
+                name: 'warehouse',
+                operation: OperationName::ProductCollection,
+                description: 'Another module, taking several.',
+                schema: ['type' => 'string'],
+                multiValue: true,
             )),
         ]);
     }

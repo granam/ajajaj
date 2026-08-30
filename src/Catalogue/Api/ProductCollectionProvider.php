@@ -10,7 +10,6 @@ use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
-use Ajajaj\Catalogue\Api\Exception\MisshapedQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
@@ -204,14 +203,23 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $accepted = $this->queryParameters->acceptedNames(OperationName::ProductCollection);
         $unknown = [];
 
-        foreach (\array_keys($request->query->all()) as $parameter) {
+        foreach ($request->query->all() as $parameter => $value) {
             // `knows()`, not `accepts()`: a name whose *other* spelling this operation takes
             // is a known parameter in the wrong shape, and the shape check reports it with
             // the spelling to use. Calling it unknown as well answered one mistake with two
             // problems and offered a remedy — pick another name — that was not the right one.
-            if (!$this->queryParameters->knows(OperationName::ProductCollection, (string) $parameter)) {
-                $unknown[] = new UnknownQueryParameter((string) $parameter, $accepted);
+            if ($this->queryParameters->knows(OperationName::ProductCollection, (string) $parameter)) {
+                continue;
             }
+
+            // Reported with the brackets when a list arrived, because the accepted set beside
+            // it is published in wire spellings — telling a client that wrote `bogus[]` its
+            // parameter `bogus` is unknown, next to names like `availability[]`, invites it to
+            // conclude the brackets were the problem.
+            $unknown[] = new UnknownQueryParameter(
+                \is_array($value) ? $parameter . '[]' : (string) $parameter,
+                $accepted,
+            );
         }
 
         return $unknown;
@@ -671,18 +679,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $states = [];
 
         foreach ($requested as $state) {
-            // A nested array — `?availability[][]=x` — is neither a state nor a scalar this
-            // can report as `given.value`. Refused with the name alone, the same answer a
-            // scalar under a `[]` name gets, because both are the wrong shape rather than the
-            // wrong value.
+            // A nested array — `?availability[][]=x` — never reaches here: the shape check
+            // accepts only a list of scalars under a `[]` name, and refuses everything else
+            // before any value is read. Stated as a guard rather than reported, because
+            // reporting it here published one mistake once per member: two nested members
+            // became two byte-identical problems, which `errors` reserves for genuinely
+            // distinct failures.
             if (!\is_string($state)) {
-                $problems[] = new MisshapedQueryParameter(
-                    'availability[][]',
-                    'availability[]',
-                    $this->queryParameters->acceptedNames(OperationName::ProductCollection),
-                );
-
-                continue;
+                throw new \LogicException('A nested value must have been refused as misshapen.');
             }
 
             // Trimmed because a client's own join may leave a space and it is not part of the

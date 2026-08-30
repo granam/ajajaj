@@ -17,7 +17,8 @@ use Ajajaj\Api\QueryParameter\QueryParameter;
  *
  * `customerGroup` is the issue's own example — a Resolve-stage hook narrowing the catalogue
  * for wholesale customers — so the fixture is shaped like the first real consumer rather
- * than an arbitrary name.
+ * than an arbitrary name. `warehouse` is its multi-value counterpart, present so the `[]`
+ * spelling is exercised from outside the module that implements it.
  *
  * Registered in services_test.yaml rather than constructed by the test, because the tagged
  * iterator is built at compile time; a declaration the test instantiated would never be
@@ -33,6 +34,17 @@ final readonly class PluginQueryParameters implements DeclaresQueryParameters
                 operation: OperationName::ProductCollection,
                 description: 'Prices and narrows the catalogue for a customer group.',
                 schema: ['type' => 'string', 'example' => 'wholesale'],
+            ),
+            // Multi-value, so the `[]` convention is exercised by a module that cannot edit
+            // the catalogue. Without this the only multi-value parameter in the suite is
+            // core's own, and the mechanism would be proven only where it is also
+            // implemented — the same gap `customerGroup` exists to close for single values.
+            new QueryParameter(
+                name: 'warehouse',
+                operation: OperationName::ProductCollection,
+                description: 'Keeps only products stocked in one of these warehouses.',
+                schema: ['type' => 'string', 'example' => 'brno'],
+                multiValue: true,
             ),
         ];
     }

@@ -40,15 +40,23 @@ final readonly class QueryParameterRegistry
             foreach ($declaration->queryParameters() as $parameter) {
                 $operation = $parameter->operation->value;
 
-                // Keyed by the wire name, so `availability[]` and a hypothetical scalar
-                // `availability` are one name rather than two: the registry answers the
-                // question a request asks, which is about the string in the query.
+                // Stored under the wire name, because that is the string a request carries
+                // and every lookup here answers a question about a request.
+                //
+                // But collisions are detected on the *base* name, and the difference is
+                // load-bearing: two modules declaring `warehouse`, one scalar and one
+                // multi-value, produce two distinct wire names and so collided with nothing.
+                // Both spellings then became accepted, which silently switched off the shape
+                // discipline for that name — the endpoint took `warehouse` and `warehouse[]`
+                // alike, and neither module got the error that would have told it another had
+                // claimed the name. A collision must fail the container build whichever
+                // shapes the two declarations chose.
                 $name = $parameter->wireName();
-                $alreadyDeclaredBy = $declaredBy[$operation][$name] ?? null;
+                $alreadyDeclaredBy = $declaredBy[$operation][$parameter->name] ?? null;
 
                 if ($alreadyDeclaredBy !== null) {
                     throw new DuplicateQueryParameter(
-                        $name,
+                        $parameter->name,
                         $parameter->operation,
                         $declaration::class,
                         $alreadyDeclaredBy,
@@ -56,7 +64,7 @@ final readonly class QueryParameterRegistry
                 }
 
                 $byOperation[$operation][$name] = $parameter;
-                $declaredBy[$operation][$name] = $declaration::class;
+                $declaredBy[$operation][$parameter->name] = $declaration::class;
             }
         }
 

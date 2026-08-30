@@ -275,7 +275,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
      * above so the catalogue's own expectations do not move when a plugin declares something.
      * Asserted in its own test rather than ignored.
      */
-    private const array PLUGIN_PARAMETERS = ['customerGroup'];
+    private const array PLUGIN_PARAMETERS = ['customerGroup', 'warehouse[]'];
 
     /**
      * Every parameter the endpoint accepts is documented, every documented one is accepted,
