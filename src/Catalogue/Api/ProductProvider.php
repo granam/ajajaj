@@ -8,7 +8,7 @@ use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
-use Ajajaj\Catalogue\Api\QueryParameter\ScalarQueryParameters;
+use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
 use Ajajaj\Catalogue\Entity\Product;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
@@ -33,7 +33,7 @@ final readonly class ProductProvider implements ProviderInterface
         private ProductPresenter $presenter,
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
-        private ScalarQueryParameters $scalarParameters,
+        private ParameterShapes $parameterShapes,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -86,8 +86,8 @@ final readonly class ProductProvider implements ProviderInterface
     }
 
     /**
-     * Refuses a parameter this endpoint does not accept, or one spelled as an array, rather
-     * than ignoring either.
+     * Refuses a parameter this endpoint does not accept, or one whose value arrived in the
+     * wrong shape, rather than ignoring either.
      *
      * The accepted set is the union of what every module declared for this operation, so a
      * plugin adding one does not edit this class — and a name nobody declared is still
@@ -99,9 +99,9 @@ final readonly class ProductProvider implements ProviderInterface
      * themselves, so the round trips a client can be sent on are bounded by how many
      * parameters it sent rather than by how many rules each one broke.
      *
-     * Array syntax is refused here rather than where `currency` is read, because reading it
-     * is already too late: `getString()` throws on a non-scalar value, so the request would
-     * end in the framework's vocabulary carrying no accepted set.
+     * The shape is checked here rather than where `currency` is read, because reading it is
+     * already too late: `getString()` throws on a non-scalar value, so the request would end
+     * in the framework's vocabulary carrying no accepted set.
      */
     private function refuseMalformedParameters(): void
     {
@@ -112,7 +112,10 @@ final readonly class ProductProvider implements ProviderInterface
         }
 
         foreach (\array_keys($request->query->all()) as $parameter) {
-            if (!$this->queryParameters->accepts(OperationName::Product, (string) $parameter)) {
+            // `knows()`, not `accepts()`: a name whose other spelling this operation takes is
+            // a known parameter in the wrong shape, which the shape check below reports with
+            // the spelling to use rather than sending the client hunting for another name.
+            if (!$this->queryParameters->knows(OperationName::Product, (string) $parameter)) {
                 throw new UnknownQueryParameter(
                     (string) $parameter,
                     $this->queryParameters->acceptedNames(OperationName::Product),
@@ -120,13 +123,13 @@ final readonly class ProductProvider implements ProviderInterface
             }
         }
 
-        $arrayValued = $this->scalarParameters->refuseArrayValues(
+        $misshapen = $this->parameterShapes->refuseMisshapenValues(
             $request->query->all(),
             OperationName::Product,
         );
 
-        if ($arrayValued !== []) {
-            throw $arrayValued[0];
+        if ($misshapen !== []) {
+            throw $misshapen[0];
         }
     }
 }

@@ -10,6 +10,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
+use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
@@ -387,7 +388,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function it_keeps_only_products_in_the_requested_availability(): void
     {
-        $codes = \array_column($this->productsOf('/products?sort=code&availability=in_stock'), 'code');
+        $codes = \array_column($this->productsOf('/products?sort=code&availability[]=in_stock'), 'code');
 
         self::assertSame(['1001', '1002', '1003', '1004', '1005'], $codes);
     }
@@ -395,7 +396,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function it_filters_to_the_other_state_just_as_well(): void
     {
-        $codes = \array_column($this->productsOf('/products?sort=code&availability=out_of_stock'), 'code');
+        $codes = \array_column($this->productsOf('/products?sort=code&availability[]=out_of_stock'), 'code');
 
         self::assertSame(['1006'], $codes);
     }
@@ -409,7 +410,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     public function several_requested_states_are_a_union(): void
     {
         $codes = \array_column(
-            $this->productsOf('/products?sort=code&availability=in_stock,out_of_stock'),
+            $this->productsOf('/products?sort=code&availability[]=in_stock&availability[]=out_of_stock'),
             'code',
         );
 
@@ -437,7 +438,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function a_count_counts_only_what_the_filter_kept(): void
     {
-        $page = $this->get('/products?limit=2&countMode=exact&availability=in_stock');
+        $page = $this->get('/products?limit=2&countMode=exact&availability[]=in_stock');
 
         self::assertSame(self::CATALOGUE_SIZE - 1, $page['total']);
         self::assertTrue($page['totalIsExact']);
@@ -455,7 +456,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     public function paging_a_filtered_listing_visits_every_match_exactly_once(): void
     {
         $seen = [];
-        $uri = '/products?limit=2&sort=code&availability=in_stock';
+        $uri = '/products?limit=2&sort=code&availability[]=in_stock';
 
         for ($page = 0; $page < 10; ++$page) {
             $response = $this->get($uri);
@@ -475,7 +476,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $next = $response['next'];
             self::assertIsString($next);
 
-            $uri = '/products?limit=2&sort=code&availability=in_stock&after=' . \urlencode($next);
+            $uri = '/products?limit=2&sort=code&availability[]=in_stock&after=' . \urlencode($next);
         }
 
         self::assertSame(['1001', '1002', '1003', '1004', '1005'], $seen);
@@ -489,7 +490,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function an_unknown_availability_state_is_refused(): void
     {
-        $this->client->request('GET', '/products?availability=maybe');
+        $this->client->request('GET', '/products?availability[]=maybe');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
@@ -502,7 +503,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         $given = $metadata['given'];
         self::assertIsArray($given);
-        self::assertSame('availability', $given['parameter']);
+        self::assertSame('availability[]', $given['parameter']);
         self::assertSame('maybe', $given['value']);
 
         $expected = $metadata['expected'];
@@ -521,44 +522,42 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function one_unknown_state_refuses_the_whole_filter(): void
     {
-        $this->client->request('GET', '/products?availability=in_stock,nonsense');
+        $this->client->request('GET', '/products?availability[]=in_stock&availability[]=nonsense');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
     }
 
     /**
-     * A trailing comma is what a client's own join produces, and it still names exactly one
-     * state. Refusing it would reject a well-formed question over a separator, and the
-     * problem it published would point at an empty string — telling a client that highlights
-     * `given.value` to highlight nothing.
+     * An empty member is what a client's own loop produces from a blank input, and it names
+     * no state. Skipped rather than refused, so a request that also names a real state is a
+     * well-formed question — and because the problem it would publish points at an empty
+     * string, telling a client that highlights `given.value` to highlight nothing.
      */
     #[Test]
-    public function a_separator_with_no_state_after_it_is_not_a_mistake(): void
+    public function an_empty_member_is_not_a_mistake(): void
     {
-        foreach (['in_stock,', ',in_stock', 'in_stock,,out_of_stock'] as $requested) {
-            $codes = \array_column(
-                $this->productsOf('/products?sort=code&availability=' . \urlencode($requested)),
-                'code',
-            );
+        $codes = \array_column(
+            $this->productsOf('/products?sort=code&availability[]=in_stock&availability[]='),
+            'code',
+        );
 
-            self::assertNotSame([], $codes, $requested);
-            self::assertContains('1001', $codes, $requested);
-        }
+        self::assertNotSame([], $codes);
+        self::assertContains('1001', $codes);
     }
 
     /**
-     * One malformed parameter is one failure. Reporting each empty component separately made
-     * `,` publish two byte-identical members of `errors` — which is reserved for genuinely
-     * distinct failures, and told a client there were two independent things to fix while
-     * giving it no way to tell them apart.
+     * Empty members alone constrain nothing, rather than reporting one mistake once per
+     * member: `errors` is reserved for genuinely distinct failures, and two byte-identical
+     * members would tell a client there were two independent things to fix while giving it no
+     * way to tell them apart.
      */
     #[Test]
-    public function separators_alone_filter_nothing_rather_than_reporting_one_mistake_twice(): void
+    public function empty_members_alone_filter_nothing(): void
     {
-        $page = $this->get('/products?availability=,&countMode=exact');
+        $page = $this->get('/products?availability[]=&availability[]=&countMode=exact');
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
-        self::assertSame(self::CATALOGUE_SIZE, $page['total'], 'Separators alone constrain nothing.');
+        self::assertSame(self::CATALOGUE_SIZE, $page['total'], 'Empty members constrain nothing.');
     }
 
     /**
@@ -569,7 +568,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     #[Test]
     public function a_state_nothing_is_in_yet_is_an_empty_page_not_a_refusal(): void
     {
-        $page = $this->get('/products?availability=pre_order&countMode=exact');
+        $page = $this->get('/products?availability[]=pre_order&countMode=exact');
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
         self::assertSame([], $page['products']);
@@ -927,7 +926,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     public function a_band_and_an_availability_filter_narrow_together(): void
     {
         $codes = \array_column(
-            $this->productsOf('/products?sort=code&priceMin=30000&availability=out_of_stock'),
+            $this->productsOf('/products?sort=code&priceMin=30000&availability[]=out_of_stock'),
             'code',
         );
 
@@ -1204,29 +1203,31 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
-     * `[]` is what PHP, Rails and most HTTP client libraries emit for a list, so it is the
-     * natural first guess for `availability` — which genuinely takes several values, just
-     * comma-separated. `ParameterBag::getString()` threw before the endpoint's own
-     * validation ran, so the client was told its value was non-scalar and nothing about the
-     * convention it should have used.
+     * A list under a single-value name is refused, in this endpoint's own vocabulary rather
+     * than the framework's.
+     *
+     * `ParameterBag::getString()` and `getInt()` throw on a non-scalar value before an
+     * endpoint's own validation runs, so this used to answer a bare `bad-request` with empty
+     * `metadata` — the right status, naming no remedy, while every other malformed value
+     * here publishes the accepted set.
      */
     #[Test]
-    public function a_parameter_given_an_array_value_is_refused_in_this_endpoint_s_vocabulary(): void
+    public function a_list_under_a_single_value_name_is_refused(): void
     {
-        $this->client->request('GET', '/products?availability[]=in_stock');
+        $this->client->request('GET', '/products?limit[]=5');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/non-scalar-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
 
         $given = $metadata['given'];
         self::assertIsArray($given);
-        self::assertSame('availability', $given['parameter']);
+        self::assertSame('limit[]', $given['parameter'], 'A client sees back the spelling it used.');
         self::assertArrayNotHasKey(
             'value',
             $given,
@@ -1235,75 +1236,109 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         $expected = $metadata['expected'];
         self::assertIsArray($expected);
-        self::assertSame(
-            $this->acceptedParameters(),
-            $expected['allowed'],
-            'The remedy is the accepted set, as it is for every other malformed value here.',
-        );
+        self::assertSame('limit', $expected['parameter'], 'The remedy is the accepted spelling.');
+        self::assertSame($this->acceptedParameters(), $expected['allowed']);
     }
 
     /**
-     * Endpoint-wide, not fixed for the parameter that prompted it: the check runs before any
-     * value is read, so a parameter added later inherits it without its author knowing this
-     * exists. `limit` is in the list deliberately — it goes through `getInt()` rather than
-     * `getString()`, and a fix written against one of them would leave the other blunt.
+     * And the mirror image: one value under a `[]` name. Both directions are refused, because
+     * a spelling that is merely *preferred* is not a convention — accepting
+     * `?availability=in_stock` beside the bracket form would publish one name describing two
+     * shapes, and leave a client guessing which the endpoint meant.
      */
     #[Test]
-    public function every_accepted_parameter_answers_array_syntax_the_same_way(): void
+    public function one_value_under_a_multi_value_name_is_refused(): void
     {
-        foreach ($this->acceptedParameters() as $parameter) {
-            $this->client->request('GET', \sprintf('/products?%s[]=x', $parameter));
-
-            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $parameter);
-
-            $problem = ResponseBody::json($this->client->getResponse());
-
-            self::assertSame('/errors/non-scalar-query-parameter', $problem['type'], $parameter);
-
-            $metadata = $problem['metadata'];
-            self::assertIsArray($metadata);
-
-            $given = $metadata['given'];
-            self::assertIsArray($given);
-            self::assertSame($parameter, $given['parameter'], $parameter);
-        }
-    }
-
-    /**
-     * The asymmetry this fix exists to remove ran the other way: a client inventing a
-     * parameter was handed the accepted set, while one naming a real parameter with the
-     * wrong syntax got a bare `bad-request`. Fixing the second must not cost the first — an
-     * unknown name is still unknown whatever syntax carried it, and its remedy is a different
-     * name rather than a different spelling.
-     */
-    #[Test]
-    public function an_unknown_name_in_array_syntax_is_still_an_unknown_parameter(): void
-    {
-        $this->client->request('GET', '/products?nonsense[]=x');
+        $this->client->request('GET', '/products?availability=in_stock');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
 
         $given = $metadata['given'];
         self::assertIsArray($given);
-        self::assertSame('nonsense', $given['parameter']);
+        self::assertSame('availability', $given['parameter'], 'A client sees back the spelling it used.');
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(
+            'availability[]',
+            $expected['parameter'],
+            'A client sending one state must be told the name carries brackets.',
+        );
     }
 
     /**
-     * Collected like every other value failure, so a request with two array-syntax
-     * parameters is one round trip rather than two — and so a client fixing what it was told
-     * does not discover the second only afterwards.
+     * Endpoint-wide, not fixed for the parameter that prompted it: the check runs before any
+     * value is read, so a parameter declared later inherits it without its author knowing
+     * this exists. `limit` is covered deliberately — it goes through `getInt()` rather than
+     * `getString()`, and a fix written against one of them would leave the other blunt.
      */
     #[Test]
-    public function several_parameters_in_array_syntax_are_reported_together(): void
+    public function every_accepted_parameter_refuses_the_shape_it_does_not_take(): void
     {
-        $this->client->request('GET', '/products?availability[]=in_stock&limit[]=5');
+        foreach ($this->acceptedParameters() as $accepted) {
+            // The other spelling of the same parameter, which is the one it must refuse.
+            $wrong = \str_ends_with($accepted, '[]')
+                ? \substr($accepted, 0, -2)
+                : $accepted . '[]';
+
+            $this->client->request('GET', \sprintf('/products?%s=x', $wrong));
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $wrong);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/misshaped-query-parameter', $problem['type'], $wrong);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $expected = $metadata['expected'];
+            self::assertIsArray($expected);
+            self::assertSame($accepted, $expected['parameter'], $wrong);
+        }
+    }
+
+    /**
+     * An unknown name is unknown whatever shape carried it, and its remedy is a different
+     * name rather than a different shape — pointing a client at the smaller of its two
+     * mistakes would send it back twice.
+     */
+    #[Test]
+    public function an_unknown_name_in_either_shape_is_still_an_unknown_parameter(): void
+    {
+        foreach (['nonsense[]=x', 'nonsense=x'] as $query) {
+            $this->client->request('GET', '/products?' . $query);
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $query);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame('nonsense', $given['parameter'], $query);
+        }
+    }
+
+    /**
+     * Collected like every other value failure, so a request with two misshapen parameters is
+     * one round trip rather than two.
+     */
+    #[Test]
+    public function several_misshapen_parameters_are_reported_together(): void
+    {
+        $this->client->request('GET', '/products?availability=in_stock&limit[]=5');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
@@ -1318,7 +1353,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
 
         foreach ($errors as $error) {
             self::assertIsArray($error);
-            self::assertSame('/errors/non-scalar-query-parameter', $error['type']);
+            self::assertSame('/errors/misshaped-query-parameter', $error['type']);
 
             $metadata = $error['metadata'];
             self::assertIsArray($metadata);
@@ -1328,17 +1363,17 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $parameters[] = $given['parameter'];
         }
 
-        self::assertSame(['availability', 'limit'], $parameters);
+        self::assertSame(['availability', 'limit[]'], $parameters);
     }
 
     /**
-     * A malformed name and a malformed syntax are two distinct failures, and both are the
+     * A malformed name and a malformed shape are two distinct failures, and both are the
      * client's to fix — reporting only one would send it back for the other.
      */
     #[Test]
-    public function an_array_value_and_an_unknown_name_are_reported_together(): void
+    public function a_misshapen_value_and_an_unknown_name_are_reported_together(): void
     {
-        $this->client->request('GET', '/products?availability[]=in_stock&bogus=1');
+        $this->client->request('GET', '/products?limit[]=5&bogus=1');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
@@ -1356,37 +1391,37 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $types[] = $error['type'];
         }
 
-        self::assertContains('/errors/non-scalar-query-parameter', $types);
+        self::assertContains('/errors/misshaped-query-parameter', $types);
         self::assertContains('/errors/unknown-query-parameter', $types);
     }
 
     /**
      * The cost of refusing to coerce, pinned so a later refactor cannot reverse it quietly.
      *
-     * Once anything was sent as an array, the remaining value checks do not run — so an
+     * Once anything arrived in the wrong shape, the remaining value checks do not run — so an
      * unrelated bad `limit` in the same request goes unreported and the client hears about it
      * on the next round trip. That is the deliberate trade: reading those values means
-     * coercing the array first, and every problem built from a coerced value describes
+     * coercing the wrong shape first, and every problem built from a coerced value describes
      * something nobody sent. Reporting a real mistake late beats reporting an invented one
      * now.
      *
-     * An unknown *name* is different and still travels with the array problem, because
+     * An unknown *name* is different and still travels with the shape problem, because
      * recognising a name reads no value.
      */
     #[Test]
-    public function an_array_value_defers_the_other_value_checks_but_not_the_name_check(): void
+    public function a_misshapen_value_defers_the_other_value_checks_but_not_the_name_check(): void
     {
-        $this->client->request('GET', '/products?availability[]=in_stock&limit=5000');
+        $this->client->request('GET', '/products?availability=in_stock&limit=5000');
 
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/non-scalar-query-parameter',
+            '/errors/misshaped-query-parameter',
             $problem['type'],
             'A value that was never read cannot be reported as invalid.',
         );
 
-        $this->client->request('GET', '/products?availability[]=in_stock&limit=5000&bogus=1');
+        $this->client->request('GET', '/products?availability=in_stock&limit=5000&bogus=1');
 
         $problem = ResponseBody::json($this->client->getResponse());
 
@@ -1403,29 +1438,68 @@ final class ProductCollectionEndpointTest extends WebTestCase
         }
 
         self::assertSame(
-            ['/errors/unknown-query-parameter', '/errors/non-scalar-query-parameter'],
+            ['/errors/unknown-query-parameter', '/errors/misshaped-query-parameter'],
             $types,
-            'The unknown name is reported beside the array; the unread limit still is not.',
+            'The unknown name is reported beside the shape; the unread limit still is not.',
         );
     }
 
     /**
-     * The array check runs before any value is read, so a parameter carrying an array is
-     * never coerced — which is what stops a second, contradictory problem being reported
-     * about a value the client did not send. `?limit[]=5` must not also complain that limit
-     * is out of range because the array cast to nought.
+     * The shape check runs before any value is read, so a misshapen value is never coerced —
+     * which is what stops a second, contradictory problem about a value the client did not
+     * send. `?limit[]=5` must not also complain that limit is out of range because the array
+     * cast to nought.
      */
     #[Test]
-    public function an_array_value_is_not_also_reported_as_an_invalid_value(): void
+    public function a_misshapen_value_is_not_also_reported_as_an_invalid_value(): void
     {
         $this->client->request('GET', '/products?limit[]=5');
 
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/non-scalar-query-parameter',
+            '/errors/misshaped-query-parameter',
             $problem['type'],
-            'One mistake is one problem: the array was never coerced, so there is no bad value to report.',
+            'One mistake is one problem: the value was never read, so there is nothing to report as invalid.',
+        );
+    }
+
+    /**
+     * The published name carries the brackets, so a client reading `/docs` and a client
+     * correcting a typo see the same spelling the endpoint accepts.
+     */
+    #[Test]
+    public function a_multi_value_parameter_is_published_with_its_brackets(): void
+    {
+        $this->client->request('GET', '/docs.json');
+
+        $paths = ResponseBody::json($this->client->getResponse())['paths'];
+        self::assertIsArray($paths);
+
+        $collection = $paths['/products'];
+        self::assertIsArray($collection);
+
+        $operation = $collection['get'];
+        self::assertIsArray($operation);
+
+        $declared = $operation['parameters'];
+        self::assertIsArray($declared);
+
+        $parameters = \array_column($declared, 'schema', 'name');
+
+        self::assertArrayHasKey('availability[]', $parameters);
+        self::assertArrayNotHasKey('availability', $parameters, 'One name, one shape.');
+
+        $schema = $parameters['availability[]'];
+        self::assertIsArray($schema);
+        self::assertSame('array', $schema['type']);
+
+        $items = $schema['items'];
+        self::assertIsArray($items);
+        self::assertSame(
+            \array_column(Availability::cases(), 'value'),
+            $items['enum'],
+            'The published cases are the cases the filter checks against.',
         );
     }
 

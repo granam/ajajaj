@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Catalogue\Api\Problem;
+
+use Ajajaj\Api\Problem\DocumentsProblemType;
+
+/**
+ * What a `misshaped-query-parameter` body carries beyond the standard members.
+ *
+ * `expected.parameter` is its own: the accepted spelling of the same parameter, which is the
+ * whole remedy and is not derivable from `expected.allowed` without knowing the convention.
+ * Declared so a client reading the documentation can find the error before receiving it.
+ */
+final readonly class MisshapedQueryParameterDocumentation implements DocumentsProblemType
+{
+    public function typeSlug(): string
+    {
+        return 'misshaped-query-parameter';
+    }
+
+    public function metadataProperties(): array
+    {
+        return [
+            'expected' => [
+                'type' => 'object',
+                'properties' => [
+                    'parameter' => [
+                        'type' => 'string',
+                        'description' => 'The accepted spelling of the parameter that was sent, '
+                            . 'which is the remedy: a name ending in `[]` takes several values '
+                            . 'and one without takes exactly one.',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    public function description(): string
+    {
+        return 'The request sent a parameter this endpoint accepts in the wrong shape — a list '
+            . 'where one value belongs, or one value where a list does. This API spells a '
+            . 'multi-value parameter with a `[]` suffix on the name and repeats it per value '
+            . '(`?availability[]=in_stock&availability[]=on_backorder`); every other parameter '
+            . 'takes exactly one value and refuses a list. Both directions are refused rather '
+            . 'than one being merely preferred, so a published name describes exactly one '
+            . 'shape. `given.value` is absent on this type, because half its cases carry an '
+            . 'array and no scalar faithfully stands for one.';
+    }
+}

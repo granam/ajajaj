@@ -7,6 +7,7 @@ namespace Ajajaj\Catalogue\Api\QueryParameter;
 use Ajajaj\Api\QueryParameter\DeclaresQueryParameters;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameter;
+use Ajajaj\Stock\Availability\Availability;
 
 /**
  * What the catalogue's own read endpoints accept.
@@ -84,13 +85,19 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 name: 'availability',
                 operation: OperationName::ProductCollection,
                 description: 'Keep only products a client can get in one of these states, '
-                    . 'comma-separated: in_stock, out_of_stock, on_backorder, pre_order. '
+                    . 'repeated per state: `?availability[]=in_stock&availability[]=on_backorder`. '
                     . 'Several states are a union, as ticking two boxes of one facet is. '
                     . 'Omitted, nothing is filtered — the catalogue is not narrowed to '
                     . 'sellable products by default, so an export sees everything and a '
                     . 'storefront asks for what it wants to show. A product matches when '
                     . 'any one of its variants does.',
-                schema: ['type' => 'string', 'example' => 'in_stock,on_backorder'],
+                // The item schema. QueryParameter::wireSchema() wraps it in the array, so the
+                // cases a client reads in /docs are the cases the filter checks against.
+                schema: [
+                    'type' => 'string',
+                    'enum' => \array_column(Availability::cases(), 'value'),
+                ],
+                multiValue: true,
             ),
             new QueryParameter(
                 name: 'priceMin',

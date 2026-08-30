@@ -68,11 +68,11 @@ final readonly class DeclaredParameterOpenApiFactory implements OpenApiFactoryIn
     private static function publish(QueryParameter $parameter): ParameterModel
     {
         return new ParameterModel(
-            name: $parameter->name,
+            name: $parameter->wireName(),
             in: 'query',
             description: $parameter->description,
             required: false,
-            schema: $parameter->schema,
+            schema: $parameter->wireSchema(),
         );
     }
 }

@@ -237,14 +237,14 @@ services:
     Ajajaj\Catalogue\Api\QueryParameter\CatalogueQueryParameters:
         alias: ajajaj.catalogue.api.query_parameters
 
-    # Refuses array syntax on an accepted parameter before its value is read. Both providers
-    # use it, because ParameterBag throws on a non-scalar value wherever it is asked — so a
-    # check living inside one endpoint would leave the other answering in the framework's
-    # vocabulary rather than this API's.
-    ajajaj.catalogue.api.scalar_query_parameters:
-        class: Ajajaj\Catalogue\Api\QueryParameter\RegistryScalarQueryParameters
-    Ajajaj\Catalogue\Api\QueryParameter\ScalarQueryParameters:
-        alias: ajajaj.catalogue.api.scalar_query_parameters
+    # Refuses a value whose shape does not match its parameter's name, before that value is
+    # read. Both providers use it, because ParameterBag throws on a non-scalar value wherever
+    # it is asked — so a check living inside one endpoint would leave the other answering in
+    # the framework's vocabulary rather than this API's.
+    ajajaj.catalogue.api.parameter_shapes:
+        class: Ajajaj\Catalogue\Api\QueryParameter\RegistryParameterShapes
+    Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes:
+        alias: ajajaj.catalogue.api.parameter_shapes
 
     ajajaj.catalogue.api.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider

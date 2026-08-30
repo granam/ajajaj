@@ -10,11 +10,12 @@ use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
+use Ajajaj\Catalogue\Api\Exception\MisshapedQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
 use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
-use Ajajaj\Catalogue\Api\QueryParameter\ScalarQueryParameters;
+use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
@@ -63,7 +64,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private Pipeline $pipeline,
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
-        private ScalarQueryParameters $scalarParameters,
+        private ParameterShapes $parameterShapes,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -204,7 +205,11 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $unknown = [];
 
         foreach (\array_keys($request->query->all()) as $parameter) {
-            if (!$this->queryParameters->accepts(OperationName::ProductCollection, (string) $parameter)) {
+            // `knows()`, not `accepts()`: a name whose *other* spelling this operation takes
+            // is a known parameter in the wrong shape, and the shape check reports it with
+            // the spelling to use. Calling it unknown as well answered one mistake with two
+            // problems and offered a remedy — pick another name — that was not the right one.
+            if (!$this->queryParameters->knows(OperationName::ProductCollection, (string) $parameter)) {
                 $unknown[] = new UnknownQueryParameter((string) $parameter, $accepted);
             }
         }
@@ -229,22 +234,22 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         // Asked before any getString()/getInt() below, which is what the check is for: those
         // throw on a non-scalar value, so an array reaching one of them would end the request
         // in the framework's vocabulary before this endpoint could name a remedy.
-        $arrayValued = $this->scalarParameters->refuseArrayValues(
+        $misshapen = $this->parameterShapes->refuseMisshapenValues(
             $request->query->all(),
             OperationName::ProductCollection,
         );
 
         /** @var list<ProvidesApiProblem&\Throwable> $problems */
-        $problems = \array_merge($this->unknownParameters($request), $arrayValued);
+        $problems = \array_merge($this->unknownParameters($request), $misshapen);
 
-        // Raised as soon as any value was sent as an array, rather than collected onwards
-        // with the rest. Every check below reads a value, and a value this request does not
-        // have would be coerced to one nobody sent — `?limit[]=5` reported as out of range
+        // Raised as soon as any value arrived in the wrong shape, rather than collected
+        // onwards with the rest. Every check below reads a value, and a value of the wrong
+        // shape would be coerced to one nobody sent — `?limit[]=5` reported as out of range
         // because the array cast to nought, one mistake published as two contradictory
         // problems. An unknown *name* does not block coercion and so is not raised here: it
         // travels with the value failures, which is what lets `?priceMin=6&priceMax=3&bogus=1`
         // report the inverted band and the typo together.
-        if ($arrayValued !== []) {
+        if ($misshapen !== []) {
             $this->raise($problems);
         }
 
@@ -617,9 +622,16 @@ final readonly class ProductCollectionProvider implements ProviderInterface
     /**
      * The availability states a client asked for, or none if it asked for nothing.
      *
-     * **Comma-separated, and multi-select by nature.** `?availability=in_stock,on_backorder`
+     * **Repeated, not comma-separated:** `?availability[]=in_stock&availability[]=on_backorder`
      * is a union, because that is what ticking two boxes of one facet means everywhere; an
      * equality filter would make it two requests a client has to merge itself.
+     *
+     * The `[]` spelling is the API's one multi-value convention, and it replaced a comma
+     * because a delimiter inside the value cannot be escaped: `%2C` and `,` decode to the
+     * same string before any code here runs, so a comma-split parameter can never carry a
+     * value containing one. Harmless for a closed enum and unfixable for the free-text
+     * parameters this API will grow, so the convention is settled now rather than split per
+     * parameter later.
      *
      * **No default.** An empty parameter filters nothing, so `GET /products` keeps returning
      * the whole catalogue. A storefront wanting sellable-only asks for it — the reverse, a
@@ -638,42 +650,61 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      */
     private function requestedAvailabilities(Request $request, array &$problems): array
     {
-        $requested = $request->query->getString('availability');
+        // The wire name carries the brackets; PHP strips them when parsing, so the value
+        // arrives under the bare key. Reading `all()` rather than a typed accessor because
+        // ParameterBag has none that returns a list — and because the shape has already been
+        // checked, so this is a read rather than a second validation.
+        $requested = $request->query->all()['availability'] ?? null;
 
-        if ($requested === '') {
+        if ($requested === null) {
             return [];
+        }
+
+        // Guaranteed by the shape check that ran before any value was read; stated so the
+        // impossible case has a defined outcome rather than a coerced one.
+        if (!\is_array($requested)) {
+            throw new \LogicException('A multi-value parameter must have been refused as non-array.');
         }
 
         $allowed = \array_column(Availability::cases(), 'value');
 
         $states = [];
 
-        foreach (\explode(',', $requested) as $state) {
-            // Trimmed because `in_stock, out_of_stock` is what a human writes and the space
-            // is not part of the value. Not case-folded: these are enum values, and matching
-            // `IN_STOCK` would publish a second spelling nothing else in the API accepts.
+        foreach ($requested as $state) {
+            // A nested array — `?availability[][]=x` — is neither a state nor a scalar this
+            // can report as `given.value`. Refused with the name alone, the same answer a
+            // scalar under a `[]` name gets, because both are the wrong shape rather than the
+            // wrong value.
+            if (!\is_string($state)) {
+                $problems[] = new MisshapedQueryParameter(
+                    'availability[][]',
+                    'availability[]',
+                    $this->queryParameters->acceptedNames(OperationName::ProductCollection),
+                );
+
+                continue;
+            }
+
+            // Trimmed because a client's own join may leave a space and it is not part of the
+            // value. Not case-folded: these are enum values, and matching `IN_STOCK` would
+            // publish a second spelling nothing else in the API accepts.
             $state = \trim($state);
 
-            // A separator artefact, not a state anyone asked for: `in_stock,` is what a
-            // client's own join produces, and refusing it would reject a request that names
-            // exactly one valid state. Reporting it instead would publish `given.value: ""`,
-            // which tells a client highlighting the offending token to highlight nothing —
-            // and two of them in `,` would publish one mistake as two indistinguishable
-            // members of `errors`, which is reserved for genuinely distinct failures.
-            //
-            // Inside the loop rather than a guard on the whole string, because an empty
-            // component appears between two commas as readily as at either end.
+            // An empty member is a client's join artefact — `?availability[]=` — rather than a
+            // state anyone asked for. Skipped rather than reported, because publishing
+            // `given.value: ""` tells a client highlighting the offending token to highlight
+            // nothing.
             if ($state === '') {
                 continue;
             }
 
             if (Availability::tryFrom($state) === null) {
                 $problems[] = new InvalidQueryParameter(
-                    'availability',
+                    'availability[]',
                     $state,
                     ['allowed' => $allowed],
                     \sprintf(
-                        'availability must be one of: %s. Separate several with commas.',
+                        'availability must be one of: %s. Repeat the parameter for several.',
                         \implode(', ', $allowed),
                     ),
                 );
@@ -681,8 +712,8 @@ final readonly class ProductCollectionProvider implements ProviderInterface
                 continue;
             }
 
-            // Deduplicated, so `?availability=in_stock,in_stock` is one accepted value rather
-            // than a repeated IN member. Values, not keys, because the filter takes a list.
+            // Deduplicated, so a repeated state is one accepted value rather than a repeated
+            // IN member. Values, not keys, because the filter takes a list.
             if (!\in_array($state, $states, true)) {
                 $states[] = $state;
             }

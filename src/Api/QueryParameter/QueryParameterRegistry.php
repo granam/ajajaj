@@ -39,19 +39,24 @@ final readonly class QueryParameterRegistry
         foreach ($declarations as $declaration) {
             foreach ($declaration->queryParameters() as $parameter) {
                 $operation = $parameter->operation->value;
-                $alreadyDeclaredBy = $declaredBy[$operation][$parameter->name] ?? null;
+
+                // Keyed by the wire name, so `availability[]` and a hypothetical scalar
+                // `availability` are one name rather than two: the registry answers the
+                // question a request asks, which is about the string in the query.
+                $name = $parameter->wireName();
+                $alreadyDeclaredBy = $declaredBy[$operation][$name] ?? null;
 
                 if ($alreadyDeclaredBy !== null) {
                     throw new DuplicateQueryParameter(
-                        $parameter->name,
+                        $name,
                         $parameter->operation,
                         $declaration::class,
                         $alreadyDeclaredBy,
                     );
                 }
 
-                $byOperation[$operation][$parameter->name] = $parameter;
-                $declaredBy[$operation][$parameter->name] = $declaration::class;
+                $byOperation[$operation][$name] = $parameter;
+                $declaredBy[$operation][$name] = $declaration::class;
             }
         }
 
@@ -90,5 +95,38 @@ final readonly class QueryParameterRegistry
     public function accepts(OperationName $operation, string $name): bool
     {
         return isset($this->byOperation[$operation->value][$name]);
+    }
+
+    /**
+     * Whether this operation's parameter of that wire name takes several values.
+     *
+     * Asked by the providers to decide which shape a value must arrive in: a `[]` name
+     * requires an array and a bare name refuses one. Answers false for a name nobody
+     * declared, which is not a judgement about it — an unknown name is refused as unknown
+     * before its value is ever considered.
+     */
+    public function isMultiValue(OperationName $operation, string $name): bool
+    {
+        return $this->byOperation[$operation->value][$name]->multiValue ?? false;
+    }
+
+    /**
+     * Whether this operation has a parameter of that name in *either* shape.
+     *
+     * The question the unknown-name check asks, and deliberately not the same as `accepts()`:
+     * `availability` is not accepted — the accepted spelling is `availability[]` — but it is
+     * not an unknown name either, and calling it one publishes the wrong remedy. It is a
+     * known parameter in the wrong shape, which the shape check reports with the spelling to
+     * use.
+     *
+     * Without this split, one mistake was answered as two problems: `?availability=in_stock`
+     * reported an unknown parameter *and* a misshaped one, telling a client there were two
+     * independent things to fix.
+     */
+    public function knows(OperationName $operation, string $name): bool
+    {
+        return $this->accepts($operation, $name)
+            || $this->accepts($operation, $name . '[]')
+            || (\str_ends_with($name, '[]') && $this->accepts($operation, \substr($name, 0, -2)));
     }
 }

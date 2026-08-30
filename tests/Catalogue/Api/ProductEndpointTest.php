@@ -147,7 +147,7 @@ final class ProductEndpointTest extends WebTestCase
      * refuses.
      */
     #[Test]
-    public function a_parameter_given_an_array_value_is_refused_in_this_endpoint_s_vocabulary(): void
+    public function a_list_under_a_single_value_name_is_refused(): void
     {
         $this->client->request('GET', '/products/1560?currency[]=CZK');
 
@@ -155,18 +155,19 @@ final class ProductEndpointTest extends WebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/non-scalar-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
 
         $given = $metadata['given'];
         self::assertIsArray($given);
-        self::assertSame('currency', $given['parameter']);
+        self::assertSame('currency[]', $given['parameter']);
         self::assertArrayNotHasKey('value', $given);
 
         $expected = $metadata['expected'];
         self::assertIsArray($expected);
+        self::assertSame('currency', $expected['parameter']);
         self::assertSame(['currency'], $expected['allowed']);
     }
 
@@ -176,13 +177,13 @@ final class ProductEndpointTest extends WebTestCase
      * tell a client its syntax mistake was a missing product.
      */
     #[Test]
-    public function an_array_value_is_refused_before_the_product_is_looked_up(): void
+    public function a_misshapen_value_is_refused_before_the_product_is_looked_up(): void
     {
         $this->client->request('GET', '/products/9999?currency[]=CZK');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/non-scalar-query-parameter',
+            '/errors/misshaped-query-parameter',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -192,7 +193,7 @@ final class ProductEndpointTest extends WebTestCase
      * name, not a different spelling.
      */
     #[Test]
-    public function an_unknown_name_in_array_syntax_is_still_an_unknown_parameter(): void
+    public function an_unknown_name_in_bracket_syntax_is_still_an_unknown_parameter(): void
     {
         $this->client->request('GET', '/products/1560?nonsense[]=x');
 

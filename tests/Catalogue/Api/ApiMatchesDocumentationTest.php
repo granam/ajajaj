@@ -255,7 +255,10 @@ final class ApiMatchesDocumentationTest extends WebTestCase
      */
     private const array EXPECTED_COLLECTION_PARAMETERS = [
         'after',
-        'availability',
+        // The wire spelling, brackets included: `availability` takes several values, and this
+        // API names a multi-value parameter with a `[]` suffix. Written as sent, because that
+        // is what both the allow-list and the published documentation carry.
+        'availability[]',
         'countMode',
         'currency',
         'direction',
