@@ -55,8 +55,6 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 {
     private const int MAXIMUM_LIMIT = 100;
 
-    private const int DEFAULT_LIMIT = 30;
-
     public function __construct(
         private ProductSource $productSource,
         private ProductPresenter $presenter,
@@ -551,7 +549,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         return $this->wholeNumber(
             $request,
             $parameter,
-            ['minimum' => 0],
+            ['minimum' => 0, 'maximum' => \PHP_INT_MAX],
             \sprintf('%s must be a whole number of minor units — 50000 for 500,00 Kč', $parameter),
             $problems,
         );
@@ -584,10 +582,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         );
 
         // A client sending `?limit=` has set no page size rather than made a mistake — it is
-        // what an unset control serialises to — so it gets the default. Refusing it told such
-        // a client about a filter flag it has no way to act on.
+        // what an unset control serialises to — so it gets the default. This is a change in
+        // what the endpoint answers: `getInt()` read an empty value as nought and refused it
+        // as out of range, via a message about a filter flag the client could not act on.
+        // It joins the larger of the two groups this endpoint already had — `sort`,
+        // `currency` and the price bounds all read an empty value as unset, while `countMode`
+        // and `direction` refuse one, and those two are the outliers.
         if ($limit === null) {
-            return self::DEFAULT_LIMIT;
+            return Criteria::DEFAULT_LIMIT;
         }
 
         if ($limit < 1 || $limit > self::MAXIMUM_LIMIT) {
@@ -678,11 +680,16 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $largest = (string) \PHP_INT_MAX;
 
         if (\strlen($raw) > \strlen($largest) || (\strlen($raw) === \strlen($largest) && $raw > $largest)) {
+            // The caller's remedy, not `PHP_INT_MAX`. What overflowed is this method's own
+            // arithmetic, which is a fact about PHP rather than about the parameter — telling
+            // a client that `limit` may go up to 9223372036854775807 sends it to retry with a
+            // million and collect a second 400. `expected` is the member this API tells
+            // clients to act on, so it has to name the bound they can actually satisfy.
             $problems[] = new InvalidQueryParameter(
                 $parameter,
                 $raw,
-                ['maximum' => \PHP_INT_MAX],
-                \sprintf('%s is larger than any whole number this shop can hold, got "%s".', $parameter, $raw),
+                $expected,
+                \sprintf('%s, got "%s".', $rule, $raw),
             );
 
             return null;

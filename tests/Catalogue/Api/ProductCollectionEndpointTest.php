@@ -461,6 +461,14 @@ final class ProductCollectionEndpointTest extends WebTestCase
             $given['value'],
             'Saturating to PHP_INT_MAX would report a number nobody sent.',
         );
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(
+            100,
+            $expected['maximum'],
+            'The remedy is the bound the client can satisfy, not the one PHP\'s arithmetic hit.',
+        );
     }
 
     /**

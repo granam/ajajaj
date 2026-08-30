@@ -26,8 +26,15 @@ final class Criteria
     /** @var list<Sorting> */
     private array $sorting = [];
 
+    /**
+     * The page size a client that named none gets. Here rather than in the API layer because
+     * this is where it takes effect — the provider and the published schema both name it, and
+     * three independent copies of 30 would disagree the first time one was changed.
+     */
+    public const int DEFAULT_LIMIT = 30;
+
     public function __construct(
-        private int $limit = 30,
+        private int $limit = self::DEFAULT_LIMIT,
         /**
          * Keyset cursor: the last row of the previous page, encoded. Null for the first
          * page. Not an offset — see KeysetPage for why.

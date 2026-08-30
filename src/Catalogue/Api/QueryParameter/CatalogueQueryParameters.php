@@ -7,6 +7,7 @@ namespace Ajajaj\Catalogue\Api\QueryParameter;
 use Ajajaj\Api\QueryParameter\DeclaresQueryParameters;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameter;
+use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Stock\Availability\Availability;
 
 /**
@@ -39,8 +40,21 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
             new QueryParameter(
                 name: 'limit',
                 operation: OperationName::ProductCollection,
-                description: 'Products per page, 1-100. Defaults to 30.',
-                schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 30],
+                description: \sprintf(
+                    'Products per page, 1-100. Defaults to %d, which is also what an empty '
+                        . 'value means — a control the client has not set.',
+                    Criteria::DEFAULT_LIMIT,
+                ),
+                schema: [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'maximum' => 100,
+                    // Canonical spelling only — `005` is refused, so the pattern says so
+                    // rather than leaving a client to discover it at runtime. The same
+                    // check the price bounds publish, because they share the parser.
+                    'pattern' => '^(0|[1-9][0-9]*)$',
+                    'default' => Criteria::DEFAULT_LIMIT,
+                ],
             ),
             new QueryParameter(
                 name: 'after',
