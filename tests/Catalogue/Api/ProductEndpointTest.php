@@ -138,6 +138,72 @@ final class ProductEndpointTest extends WebTestCase
     }
 
     /**
+     * The same failure as on the collection endpoint, and it has to be fixed in both: this
+     * one reads `currency` through the same `getString()`, which throws before the provider
+     * can say anything about the accepted set.
+     *
+     * Reported against this endpoint's own accepted names, not the collection's — a client
+     * correcting a mistake here must not be pointed at `limit`, which this endpoint also
+     * refuses.
+     */
+    #[Test]
+    public function a_parameter_given_an_array_value_is_refused_in_this_endpoint_s_vocabulary(): void
+    {
+        $this->client->request('GET', '/products/1560?currency[]=CZK');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/non-scalar-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('currency', $given['parameter']);
+        self::assertArrayNotHasKey('value', $given);
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(['currency'], $expected['allowed']);
+    }
+
+    /**
+     * Before the lookup, for the reason the unknown-name check already is: a malformed
+     * request is malformed whether or not the product exists, and answering 404 first would
+     * tell a client its syntax mistake was a missing product.
+     */
+    #[Test]
+    public function an_array_value_is_refused_before_the_product_is_looked_up(): void
+    {
+        $this->client->request('GET', '/products/9999?currency[]=CZK');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/non-scalar-query-parameter',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
+     * An unknown name stays unknown whatever syntax carried it — its remedy is a different
+     * name, not a different spelling.
+     */
+    #[Test]
+    public function an_unknown_name_in_array_syntax_is_still_an_unknown_parameter(): void
+    {
+        $this->client->request('GET', '/products/1560?nonsense[]=x');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/unknown-query-parameter',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
      * The documentation has its own format list, separate from the resource formats — so
      * narrowing one silently broke the other once already. This asserts the generated
      * OpenAPI stays reachable and actually describes the catalogue.

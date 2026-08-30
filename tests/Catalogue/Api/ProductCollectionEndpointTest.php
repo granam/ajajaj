@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -48,6 +50,7 @@ final class ProductCollectionEndpointTest extends WebTestCase
     private const int CHEAPEST_VARIANT_PRICE = 9000;
 
     private const int UNTRANSLATED_PRICE = 62000;
+
 
     private KernelBrowser $client;
     private EntityManagerInterface $entityManager;
@@ -1199,6 +1202,200 @@ final class ProductCollectionEndpointTest extends WebTestCase
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
         self::assertSame([], $page['products']);
         self::assertSame(0, $page['total']);
+    }
+
+    /**
+     * `[]` is what PHP, Rails and most HTTP client libraries emit for a list, so it is the
+     * natural first guess for `availability` — which genuinely takes several values, just
+     * comma-separated. `ParameterBag::getString()` threw before the endpoint's own
+     * validation ran, so the client was told its value was non-scalar and nothing about the
+     * convention it should have used.
+     */
+    #[Test]
+    public function a_parameter_given_an_array_value_is_refused_in_this_endpoint_s_vocabulary(): void
+    {
+        $this->client->request('GET', '/products?availability[]=in_stock');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/non-scalar-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('availability', $given['parameter']);
+        self::assertArrayNotHasKey(
+            'value',
+            $given,
+            'An array has no scalar form, so publishing one would invent a value the client never sent.',
+        );
+
+        $expected = $metadata['expected'];
+        self::assertIsArray($expected);
+        self::assertSame(
+            $this->acceptedParameters(),
+            $expected['allowed'],
+            'The remedy is the accepted set, as it is for every other malformed value here.',
+        );
+    }
+
+    /**
+     * Endpoint-wide, not fixed for the parameter that prompted it: the check runs before any
+     * value is read, so a parameter added later inherits it without its author knowing this
+     * exists. `limit` is in the list deliberately — it goes through `getInt()` rather than
+     * `getString()`, and a fix written against one of them would leave the other blunt.
+     */
+    #[Test]
+    public function every_accepted_parameter_answers_array_syntax_the_same_way(): void
+    {
+        foreach ($this->acceptedParameters() as $parameter) {
+            $this->client->request('GET', \sprintf('/products?%s[]=x', $parameter));
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $parameter);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/non-scalar-query-parameter', $problem['type'], $parameter);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            self::assertSame($parameter, $given['parameter'], $parameter);
+        }
+    }
+
+    /**
+     * The asymmetry this fix exists to remove ran the other way: a client inventing a
+     * parameter was handed the accepted set, while one naming a real parameter with the
+     * wrong syntax got a bare `bad-request`. Fixing the second must not cost the first — an
+     * unknown name is still unknown whatever syntax carried it, and its remedy is a different
+     * name rather than a different spelling.
+     */
+    #[Test]
+    public function an_unknown_name_in_array_syntax_is_still_an_unknown_parameter(): void
+    {
+        $this->client->request('GET', '/products?nonsense[]=x');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+
+        $given = $metadata['given'];
+        self::assertIsArray($given);
+        self::assertSame('nonsense', $given['parameter']);
+    }
+
+    /**
+     * Collected like every other value failure, so a request with two array-syntax
+     * parameters is one round trip rather than two — and so a client fixing what it was told
+     * does not discover the second only afterwards.
+     */
+    #[Test]
+    public function several_parameters_in_array_syntax_are_reported_together(): void
+    {
+        $this->client->request('GET', '/products?availability[]=in_stock&limit[]=5');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        $parameters = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            self::assertSame('/errors/non-scalar-query-parameter', $error['type']);
+
+            $metadata = $error['metadata'];
+            self::assertIsArray($metadata);
+
+            $given = $metadata['given'];
+            self::assertIsArray($given);
+            $parameters[] = $given['parameter'];
+        }
+
+        self::assertSame(['availability', 'limit'], $parameters);
+    }
+
+    /**
+     * A malformed name and a malformed syntax are two distinct failures, and both are the
+     * client's to fix — reporting only one would send it back for the other.
+     */
+    #[Test]
+    public function an_array_value_and_an_unknown_name_are_reported_together(): void
+    {
+        $this->client->request('GET', '/products?availability[]=in_stock&bogus=1');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/invalid-request', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        $types = [];
+
+        foreach ($errors as $error) {
+            self::assertIsArray($error);
+            $types[] = $error['type'];
+        }
+
+        self::assertContains('/errors/non-scalar-query-parameter', $types);
+        self::assertContains('/errors/unknown-query-parameter', $types);
+    }
+
+    /**
+     * The array check runs before any value is read, so a parameter carrying an array is
+     * never coerced — which is what stops a second, contradictory problem being reported
+     * about a value the client did not send. `?limit[]=5` must not also complain that limit
+     * is out of range because the array cast to nought.
+     */
+    #[Test]
+    public function an_array_value_is_not_also_reported_as_an_invalid_value(): void
+    {
+        $this->client->request('GET', '/products?limit[]=5');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(
+            '/errors/non-scalar-query-parameter',
+            $problem['type'],
+            'One mistake is one problem: the array was never coerced, so there is no bad value to report.',
+        );
+    }
+
+    /**
+     * Every parameter this endpoint accepts, in the order it publishes them.
+     *
+     * Asked of the registry rather than restated, so a module declaring a tenth parameter is
+     * covered by the uniformity test without editing this file — which is the property that
+     * test exists to pin. A hand-written list would keep passing while the new name went on
+     * answering array syntax bluntly.
+     *
+     * @return list<string>
+     */
+    private function acceptedParameters(): array
+    {
+        return self::getContainer()
+            ->get(QueryParameterRegistry::class)
+            ->acceptedNames(OperationName::ProductCollection);
     }
 
     /**

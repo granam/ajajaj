@@ -14,6 +14,7 @@ use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
 use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
+use Ajajaj\Catalogue\Api\QueryParameter\ScalarQueryParameters;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
@@ -62,6 +63,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private Pipeline $pipeline,
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
+        private ScalarQueryParameters $scalarParameters,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -224,8 +226,27 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             return new Criteria();
         }
 
+        // Asked before any getString()/getInt() below, which is what the check is for: those
+        // throw on a non-scalar value, so an array reaching one of them would end the request
+        // in the framework's vocabulary before this endpoint could name a remedy.
+        $arrayValued = $this->scalarParameters->refuseArrayValues(
+            $request->query->all(),
+            OperationName::ProductCollection,
+        );
+
         /** @var list<ProvidesApiProblem&\Throwable> $problems */
-        $problems = $this->unknownParameters($request);
+        $problems = \array_merge($this->unknownParameters($request), $arrayValued);
+
+        // Raised as soon as any value was sent as an array, rather than collected onwards
+        // with the rest. Every check below reads a value, and a value this request does not
+        // have would be coerced to one nobody sent — `?limit[]=5` reported as out of range
+        // because the array cast to nought, one mistake published as two contradictory
+        // problems. An unknown *name* does not block coercion and so is not raised here: it
+        // travels with the value failures, which is what lets `?priceMin=6&priceMax=3&bogus=1`
+        // report the inverted band and the typo together.
+        if ($arrayValued !== []) {
+            $this->raise($problems);
+        }
 
         $limit = $request->query->getInt('limit', 30);
 
@@ -293,15 +314,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             $this->refuseUnpricedCurrency($this->requestedCurrency($request));
         }
 
-        // One failure stays one problem. Wrapping it would make every client unwrap a
-        // single-element array forever, for the common case.
-        if (\count($problems) === 1) {
-            throw $problems[0];
-        }
-
-        if ($problems !== []) {
-            throw new MultipleProblems($problems);
-        }
+        $this->raise($problems);
 
         // Both are non-null here: a value that failed tryFrom() added a problem above, and
         // no problem reaches this line unthrown. Stated as a guard rather than an
@@ -353,6 +366,29 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         }
 
         return $criteria;
+    }
+
+    /**
+     * A method because it is now asked twice — once before any value is coerced, once after
+     * every value has been checked — and the two must agree about how many problems make an
+     * envelope. Inlining it a second time is how one of the callers would eventually wrap a
+     * single problem the other publishes bare.
+     *
+     * @param list<ProvidesApiProblem&\Throwable> $problems
+     *
+     * @throws \Throwable
+     */
+    private function raise(array $problems): void
+    {
+        // One failure stays one problem. Wrapping it would make every client unwrap a
+        // single-element array forever, for the common case.
+        if (\count($problems) === 1) {
+            throw $problems[0];
+        }
+
+        if ($problems !== []) {
+            throw new MultipleProblems($problems);
+        }
     }
 
     /**

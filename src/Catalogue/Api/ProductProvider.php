@@ -8,6 +8,7 @@ use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
+use Ajajaj\Catalogue\Api\QueryParameter\ScalarQueryParameters;
 use Ajajaj\Catalogue\Entity\Product;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
@@ -32,6 +33,7 @@ final readonly class ProductProvider implements ProviderInterface
         private ProductPresenter $presenter,
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
+        private ScalarQueryParameters $scalarParameters,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -42,10 +44,11 @@ final readonly class ProductProvider implements ProviderInterface
      */
     public function provide(OperationMetadata $operation, array $uriVariables = [], array $context = []): ProductResource
     {
-        // Before the lookup: a request naming a parameter this endpoint does not accept is
-        // malformed whether or not the product exists, and answering 404 first would tell a
-        // client its typo was a missing product.
-        $this->refuseUnknownParameters();
+        // Before the lookup: a request naming a parameter this endpoint does not accept, or
+        // spelling an accepted one as an array, is malformed whether or not the product
+        // exists — and answering 404 first would tell a client its typo was a missing
+        // product.
+        $this->refuseMalformedParameters();
 
         $code = $uriVariables['code'] ?? null;
         $code = \is_scalar($code) ? (string) $code : '';
@@ -83,17 +86,24 @@ final readonly class ProductProvider implements ProviderInterface
     }
 
     /**
-     * Refuses a parameter this endpoint does not accept, rather than ignoring it.
+     * Refuses a parameter this endpoint does not accept, or one spelled as an array, rather
+     * than ignoring either.
      *
      * The accepted set is the union of what every module declared for this operation, so a
      * plugin adding one does not edit this class — and a name nobody declared is still
      * refused, which is the property that made refusing unknown names worth doing.
      *
-     * Only the first unknown name is reported — unlike the collection endpoint, which
-     * collects, because that one validates values too and a client fixing them one round
-     * trip at a time is the cost this avoids. One accepted parameter cannot produce two.
+     * Only the first mistake is reported — unlike the collection endpoint, which collects,
+     * because that one validates values too and a client fixing them one round trip at a
+     * time is the cost this avoids. This endpoint reads no value beyond the parameter names
+     * themselves, so the round trips a client can be sent on are bounded by how many
+     * parameters it sent rather than by how many rules each one broke.
+     *
+     * Array syntax is refused here rather than where `currency` is read, because reading it
+     * is already too late: `getString()` throws on a non-scalar value, so the request would
+     * end in the framework's vocabulary carrying no accepted set.
      */
-    private function refuseUnknownParameters(): void
+    private function refuseMalformedParameters(): void
     {
         $request = $this->requestStack->getCurrentRequest();
 
@@ -108,6 +118,15 @@ final readonly class ProductProvider implements ProviderInterface
                     $this->queryParameters->acceptedNames(OperationName::Product),
                 );
             }
+        }
+
+        $arrayValued = $this->scalarParameters->refuseArrayValues(
+            $request->query->all(),
+            OperationName::Product,
+        );
+
+        if ($arrayValued !== []) {
+            throw $arrayValued[0];
         }
     }
 }
