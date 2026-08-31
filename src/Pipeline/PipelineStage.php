@@ -18,6 +18,13 @@ enum PipelineStage: string
     case Build = 'build';
     /** The source has answered. Identifiers are known; entities are not yet loaded. */
     case Fetch = 'fetch';
-    /** DTOs are assembled and about to be serialised. */
+    /**
+     * DTOs are assembled and about to be serialised.
+     *
+     * Reshape each resource freely; do not add or remove any. The cursor and the total are
+     * computed before this stage, so a hook that changes the page's membership makes them
+     * describe a different set — and a client following that cursor silently skips whatever
+     * was removed. Narrow at Resolve or Build instead. Enforced by OrderedPipeline.
+     */
     case Render = 'render';
 }

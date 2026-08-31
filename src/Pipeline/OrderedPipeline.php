@@ -39,7 +39,43 @@ final class OrderedPipeline implements Pipeline
                 $context->markNonDeterministic();
             }
 
+            $this->handleKeepingPageMembership($hook, $stage, $context);
+        }
+    }
+
+    /**
+     * Runs one hook, refusing a Render hook that changed which resources are on the page.
+     *
+     * Checked per hook rather than once after the stage, because that is the difference
+     * between naming the plugin at fault and telling the reader to bisect the hook list —
+     * and a page is assembled from any number of them. The same reason ResolvingProjector
+     * names the resolver that returned nothing for a variant it was handed.
+     *
+     * Only Render is guarded, and only for cardinality. The earlier stages are *supposed*
+     * to change what the page will contain — that is what Resolve and Build are for — and
+     * they do it before the source computes the cursor and the total, so the answer stays
+     * consistent by construction. Render is the one stage running after those numbers are
+     * already fixed.
+     */
+    private function handleKeepingPageMembership(
+        PipelineHook $hook,
+        PipelineStage $stage,
+        PipelineContext $context,
+    ): void {
+        if ($stage !== PipelineStage::Render) {
             $hook->handle($context);
+
+            return;
+        }
+
+        $handedIn = \count($context->resources());
+
+        $hook->handle($context);
+
+        $leftBehind = \count($context->resources());
+
+        if ($leftBehind !== $handedIn) {
+            throw RenderChangedPageMembership::from($hook->name(), $handedIn, $leftBehind);
         }
     }
 

@@ -117,10 +117,14 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
     /**
      * The pipeline carries resources as `list<object>` because a Render hook may replace
-     * them with anything it likes. This endpoint publishes a product collection, so what
+     * them with a different type. This endpoint publishes a product collection, so what
      * comes back out has to be checked rather than assumed — a hook substituting some
      * other resource is a wiring mistake, and one that would otherwise surface as a
      * serialization error a long way from its cause.
+     *
+     * It may replace them one for one, but not add or remove any: `next` and `total` below
+     * are read from `$matches`, captured before Render ran. OrderedPipeline enforces the
+     * count; this checks the type.
      *
      * @param list<object> $resources
      *

@@ -44,7 +44,7 @@ naming the stages is what makes it extensible, not adding machinery to it.
     │
     └─▶ 4. RENDER      what will be sent
                        the response payload, before serialisation
-                       hook: add/remove/reshape fields
+                       hook: add/remove/reshape fields — never whole resources
  response
 ```
 
@@ -101,6 +101,39 @@ careful*. Stage objects must carry the state; listeners must be stateless.
 **A hook that can reject must say why.** A Resolve listener refusing a criterion has to produce a
 proper API error, not an empty result — otherwise "you may not filter by that" is indistinguishable
 from "nothing matched".
+
+**Render may reshape each resource; it may not change the page's membership.** A hook there can
+replace every DTO, add a field, reorder nothing and rewrite everything — but the page it hands back
+must hold the same number of resources it was given. Adding or removing one throws
+`RenderChangedPageMembership`, naming the hook.
+
+The reason is that `next`, `total` and `totalIsExact` are all computed *before* Render runs, from
+what the source matched. `next` in particular is a keyset cursor encoded from the **last matched
+row**, so a hook that drops an item does not merely make the page short: the client follows the
+cursor from a row it was never shown, and the removed products are skipped with nothing to indicate
+anything was withheld. That is precisely the failure this API refuses elsewhere — `?limit=5000` is
+rejected rather than quietly clamped, because silently returning fewer rows than the client's paging
+logic assumes is how a client never finds out.
+
+**Narrowing therefore belongs at Resolve or Build**, which is where `Criteria` is the seam and where
+the source still computes the cursor and the total against the set the client will actually see. The
+two motivating cases both fit there: a visibility rule hiding a product from a customer group, and a
+price rule dropping what came back unusable. Both are projection-backed, so both are expressible as
+criteria — and expressing them there is what keeps paging correct by construction rather than by a
+hook author remembering.
+
+The cost is real and accepted: it is a restriction on a documented extension point, and a rule that
+can only be discovered by hitting it. Hence the exception names the hook and says where to move the
+logic, and `PipelineStage::Render` carries the same sentence — a plugin author reads the enum, not
+this file.
+
+**Only cardinality is enforced, and only at Render.** The check is a count, so a hook that swaps one
+product for another passes it. Catching that needs a stable identity on the DTO, which
+`ProductResource` does not publish — it carries the merchant code, not the UUID the cursor is keyed
+on — so the guard would have to invent one. The count catches every case that has come up and the
+whole class of accidental narrowing; a swap is a deliberate act that no plausible hook performs, and
+tightening it later is additive. The earlier stages are unguarded because changing what the page will
+contain is exactly their purpose.
 
 ## What this settles, and what it does not
 

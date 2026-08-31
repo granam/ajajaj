@@ -24,6 +24,9 @@ final class RecordingHook implements PipelineHook
     /** @var \Closure(PipelineContext): void|null */
     public static ?\Closure $onBuild = null;
 
+    /** @var \Closure(PipelineContext): void|null */
+    public static ?\Closure $onRender = null;
+
     public function __construct(
         private readonly PipelineStage $stage,
     ) {}
@@ -32,6 +35,7 @@ final class RecordingHook implements PipelineHook
     {
         self::$stagesRun = [];
         self::$onBuild = null;
+        self::$onRender = null;
     }
 
     public function stage(): PipelineStage
@@ -65,6 +69,10 @@ final class RecordingHook implements PipelineHook
 
         if ($this->stage === PipelineStage::Build && self::$onBuild !== null) {
             (self::$onBuild)($context);
+        }
+
+        if ($this->stage === PipelineStage::Render && self::$onRender !== null) {
+            (self::$onRender)($context);
         }
     }
 }
