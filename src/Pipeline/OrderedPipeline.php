@@ -19,15 +19,33 @@ final class OrderedPipeline implements Pipeline
 
     /**
      * @param iterable<PipelineHook> $hooks
+     * @param bool $guardPageMembership whether to refuse a Render hook that changed the
+     *                                  page's membership. Wired on in dev and test, off in
+     *                                  prod, and switchable there — see
+     *                                  config/packages/pipeline.yaml.
+     *
+     *                                  Defaults to off because a bool cannot be autowired:
+     *                                  if the explicit definition were ever dropped, the
+     *                                  container would fall back to this, and the failure
+     *                                  should be the guard going quiet rather than a debug
+     *                                  check silently reappearing on every production read.
+     *                                  A missing guard is caught by the tests below; a
+     *                                  guard nobody asked for is caught by nothing.
      */
     public function __construct(
         private readonly iterable $hooks,
         private readonly HookOrderResolver $orderResolver,
         private readonly HookActivation $activation,
+        private readonly bool $guardPageMembership = false,
     ) {}
 
     public function run(PipelineStage $stage, PipelineContext $context): void
     {
+        // Decided once per stage rather than per hook: production skips the guard entirely
+        // instead of paying a branch for every hook on the read path, and the hookless case
+        // never touches the context at all.
+        $guard = $this->guardPageMembership && $stage === PipelineStage::Render;
+
         foreach ($this->orderedFor($stage) as $hook) {
             if (!$this->activation->isActive($hook)) {
                 continue;
@@ -39,35 +57,32 @@ final class OrderedPipeline implements Pipeline
                 $context->markNonDeterministic();
             }
 
-            $this->handleKeepingPageMembership($hook, $stage, $context);
+            if (!$guard) {
+                $hook->handle($context);
+
+                continue;
+            }
+
+            $this->handleKeepingPageMembership($hook, $context);
         }
     }
 
     /**
-     * Runs one hook, refusing a Render hook that changed which resources are on the page.
+     * Runs one Render hook, refusing it if it changed which resources are on the page.
      *
      * Checked per hook rather than once after the stage, because that is the difference
      * between naming the plugin at fault and telling the reader to bisect the hook list —
      * and a page is assembled from any number of them. The same reason ResolvingProjector
      * names the resolver that returned nothing for a variant it was handed.
      *
-     * Only Render is guarded, and only for cardinality. The earlier stages are *supposed*
-     * to change what the page will contain — that is what Resolve and Build are for — and
-     * they do it before the source computes the cursor and the total, so the answer stays
-     * consistent by construction. Render is the one stage running after those numbers are
-     * already fixed.
+     * Only cardinality is checked. The earlier stages are not guarded at all: they are
+     * *supposed* to change what the page will contain — that is what Resolve and Build are
+     * for — and they do it before the source computes the cursor and the total, so the
+     * answer stays consistent by construction. Render is the one stage running after those
+     * numbers are already fixed.
      */
-    private function handleKeepingPageMembership(
-        PipelineHook $hook,
-        PipelineStage $stage,
-        PipelineContext $context,
-    ): void {
-        if ($stage !== PipelineStage::Render) {
-            $hook->handle($context);
-
-            return;
-        }
-
+    private function handleKeepingPageMembership(PipelineHook $hook, PipelineContext $context): void
+    {
         $handedIn = \count($context->resources());
 
         $hook->handle($context);

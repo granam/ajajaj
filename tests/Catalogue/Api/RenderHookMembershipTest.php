@@ -8,7 +8,12 @@ use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Source\Criteria;
+use Ajajaj\Pipeline\AllHooksActive;
+use Ajajaj\Pipeline\HookOrderResolver;
+use Ajajaj\Pipeline\OrderedPipeline;
 use Ajajaj\Pipeline\PipelineContext;
+use Ajajaj\Pipeline\PipelineStage;
 use Ajajaj\Pipeline\RenderChangedPageMembership;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
@@ -216,6 +221,36 @@ final class RenderHookMembershipTest extends WebTestCase
             self::assertIsString($name);
             self::assertSame(\strtoupper($name), $name, 'The hook uppercased every name.');
         }
+    }
+
+    #[Test]
+    public function the_guard_can_be_switched_off(): void
+    {
+        // Built directly rather than through the container: the flag is a compile-time
+        // parameter, so the kernel this test client booted has it on and no amount of
+        // request-time arrangement can turn it off. Production runs the other branch, and
+        // an untested branch is how a performance switch quietly becomes a correctness one.
+        $pipeline = new OrderedPipeline(
+            hooks: [new RecordingHook(PipelineStage::Render)],
+            orderResolver: new HookOrderResolver(),
+            activation: new AllHooksActive(),
+            guardPageMembership: false,
+        );
+
+        RecordingHook::$onRender = static function (PipelineContext $context): void {
+            $context->setResources([]);
+        };
+
+        $context = new PipelineContext(
+            criteria: new Criteria(),
+            locale: 'cs',
+            currency: 'CZK',
+        );
+        $context->setResources([new \stdClass()]);
+
+        $pipeline->run(PipelineStage::Render, $context);
+
+        self::assertSame([], $context->resources(), 'With the guard off the hook is not policed.');
     }
 
     #[Test]

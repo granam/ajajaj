@@ -70,7 +70,7 @@ evidence, and the evidence is cited there.
 | Listener and decorator order is relative (`after`/`before`), never numeric priority; a vendor listener is named by an **anchor** | [docs/listener-ordering.md](docs/listener-ordering.md) |
 | Compile the whole listener graph; gate activation at runtime | [docs/determinism-and-activation.md](docs/determinism-and-activation.md) |
 | Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
-| A Render hook reshapes each resource; it may never change the page's **membership** | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
+| A Render hook reshapes each resource; it may never change the page's **membership** — enforced in dev/test, opt-in in prod | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | this file, below |

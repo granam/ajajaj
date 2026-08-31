@@ -355,5 +355,6 @@ services:
         class: Ajajaj\Pipeline\OrderedPipeline
         arguments:
             $hooks: !tagged_iterator ajajaj.pipeline_hook
+            $guardPageMembership: '%ajajaj.pipeline.guard_page_membership%'
     Ajajaj\Pipeline\Pipeline:
         alias: ajajaj.pipeline.pipeline

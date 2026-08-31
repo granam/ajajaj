@@ -127,6 +127,20 @@ can only be discovered by hitting it. Hence the exception names the hook and say
 logic, and `PipelineStage::Render` carries the same sentence — a plugin author reads the enum, not
 this file.
 
+**It is on in dev and test, off in production, and switchable there.** The check can only
+fail because of a bug in a plugin, so it belongs where that plugin is being written rather than on
+every production read — the same reasoning that compiles `assert()` out of the prod image. The
+decision is taken once per stage rather than per hook, so a production request skips the wrapper
+entirely instead of paying a branch for each hook on the read path.
+
+`AJAJAJ_GUARD_PAGE_MEMBERSHIP=1` turns it on in production, because a hook that misbehaves only
+under production data is exactly when a refusal naming the culprit is worth more than the
+microseconds — and finding that out must not require deploying different code. An unset variable
+means off rather than a fatal: a deployment that never heard of the switch has to keep serving.
+
+Both paths are tested. An untested branch is how a performance switch quietly becomes a
+correctness one, and the off path is the one production actually runs.
+
 **The guard covers the hook seam, not every way a page can shrink.** It compares what a hook
 returned against what that hook was handed — and what Render is handed may already be shorter than
 what the source matched, because `loadInMatchedOrder()` deliberately skips a matched identifier with
