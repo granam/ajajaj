@@ -15,6 +15,16 @@
 # parameter name. That indirection is the whole mechanism — it lets dev and test read the
 # same variable while disagreeing about what its absence means.
 #
+# Its cost, paid once and worth knowing before copying this pattern: making a variable live
+# in dev and test turns any value for it in .env.dist from documentation into behaviour,
+# because `make init` copies that file. This switch shipped `=0` there while the parameter
+# was hardwired, and that line silently disabled the guard on every fresh checkout the moment
+# it started being read — visible as three red tests locally and invisible in CI, which
+# never creates .env. A per-environment default belongs here, and the template stays empty.
+#
+# The fallback is resolved by name at runtime, so renaming the parameter without editing the
+# string below throws `Invalid env fallback` on the first request rather than at compile time.
+#
 # An unset variable must never be a fatal: a deployment that has not heard of this switch has
 # to keep serving, and the guard's own absence breaking every request would be a worse
 # failure than the one it exists to report.
