@@ -268,15 +268,16 @@ deduplicating requests that already carry it, and a client written today needs n
 `docs/priorities.md` names `423 Locked` as the guard for an operation already in flight — the
 same header is what that will key on.
 
-## Auth: the endpoints are public, and that is a gap with a name
+## Auth: these endpoints now require a permission
 
-`docs/auth.md` has the model — permissions are code, roles are data, scope on the role
-assignment — and nothing enforces it. These write endpoints are therefore **open**, which is
-correct for a catalogue that is read-only and wrong the moment it is not.
+**Closed.** Both write endpoints require `catalogue.product:write`; the reads stayed public.
+The model is `docs/auth.md` and what enforces it is described in `CLAUDE.md` under
+"Authorization: an endpoint names a permission, and the answer is a row".
 
-Stated rather than quietly shipped. This is the one item from the issue's list that is not
-settled by this document, because it is P1 work with its own design already written, not a
-question the write contract can answer. The write API is the reason it stops being deferrable.
+This section previously recorded the gap — the endpoints shipped open, which was correct while
+the API was read-only and stopped being correct here. Kept as a heading rather than deleted,
+because the sentence "these endpoints are open" is worth being able to find in the history of
+a file that once said it.
 
 ## What is not decided here
 

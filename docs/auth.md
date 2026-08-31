@@ -191,3 +191,80 @@ and is what that booking application uses.
 Token lifetimes, per the two cores that publish them: Shopware `PT10M` access / `P1W`
 refresh, Saleor 5 minutes / 30 days. A short access token with a refresh flow is the
 consensus; Sylius and Vendure ship no refresh in core.
+
+## What the implementation settled
+
+Added when the model was built, and kept separate from the analysis above rather than folded
+into it: everything before this line is what the survey found, and everything after is what
+building it decided. Three questions the design deliberately left open, answered against a real
+codebase.
+
+### Catalogue reads are public, and the viewer is always part of a cache key
+
+`GET /products`, `GET /products/{code}` and `/docs.json` require nothing. A storefront's
+listing is anonymous by definition, so a credential there would have to be shipped into a
+browser or proxied; and a default that hid rows from unauthenticated callers is the trap the
+availability filter already refuses, invisible to every export and integration that never
+thinks to ask for what it is not being shown.
+
+That does **not** mean the cache key may skip the viewer when nobody is authenticated. Varying
+only for authenticated requests is correct exactly as long as no hook varies an anonymous
+response — and a plugin narrowing the catalogue for a customer group is the documented
+motivating example for Build-stage hooks, so it is an assumption the pipeline exists to break.
+Anonymous therefore contributes a literal rather than an absence. It costs nothing: every
+anonymous request shares it, so the cache does not fragment.
+
+### The first administrator is a console command; the role is a migration
+
+`ajajaj:admin:create`, with the `super-admin` role seeded by a `basic-data` migration. The
+split is this document's own code/data line applied to bootstrapping — a role is data every
+environment needs identically, a credential is a secret.
+
+A migration was refused for the user because `migrations:reset` replays it on every developer
+machine and every CI run, so every installation would share one known password hash, and a
+migration cannot prompt for a better one. A fixture was refused because
+`DoctrineFixturesBundle` is registered for dev and test only, making it structurally incapable
+of bootstrapping the one environment where the question is hard.
+
+It fails closed: until someone runs it, a fresh production database answers 401 to every write.
+
+### The rate limit is deferred, and this change does not foreclose it
+
+The hole here is authorization, not volume. An unauthenticated `POST /products` is exploitable
+at one request per attacker; a limiter on an authenticated endpoint is abuse mitigation for a
+party who is already identified and revocable as a database row.
+
+A correct limiter also needs a **shared** store, which this project has not chosen — under
+several FrankenPHP containers a filesystem-backed one silently limits per container, n× the
+configured rate, invisibly. It will key on the viewer identity introduced here.
+
+### Tokens are opaque now, and JWT-shaped from the start
+
+`Authorization: Bearer <token>`, with only the SHA-256 stored. The bearer shape was chosen over
+HTTP Basic specifically so that replacing the implementation with Lexik changes no client, no
+test and no `vary` header.
+
+Not a password hash, deliberately: the token is 32 bytes from the CSPRNG, so there is nothing
+to guess and a work factor would only slow every authenticated request, while a per-token salt
+would turn an index lookup into a table scan.
+
+### Three things that were found by probing rather than by reading
+
+Each looked correct in code review and was wrong at runtime, which is why they are recorded:
+
+- **`_api_operation` is not set at `kernel.request`.** API Platform resolves it inside its
+  controller, so a listener reading it authorizes nothing — while every endpoint answers
+  exactly as before, which is what makes it invisible. The listener resolves the operation
+  itself from `_api_resource_class` and `_api_operation_name`.
+- **A firewall that is not `lazy` authenticates every request**, so the entry point refuses an
+  anonymous `GET /products` before it reaches an operation requiring nothing.
+- **`supports()` returning `null` means *lazy*, not "no opinion".** `AuthenticatorManager`
+  folds it into a `$lazy` flag rather than skipping the authenticator, so an authenticator
+  returning `null` for "no credential present" still runs on every anonymous read.
+
+### Still open
+
+The flattened permission set is rebuilt per request. A per-session cache is what this document
+asks for and is deliberately not here: under worker mode, a set cached on a resident service is
+the next request's identity, answered with the previous request's entitlements and raising no
+error. It needs a request- or session-scoped store, which is a change with its own reasoning.
