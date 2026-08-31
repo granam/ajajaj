@@ -192,6 +192,39 @@ final class ProductPresenterTest extends KernelTestCase
     }
 
     /**
+     * The detail endpoint is guarded too, and by the same code rather than a second copy.
+     *
+     * `presentOne()` delegates to `present()`, so this passes for free today — which is
+     * exactly why it is pinned: an implementation that stopped delegating would satisfy the
+     * interface, keep every other test green, and quietly leave one endpoint reading a
+     * property on null.
+     */
+    #[Test]
+    public function the_single_product_path_is_guarded_by_the_same_check(): void
+    {
+        $product = $this->persistProduct('2105');
+
+        $silentlyIncomplete = new class implements AvailabilityResolver {
+            public function resolve(ProductVariant $variant): Availability
+            {
+                return Availability::InStock;
+            }
+
+            public function resolveMany(iterable $variants): iterable
+            {
+                return [];
+            }
+        };
+
+        $presenter = $this->presenterWith($this->answeringPrices(), $silentlyIncomplete);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/returned no availability for variant/');
+
+        $presenter->presentOne($product, 'cs', 'CZK');
+    }
+
+    /**
      * A resolver answering for every variant is untouched by the guard — the ordinary path
      * still presents, so the check cannot be passing by refusing everything.
      */
