@@ -64,3 +64,15 @@ services:
     test.ajajaj.api.query_parameter_registry:
         alias: ajajaj.api.query_parameter_registry
         public: true
+
+    # A permission declaration from outside Ajajaj\Catalogue, so the vocabulary can be shown
+    # to be a union rather than the catalogue's own list. Registered here for the same reason
+    # the hooks above are: the tagged iterator is built at compile time, so a declaration the
+    # test constructed would never reach it.
+    ajajaj.test.authorization.plugin_permissions:
+        class: Ajajaj\Tests\Authorization\Fixture\PluginPermissions
+        tags: [ 'ajajaj.authorization.permissions' ]
+
+    test.ajajaj.authorization.permission_vocabulary:
+        alias: ajajaj.authorization.permission_vocabulary
+        public: true

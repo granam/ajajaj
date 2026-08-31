@@ -40,6 +40,13 @@ services:
         Ajajaj\Api\QueryParameter\DeclaresQueryParameters:
             tags: [ 'ajajaj.api.query_parameters' ]
 
+        # And again: a module names the permissions it brings to the vocabulary. An untagged
+        # declaration would leave every name it meant to publish undeclared — so an endpoint
+        # requiring one refuses it as unknown, which reads as a typo in the endpoint rather
+        # than as a missing tag on the module that owns the name.
+        Ajajaj\Authorization\Permission\DeclaresPermissions:
+            tags: [ 'ajajaj.authorization.permissions' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -256,6 +263,22 @@ services:
         class: Ajajaj\Catalogue\Api\QueryParameter\RegistryParameterShapes
     Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes:
         alias: ajajaj.catalogue.api.parameter_shapes
+
+    # The union of every module's permission declarations, built once at compile time. A
+    # role holds names from here and an endpoint requires names from here, so a name nobody
+    # declared cannot be granted or required — which is what lets the vocabulary be
+    # published as a contract rather than described approximately.
+    ajajaj.authorization.permission_vocabulary:
+        class: Ajajaj\Authorization\Permission\PermissionVocabulary
+        arguments:
+            $declarations: !tagged_iterator ajajaj.authorization.permissions
+    Ajajaj\Authorization\Permission\PermissionVocabulary:
+        alias: ajajaj.authorization.permission_vocabulary
+
+    ajajaj.catalogue.authorization.permissions:
+        class: Ajajaj\Catalogue\Authorization\CataloguePermissions
+    Ajajaj\Catalogue\Authorization\CataloguePermissions:
+        alias: ajajaj.catalogue.authorization.permissions
 
     ajajaj.catalogue.api.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider
