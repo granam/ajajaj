@@ -348,8 +348,12 @@ That list does not exist yet and this README does not invent it. It will be asse
    well; that is precisely the risk. Two reference points make it easy to mistake "how those two
    do it" for "how it is done". Reviewing others — Shopware, Sylius' peers, Saleor, commercetools,
    Medusa, Spree — is how we find the requirements our own experience does not contain.
+4. **A catalogue of what e-shops are actually used for.** The first three sources say what *this*
+   shop does and what other cores *built*. This one asks what merchants ask for and do not get —
+   the only one of the four that can find a seam drawn in the wrong place before we build on it.
+   Its cases exist to be turned into test implementations against the core.
 
-Those three sources now exist in [docs/](docs/).
+Those sources now exist in [docs/](docs/).
 **[docs/modules-and-roadmap.md](docs/modules-and-roadmap.md)** synthesises them into the module
 decomposition and the tiered feature list;
 **[docs/priorities.md](docs/priorities.md)** sets the working build order.
