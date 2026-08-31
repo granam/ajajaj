@@ -136,7 +136,7 @@ all. It cannot be distinguished from a resolver that simply dropped a variant, a
 for a caller to record: not a row that is deliberately absent, but an answer that never arrived. So
 every variant handed in must be answered, and both consumers — `ResolvingProjector` and
 `TranslatingProductPresenter` — refuse a short result with a `LogicException` naming the resolver
-and the variant.
+class and the variant, rather than reading a property on null.
 
 The rule generalises past pricing: **absence is only meaningful where there is a coordinate for it
 to be absent at.** `AvailabilityResolver` makes that concrete from the other direction — it has no

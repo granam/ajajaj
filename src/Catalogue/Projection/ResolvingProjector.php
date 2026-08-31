@@ -148,7 +148,8 @@ final readonly class ResolvingProjector implements Projector
             // either sellable or not.
             $availability = $availabilities[$variantId]
                 ?? throw new \LogicException(\sprintf(
-                    'The availability resolver returned nothing for variant "%s"; every variant it is handed must be answered.',
+                    '%s::resolveMany() returned nothing for variant "%s"; every variant it is handed must be answered.',
+                    $this->availabilityResolver::class,
                     $variant->getSku(),
                 ));
 
