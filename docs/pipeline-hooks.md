@@ -127,6 +127,15 @@ can only be discovered by hitting it. Hence the exception names the hook and say
 logic, and `PipelineStage::Render` carries the same sentence — a plugin author reads the enum, not
 this file.
 
+**The guard covers the hook seam, not every way a page can shrink.** It compares what a hook
+returned against what that hook was handed — and what Render is handed may already be shorter than
+what the source matched, because `loadInMatchedOrder()` deliberately skips a matched identifier with
+no row (an OpenSearch index can name a product deleted a moment ago, and one stale id should cost
+that row rather than the page). That pre-Render drop produces the same cursor-and-total mismatch,
+and is accepted for a different reason: it is core's own considered trade-off against a stale index,
+not an extension point a plugin can reach. Enforcing it would mean deciding what to do when the
+source and the database disagree, which is a separate question.
+
 **Only cardinality is enforced, and only at Render.** The check is a count, so a hook that swaps one
 product for another passes it. Catching that needs a stable identity on the DTO, which
 `ProductResource` does not publish — it carries the merchant code, not the UUID the cursor is keyed

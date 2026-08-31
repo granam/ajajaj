@@ -9,8 +9,10 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pipeline\PipelineContext;
+use Ajajaj\Pipeline\RenderChangedPageMembership;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
+use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -65,6 +67,28 @@ final class RenderHookMembershipTest extends WebTestCase
         parent::tearDown();
     }
 
+    /**
+     * The refusal a request produced, with the kernel's error page out of the way.
+     *
+     * Asserting the status alone would accept *any* server fault — a fixture typo, a
+     * serialization error, an unrelated exception in the hook — as evidence the guard
+     * fired. Worse for a check written inside a hook closure: it runs within the kernel,
+     * so a failed PHPUnit assertion is caught by the exception handler and rendered as the
+     * same 500 the test was asserting, making a broken test pass.
+     */
+    private function refusalFrom(string $uri): RenderChangedPageMembership
+    {
+        $this->client->catchExceptions(false);
+
+        try {
+            $this->client->request('GET', $uri);
+        } catch (RenderChangedPageMembership $refusal) {
+            return $refusal;
+        }
+
+        self::fail('A Render hook that changed the page membership should have been refused.');
+    }
+
     #[Test]
     public function a_render_hook_that_drops_a_product_is_refused(): void
     {
@@ -74,13 +98,16 @@ final class RenderHookMembershipTest extends WebTestCase
             $context->setResources($resources);
         };
 
-        $this->client->request('GET', '/products');
+        $refusal = $this->refusalFrom('/products');
 
         self::assertSame(
-            500,
-            $this->client->getResponse()->getStatusCode(),
-            'A Render hook that changes the page membership must be refused, not served as a '
-            . 'page whose cursor and total describe a different set.',
+            \sprintf(
+                'The Render hook "test_recording_render" changed the page from %d resource(s) to %d.',
+                self::CATALOGUE_SIZE,
+                self::CATALOGUE_SIZE - 1,
+            ),
+            \substr($refusal->getMessage(), 0, \strpos($refusal->getMessage(), '.') + 1),
+            'The refusal must report the hook and both counts, so the reader knows which way it moved.',
         );
     }
 
@@ -89,28 +116,30 @@ final class RenderHookMembershipTest extends WebTestCase
     {
         RecordingHook::$onRender = static function (PipelineContext $context): void {
             $resources = $context->resources();
-            $first = $resources[0];
-            self::assertInstanceOf(ProductResource::class, $first);
 
+            // Built from nothing rather than copied from a resource in the page: an
+            // assertion inside the closure runs within the kernel, whose exception handler
+            // turns a failed one into the very 500 this test used to accept — so a broken
+            // check would have made the test pass more reliably, not less.
             $resources[] = new ProductResource(
                 code: '9999',
                 name: 'Přidaný krém',
                 slug: 'pridany-krem',
                 description: null,
-                price: $first->price,
-                currency: $first->currency,
-                priceIncludesTax: $first->priceIncludesTax,
-                availability: $first->availability,
+                price: 12345,
+                currency: 'CZK',
+                priceIncludesTax: true,
+                availability: 'in_stock',
             );
 
             $context->setResources($resources);
         };
 
-        $this->client->request('GET', '/products');
+        $refusal = $this->refusalFrom('/products');
 
-        self::assertSame(
-            500,
-            $this->client->getResponse()->getStatusCode(),
+        self::assertStringContainsString(
+            \sprintf('from %d resource(s) to %d', self::CATALOGUE_SIZE, self::CATALOGUE_SIZE + 1),
+            $refusal->getMessage(),
             'Adding a resource at Render breaks `total` and the cursor in the same way '
             . 'dropping one does, and must be refused alike.',
         );
@@ -123,21 +152,14 @@ final class RenderHookMembershipTest extends WebTestCase
             $context->setResources([]);
         };
 
-        $this->client->catchExceptions(false);
-
-        try {
-            $this->client->request('GET', '/products');
-            self::fail('A Render hook that emptied the page should have been refused.');
-        } catch (\LogicException $refusal) {
-            // Naming the hook is the whole point: the page is assembled from four stages and
-            // any number of plugins, so "the count changed" without a name leaves the reader
-            // to bisect the hook list.
-            self::assertStringContainsString(
-                'test_recording_render',
-                $refusal->getMessage(),
-                'The refusal must name the hook that changed the membership.',
-            );
-        }
+        // Naming the hook is the whole point: the page is assembled from four stages and any
+        // number of plugins, so "the count changed" without a name leaves the reader to
+        // bisect the hook list.
+        self::assertStringContainsString(
+            'test_recording_render',
+            $this->refusalFrom('/products')->getMessage(),
+            'The refusal must name the hook that changed the membership.',
+        );
     }
 
     #[Test]
@@ -173,6 +195,21 @@ final class RenderHookMembershipTest extends WebTestCase
             'Replacing every resource with a reshaped one keeps the membership, which is '
             . 'what Render is for — the guard must not catch it.',
         );
+
+        $body = ResponseBody::json($this->client->getResponse());
+        $products = $body['products'] ?? null;
+        self::assertIsList($products);
+        self::assertCount(self::CATALOGUE_SIZE, $products);
+
+        // Reading the names back is what separates this from an_untouched_page_is_unaffected:
+        // without it the test passes just as well when the hook never ran, so it would prove
+        // the guard admits a reshape without a reshape ever having happened.
+        foreach ($products as $product) {
+            self::assertIsArray($product);
+            $name = $product['name'] ?? null;
+            self::assertIsString($name);
+            self::assertSame(\strtoupper($name), $name, 'The hook uppercased every name.');
+        }
     }
 
     #[Test]

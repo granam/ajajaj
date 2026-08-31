@@ -126,6 +126,10 @@ final readonly class ProductCollectionProvider implements ProviderInterface
      * are read from `$matches`, captured before Render ran. OrderedPipeline enforces the
      * count; this checks the type.
      *
+     * The count it enforces is the one *entering* Render, which loadInMatchedOrder() may
+     * already have reduced by dropping a matched id with no row. So this closes the seam a
+     * plugin can reach, not the whole gap between `$matches` and what is served.
+     *
      * @param list<object> $resources
      *
      * @return list<ProductResource>
