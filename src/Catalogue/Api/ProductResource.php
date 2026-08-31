@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use Ajajaj\Authorization\RequiresPermission;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
@@ -31,6 +32,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
     operations: [
         new Get(
             uriTemplate: '/products',
+            // No extraProperties, and the absence is the decision rather than an omission:
+            // catalogue reads are public. A storefront's listing is anonymous by definition,
+            // so requiring a credential would mean shipping one into a browser — and a default
+            // that hid rows from whoever did not authenticate is the same trap the availability
+            // filter refuses by defaulting to no filter at all.
             // No uriVariables: this operation addresses the collection, not one product.
             // `output` is what keeps the envelope intact — without it API Platform
             // normalises against ProductResource and every product collapses to its IRI.
@@ -158,6 +164,11 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         new Post(
             uriTemplate: '/products',
             status: 201,
+            // The permission this operation requires, carried where an operation can carry it:
+            // #[ApiResource] takes Post/Patch instances in `operations:`, so there is nowhere
+            // to attach another attribute. It names a permission and never a role — which
+            // roles hold it is a database row (docs/auth.md).
+            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
             // Deserialization and validation are both off, and neither is an optimisation.
             //
             // API Platform would deserialize the body into this DTO, whose properties are
@@ -234,6 +245,14 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     '400' => new ResponseModel(
                         description: 'The body was empty, was not JSON, or was JSON that is not an object.',
                     ),
+                    '401' => new ResponseModel(
+                        description: 'No usable credential. Send one as `Authorization: Bearer <token>`.',
+                    ),
+                    '403' => new ResponseModel(
+                        description: 'The credential is valid but its holder lacks '
+                            . '`catalogue.product:write`. Retrying with the same credential will '
+                            . 'not help.',
+                    ),
                     '422' => new ResponseModel(
                         description: 'The body parsed but a field broke a rule. One problem per '
                             . 'field in `errors`, each addressed by `given.pointer`.',
@@ -245,6 +264,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         new Patch(
             uriTemplate: '/products/{code}',
             uriVariables: ['code'],
+            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
             // The media type that carries the semantics. RFC 7386 registers it, and naming it
             // is what tells a client the omission rule without reading prose: a member left
             // out is preserved, not cleared. Accepting plain application/json here would let
@@ -311,6 +331,14 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     '200' => new ResponseModel(description: 'The product as it now stands.'),
                     '400' => new ResponseModel(
                         description: 'The body was empty, was not JSON, or was JSON that is not an object.',
+                    ),
+                    '401' => new ResponseModel(
+                        description: 'No usable credential. Send one as `Authorization: Bearer <token>`.',
+                    ),
+                    '403' => new ResponseModel(
+                        description: 'The credential is valid but its holder lacks '
+                            . '`catalogue.product:write`. Retrying with the same credential will '
+                            . 'not help.',
                     ),
                     '404' => new ResponseModel(description: 'No product carries this code.'),
                     '415' => new ResponseModel(
