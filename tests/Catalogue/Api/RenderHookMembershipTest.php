@@ -84,6 +84,12 @@ final class RenderHookMembershipTest extends WebTestCase
             $this->client->request('GET', $uri);
         } catch (RenderChangedPageMembership $refusal) {
             return $refusal;
+        } finally {
+            // Restored, so a later request in the same test still renders an error response
+            // rather than throwing out of the kernel. Nothing needs that today; leaving the
+            // flag flipped is the kind of shared setup that breaks a test written months
+            // later for reasons its author cannot see from its own body.
+            $this->client->catchExceptions(true);
         }
 
         self::fail('A Render hook that changed the page membership should have been refused.');
@@ -100,13 +106,13 @@ final class RenderHookMembershipTest extends WebTestCase
 
         $refusal = $this->refusalFrom('/products');
 
-        self::assertSame(
+        self::assertStringContainsString(
             \sprintf(
                 'The Render hook "test_recording_render" changed the page from %d resource(s) to %d.',
                 self::CATALOGUE_SIZE,
                 self::CATALOGUE_SIZE - 1,
             ),
-            \substr($refusal->getMessage(), 0, \strpos($refusal->getMessage(), '.') + 1),
+            $refusal->getMessage(),
             'The refusal must report the hook and both counts, so the reader knows which way it moved.',
         );
     }
