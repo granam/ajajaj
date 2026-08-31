@@ -20,17 +20,18 @@ final class OrderedPipeline implements Pipeline
     /**
      * @param iterable<PipelineHook> $hooks
      * @param bool $guardPageMembership whether to refuse a Render hook that changed the
-     *                                  page's membership. Wired on in dev and test, off in
-     *                                  prod, and switchable there — see
+     *                                  page's membership. Defaults on in dev and test, off
+     *                                  in prod, and AJAJAJ_GUARD_PAGE_MEMBERSHIP overrides
+     *                                  it in any of them — see
      *                                  config/packages/pipeline.yaml.
      *
      *                                  Defaults to off because a bool cannot be autowired,
      *                                  so dropping the explicit definition would fall back
      *                                  to this value. Defaulting on looks safer and is not:
-     *                                  either default fails loudly, because the test
-     *                                  environment wires it on and removing that line fails
-     *                                  three tests here. What differs is the *silent* half —
-     *                                  on would quietly restore per-hook work to every
+     *                                  either default fails loudly, since the guard resolves
+     *                                  on under test and removing that wiring fails three
+     *                                  tests here. What differs is the *silent* half — on
+     *                                  would quietly restore per-hook work to every
      *                                  production read, which is the cost this flag exists
      *                                  to remove, and nothing in production would say so.
      */

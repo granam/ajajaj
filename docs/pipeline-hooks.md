@@ -127,16 +127,26 @@ can only be discovered by hitting it. Hence the exception names the hook and say
 logic, and `PipelineStage::Render` carries the same sentence — a plugin author reads the enum, not
 this file.
 
-**It is on in dev and test, off in production, and switchable there.** The check can only
-fail because of a bug in a plugin, so it belongs where that plugin is being written rather than on
-every production read — the same reasoning that compiles `assert()` out of the prod image. The
-decision is taken once per stage rather than per hook, so a production request skips the wrapper
-entirely instead of paying a branch for each hook on the read path.
+**It is on in dev and test, off in production, and `AJAJAJ_GUARD_PAGE_MEMBERSHIP` decides it
+everywhere.** The check can only fail because of a bug in a plugin, so it belongs where that plugin
+is being written rather than on every production read — the same reasoning that compiles `assert()`
+out of the prod image. The decision is taken once per stage rather than per hook, so a production
+request skips the wrapper entirely instead of paying a branch for each hook on the read path.
 
-`AJAJAJ_GUARD_PAGE_MEMBERSHIP=1` turns it on in production, because a hook that misbehaves only
-under production data is exactly when a refusal naming the culprit is worth more than the
-microseconds — and finding that out must not require deploying different code. An unset variable
-means off rather than a fatal: a deployment that never heard of the switch has to keep serving.
+The variable is read in *every* environment, so "is the guard on here?" is answered the same way
+everywhere rather than depending on which environment is asking. Only the meaning of an **unset**
+variable changes per environment: on in dev and test, off in production. So `=1` turns it on in
+production — a hook that misbehaves only under production data is exactly when a refusal naming the
+culprit is worth more than the microseconds — and `=0` turns it off in dev while profiling, which
+an environment-hardwired value could not.
+
+Turning it off in **test** is honest rather than dangerous: the three tests that assert a refusal
+fail outright instead of passing vacuously, so a suite that has stopped checking says so.
+
+Mechanically the variable names a fallback *parameter* rather than a literal, since `default:` takes
+a parameter name. That indirection is what lets every environment read one variable while
+disagreeing about its default. An unset variable is never a fatal — a deployment that has not heard
+of the switch has to keep serving.
 
 The variable is forwarded in `compose.prod.yaml`, which is what makes the promise true rather than
 merely written down — Compose does not pass a host variable into a container unless it is named

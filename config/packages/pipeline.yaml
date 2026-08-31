@@ -2,24 +2,30 @@
 #
 # The guard catches a programming error in a plugin — a hook narrowing the catalogue at
 # Render, where the cursor and the total have already been computed — so it belongs where
-# that plugin is being written, not on every production read. Off by default for the same
+# that plugin is being written, not on every production read. Off in production for the same
 # reason zend.assertions is -1 in the prod image: a check that can only fail because of a
 # bug is worth its cost while the bug is being made, and not afterwards.
 #
-# The env var is what makes it recoverable. A plugin misbehaving only under production data
-# is exactly when the named refusal is worth more than the microseconds, and turning it on
-# must not require a redeploy of different code.
+# AJAJAJ_GUARD_PAGE_MEMBERSHIP decides it in *every* environment, dev and test included, so
+# "is the guard on here?" is answered the same way everywhere instead of depending on which
+# environment is asking. Only the meaning of an *unset* variable changes: on while a plugin
+# is being written, off where the cost is paid on every request.
 #
-# `default:` rather than a bare env(), so an unset variable means off rather than a fatal.
-# A deployment that never heard of this switch must keep serving; making the guard's own
-# absence break every request would be a worse failure than the one it exists to report.
+# The variable names a fallback *parameter* rather than a literal, because `default:` takes a
+# parameter name. That indirection is the whole mechanism — it lets dev and test read the
+# same variable while disagreeing about what its absence means.
+#
+# An unset variable must never be a fatal: a deployment that has not heard of this switch has
+# to keep serving, and the guard's own absence breaking every request would be a worse
+# failure than the one it exists to report.
 parameters:
-    ajajaj.pipeline.guard_page_membership: '%env(bool:default::AJAJAJ_GUARD_PAGE_MEMBERSHIP)%'
+    ajajaj.pipeline.guard_page_membership_default: false
+    ajajaj.pipeline.guard_page_membership: '%env(bool:default:ajajaj.pipeline.guard_page_membership_default:AJAJAJ_GUARD_PAGE_MEMBERSHIP)%'
 
 when@dev:
     parameters:
-        ajajaj.pipeline.guard_page_membership: true
+        ajajaj.pipeline.guard_page_membership_default: true
 
 when@test:
     parameters:
-        ajajaj.pipeline.guard_page_membership: true
+        ajajaj.pipeline.guard_page_membership_default: true
