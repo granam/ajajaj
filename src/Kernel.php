@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj;
 
 use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
+use Ajajaj\Authorization\Permission\PermissionVocabularyPass;
 use Ajajaj\Ordering\OrderedDecoratorPass;
 use Ajajaj\Ordering\OrderedListenerPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -39,15 +40,18 @@ class Kernel extends BaseKernel
     }
 
     /**
-     * Two modules claiming one query parameter name stop the build rather than the request.
+     * Two modules claiming one declared name stop the build rather than the request.
      *
-     * The registry would catch it either way, but only once something asked it a question —
+     * Each registry would catch it either way, but only once something asked it a question —
      * which in production is a request against an already-deployed container. Compiling the
-     * declarations here moves that to the build, where a misconfiguration belongs.
+     * declarations here moves that to the build, where a misconfiguration belongs. For
+     * permissions the question being asked at runtime is whether someone may write, so the
+     * gap between the two is the difference between a failed deploy and a wrong answer.
      */
     protected function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new QueryParameterRegistryPass());
+        $container->addCompilerPass(new PermissionVocabularyPass());
 
         // The default TYPE_BEFORE_OPTIMIZATION is what makes this work: Symfony resolves
         // decoration in DecoratorServicePass, which runs in the *optimization* stage and
