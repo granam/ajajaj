@@ -66,7 +66,23 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
         foreach ($products as $product) {
             $translation = $this->translationResolver->resolve($product, $locale);
             $variant = $product->getDefaultVariant();
-            $variantId = (string) $variant->getId();
+            $variantId = $variant->getId();
+
+            if ($variantId === null) {
+                // Both batch results are keyed by variant id, and identity arrives from
+                // PostgreSQL at flush — so casting null yields "" and every unflushed
+                // variant keys at the *same* empty string. The lookups below would then
+                // find a price, just the wrong one, and each product would be published
+                // with whichever answer was written last. Refused for the same reason the
+                // projector refuses it: silently wrong data is worse than the failure this
+                // guard replaces.
+                throw new \LogicException(\sprintf(
+                    'A variant must be flushed before it can be presented: its identity comes from the database, and product "%s" has none.',
+                    $product->getCode(),
+                ));
+            }
+
+            $variantId = (string) $variantId;
 
             // Both resolveMany() contracts are total, so a missing key is a broken resolver
             // rather than a product with nothing to say — there is no coordinate for the

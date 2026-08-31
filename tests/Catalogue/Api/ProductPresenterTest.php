@@ -11,6 +11,7 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
+use Ajajaj\Pricing\Price\PriceBasis;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
 use Ajajaj\Pricing\Price\ResolvedPrice;
@@ -80,7 +81,7 @@ final class ProductPresenterTest extends KernelTestCase
                     gross: $variant->getPrice(),
                     net: $variant->getPrice(),
                     taxRate: 21.0,
-                    basis: \Ajajaj\Pricing\Price\PriceBasis::Gross,
+                    basis: PriceBasis::Gross,
                 );
             }
 
@@ -187,6 +188,33 @@ final class ProductPresenterTest extends KernelTestCase
         $presenter = $this->presenterWith($this->answeringPrices(), $silentlyIncomplete);
 
         $this->expectExceptionMessageMatches('/' . \preg_quote($silentlyIncomplete::class, '/') . '/');
+
+        $presenter->present([$product], 'cs', 'CZK');
+    }
+
+    /**
+     * An unflushed variant is refused, rather than colliding with every other unflushed one.
+     *
+     * Identity arrives from PostgreSQL at flush, so `getId()` is null before it and casting
+     * that to a string yields `""`. Every unflushed variant therefore keys the batch results
+     * at the *same* empty string — the guard above is satisfied, and each product is
+     * published with whichever price happened to be written last. Silent wrong data, which
+     * is worse than the 500 this change exists to prevent.
+     *
+     * `ResolvingProjector` already refuses an unflushed variant for the same reason. This is
+     * the one place the two consumers still diverged.
+     */
+    #[Test]
+    public function an_unflushed_variant_is_refused_rather_than_keyed_at_the_empty_string(): void
+    {
+        // Deliberately not persisted: this is the state the guard is about.
+        $product = new Product('2106', new Money(47000, 'CZK'), FixedClock::instant());
+        $product->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
+
+        $presenter = $this->presenterWith($this->answeringPrices(), $this->answeringAvailability());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/must be flushed/');
 
         $presenter->present([$product], 'cs', 'CZK');
     }
