@@ -17,10 +17,11 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 /**
  * Creates an administrator: the credential, the profile, the role grant and a first token.
  *
- * Shared by the console command and the development fixtures so the two cannot drift. A
- * fixture that built its own administrator would eventually differ from what the command
- * produces — a missing role grant, an unhashed password — and the difference would show up as
- * a dev environment behaving unlike production for reasons nobody could see.
+ * Separate from the console command that calls it, so creating an administrator is a thing the
+ * application can do rather than a thing a command does. The bulk import and an eventual admin
+ * API need the same four objects created together, and a second implementation of that would
+ * drift — a missing role grant, an unhashed password — in ways that only show up as an account
+ * behaving unlike the others.
  *
  * The four objects are created together because an administrator is not any one of them: a
  * `User` with no role grant authenticates and may do nothing, and a grant with no token cannot

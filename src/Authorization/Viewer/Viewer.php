@@ -92,6 +92,12 @@ final readonly class Viewer
     /**
      * What this viewer contributes to a cache key.
      *
+     * **Nothing consumes this yet**, and saying so matters: there is no response cache in the
+     * project at all (`docs/determinism-and-activation.md` still lists where one would live as
+     * open), so the reasoning below is a contract for whoever builds one rather than a property
+     * anything currently enforces. It lives here because the decision it records is easy to get
+     * wrong once and hard to notice afterwards.
+     *
      * **Anonymous contributes a literal, never nothing.** The cheaper design varies the key
      * by viewer only when authenticated, and is correct exactly as long as no hook varies an
      * anonymous response — but a plugin narrowing the catalogue for a customer group is the

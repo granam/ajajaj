@@ -27,8 +27,13 @@ final readonly class AuthenticatedClient
      *
      * @return array{HTTP_AUTHORIZATION: string} ready to pass as a request's `server` argument
      */
-    public static function holding(KernelBrowser $client, array $permissionNames, string $email = 'admin@example.test'): array
-    {
+    public static function holding(
+        KernelBrowser $client,
+        array $permissionNames,
+        string $email = 'admin@example.test',
+        ?\DateTimeImmutable $tokenExpiresAt = null,
+        bool $active = true,
+    ): array {
         $container = $client->getContainer();
 
         // Fetched by the test-only public aliases rather than by class name: the real
@@ -46,12 +51,12 @@ final readonly class AuthenticatedClient
         );
         $entityManager->persist($role);
 
-        $user = new User($email, 'not-used-by-token-authentication', $now);
+        $user = new User($email, 'not-used-by-token-authentication', $now, $active);
         $entityManager->persist($user);
         $entityManager->persist($user->assign($role, $now));
 
         $issued = $tokens->issue();
-        $entityManager->persist(new UserApiToken($user, $issued['hash'], 'test', $now));
+        $entityManager->persist(new UserApiToken($user, $issued['hash'], 'test', $now, $tokenExpiresAt));
 
         $entityManager->flush();
 
@@ -66,5 +71,23 @@ final readonly class AuthenticatedClient
     public static function writingProducts(KernelBrowser $client): array
     {
         return self::holding($client, ['catalogue.product:write']);
+    }
+
+    /**
+     * Deactivates an account after its credential was issued.
+     *
+     * Exists so a test can assert the property that distinguishes this design from one reading
+     * roles out of a token: revocation takes effect on the next request rather than when the
+     * credential expires.
+     */
+    public static function deactivate(KernelBrowser $client, string $email): void
+    {
+        $entityManager = $client->getContainer()->get('test.ajajaj.identity.entity_manager');
+
+        $user = $entityManager->getRepository(User::class)->findOneBy(['email' => $email]);
+        \assert($user instanceof User);
+
+        $user->deactivate();
+        $entityManager->flush();
     }
 }

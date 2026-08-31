@@ -99,3 +99,9 @@ services:
     test.api_platform.metadata.resource.metadata_collection_factory:
         alias: api_platform.metadata.resource.metadata_collection_factory
         public: true
+
+    # The application clock, so a test asserting on a validity window compares against the same
+    # instant the code does rather than one it constructed itself.
+    test.ajajaj.clock:
+        alias: Psr\Clock\ClockInterface
+        public: true

@@ -197,6 +197,90 @@ final class WriteEndpointsRequirePermissionTest extends WebTestCase
     }
 
     /**
+     * A credential outliving its expiry stops working, which nothing else exercises: every
+     * token in every environment has a null `expires_at` today, so this branch is unreachable
+     * in practice and a regression that dropped it — or inverted the comparison — would pass
+     * the whole suite and ship an API where expired credentials keep working.
+     *
+     * Expiry is expressed against the clock the *authenticator* reads, which is the container's
+     * real one — the test environment does not swap in a MockClock. Using FixedClock's instant
+     * here would put every expiry in the past and make the control test below unable to fail
+     * for the right reason.
+     */
+    #[Test]
+    public function an_expired_token_is_refused(): void
+    {
+        $expired = AuthenticatedClient::holding(
+            $this->client,
+            ['catalogue.product:write'],
+            'expired@example.test',
+            $this->clockNow()->modify('-1 second'),
+        );
+
+        $this->post(
+            ['code' => '2007', 'price' => 1, 'translations' => ['cs' => ['name' => 'X', 'slug' => 'x-sedm']]],
+            $expired,
+        );
+
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/authentication-required', $this->problem()['type']);
+    }
+
+    #[Test]
+    public function a_token_that_has_not_yet_expired_is_accepted(): void
+    {
+        $valid = AuthenticatedClient::holding(
+            $this->client,
+            ['catalogue.product:write'],
+            'not-yet-expired@example.test',
+            $this->clockNow()->modify('+1 hour'),
+        );
+
+        $this->post(
+            ['code' => '2008', 'price' => 1, 'translations' => ['cs' => ['name' => 'X', 'slug' => 'x-osm']]],
+            $valid,
+        );
+
+        // Pinned alongside the expiry test so a guard that refused *every* token — the obvious
+        // way to make the test above pass — cannot go unnoticed.
+        self::assertSame(201, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * The claim that makes this design better than reading roles out of the token: revoking
+     * access takes effect on the next request, not when a credential expires.
+     *
+     * Medusa reads roles from the JWT's `app_metadata.roles`, so revoking one there does
+     * nothing until the token expires (docs/auth.md). That is the comparison this asserts, and
+     * without it the promise in ApiTokenAuthenticator's docblock is unverified.
+     */
+    #[Test]
+    public function deactivating_an_account_stops_a_credential_issued_before_it(): void
+    {
+        $credential = AuthenticatedClient::holding(
+            $this->client,
+            ['catalogue.product:write'],
+            'revoked@example.test',
+        );
+
+        $this->post(
+            ['code' => '2009', 'price' => 1, 'translations' => ['cs' => ['name' => 'X', 'slug' => 'x-devet']]],
+            $credential,
+        );
+        self::assertSame(201, $this->client->getResponse()->getStatusCode(), 'the credential should work while active');
+
+        AuthenticatedClient::deactivate($this->client, 'revoked@example.test');
+
+        $this->post(
+            ['code' => '2010', 'price' => 1, 'translations' => ['cs' => ['name' => 'X', 'slug' => 'x-deset']]],
+            $credential,
+        );
+
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/authentication-required', $this->problem()['type']);
+    }
+
+    /**
      * @param array<string, mixed>  $body
      * @param array<string, string> $server
      *
@@ -230,6 +314,18 @@ final class WriteEndpointsRequirePermissionTest extends WebTestCase
         );
 
         return ResponseBody::json($this->client->getResponse());
+    }
+
+    /**
+     * The instant the authenticator will compare a token's expiry against.
+     *
+     * Read from the container rather than constructed, so the two cannot disagree: the clock
+     * rule means every instant in the application comes from this service, and a test that
+     * built its own would be asserting against a different notion of now.
+     */
+    private function clockNow(): \DateTimeImmutable
+    {
+        return self::getContainer()->get('test.ajajaj.clock')->now();
     }
 
     /**
