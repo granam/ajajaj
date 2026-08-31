@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../vendor/symfony/security-bundle/Resources/config/schema/security-1.0.xsd
+
+security:
+    # `auto` picks the strongest algorithm PHP offers and re-hashes on login when that
+    # changes, so the choice is not frozen into this file. Named on our own class rather than
+    # on PasswordAuthenticatedUserInterface, which the recipe suggests: hashing is configured
+    # for the entity that actually stores a password, and a second implementer of that
+    # interface should have to say what it wants rather than inherit this silently.
+    password_hashers:
+        Ajajaj\Identity\Entity\User: 'auto'
+
+    providers:
+        ajajaj.identity.users:
+            entity:
+                class: Ajajaj\Identity\Entity\User
+                property: email
+
+    firewalls:
+        # Infrastructure probes cannot negotiate a media type (see UnversionedRoute) and cannot
+        # authenticate either. `security: false` skips the firewall listener outright rather
+        # than admitting an anonymous token through it — the difference matters: with
+        # `access_control: PUBLIC_ACCESS` the authenticator still runs, so a probe sending a
+        # malformed Authorization header would be answered 401 and the container marked
+        # unhealthy. Matched on the path rather than the route name because the path is what a
+        # probe is configured with, and a rename cannot silently change it.
+        health:
+            pattern: ^/health$
+            security: false
+
+        api:
+            pattern: ^/
+            # Load-bearing, not decoration. Worker mode keeps the kernel resident, so a
+            # session would carry one request's identity toward the next; stateless also
+            # matches api_platform.defaults.stateless and stops Symfony writing a cookie a
+            # machine client would never send back.
+            stateless: true
+            # Also load-bearing, and the subtler of the two. Without it the firewall resolves
+            # a token on *every* request, so a request carrying no credential is refused by the
+            # entry point before reaching the operation that would have required nothing — and
+            # the public catalogue answers 401. Lazy means the token is resolved only when
+            # something asks who the user is, which here is the permission listener, on the
+            # operations that declare a requirement.
+            lazy: true
+            provider: ajajaj.identity.users
+            entry_point: ajajaj.identity.authentication_entry_point
+            custom_authenticators:
+                - ajajaj.identity.api_token_authenticator
+
+    # Deliberately open, and this is not an oversight. Authorization is named per operation by
+    # RequiresPermission — an endpoint names a permission, and which roles hold it is a
+    # database row (docs/auth.md). Expressing it here instead would put the policy in path
+    # regexes that a route rename cannot follow, and would name roles: the outcome docs/auth.md
+    # describes and this design exists to avoid.
+    access_control:
+        - { path: ^/, roles: PUBLIC_ACCESS }
+
+when@test:
+    security:
+        # Hashing is deliberately expensive; in tests that cost buys nothing and is paid on
+        # every fixture. These are the lowest values each algorithm accepts.
+        password_hashers:
+            Ajajaj\Identity\Entity\User:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10
