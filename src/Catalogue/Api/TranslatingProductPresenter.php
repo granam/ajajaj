@@ -73,11 +73,11 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
                 // PostgreSQL at flush — so casting null yields "" and every unflushed
                 // variant keys at the *same* empty string. The lookups below would then
                 // find a price, just the wrong one, and each product would be published
-                // with whichever answer was written last. Refused for the same reason the
-                // projector refuses it: silently wrong data is worse than the failure this
-                // guard replaces.
+                // with whichever answer was written last. The same call ResolvingProjector
+                // makes for the same reason.
                 throw new \LogicException(\sprintf(
-                    'A variant must be flushed before it can be presented: its identity comes from the database, and product "%s" has none.',
+                    'Variant "%s" of product "%s" must be flushed before it can be presented: its identity comes from the database.',
+                    $variant->getSku(),
                     $product->getCode(),
                 ));
             }
