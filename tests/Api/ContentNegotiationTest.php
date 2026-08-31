@@ -390,6 +390,272 @@ final class ContentNegotiationTest extends WebTestCase
     }
 
     /**
+     * A wildcard is boilerplate the client library appended, not a preference its user
+     * expressed — `curl`, Postman, Guzzle, `requests` and every browser send one unless told
+     * otherwise. So it must not be read as consent to a version the client explicitly named
+     * and we do not implement: that turned the negotiator's whole promise into "unless you
+     * also sent a wildcard", which is most clients, including anyone exploring the API from a
+     * browser while developing against it.
+     *
+     * A type *this route* cannot answer with is the same, for a different reason — see the
+     * second case, the header a browser actually sends. `text/html` is concrete and deliberate,
+     * but a JSON route cannot serve it, so it is not the alternative that makes the request
+     * serveable. Which list decides that is per route, and
+     * `api_platform_routes_judge_the_waiver_by_their_own_formats` pins the other side of it.
+     *
+     * The case that does waive it is a concrete type the route produces — see
+     * `a_supported_version_anywhere_in_the_list_is_accepted`, whose
+     * `v9+json, application/json` must keep answering 200. Typing that is an opinion; a
+     * wildcard is a default, and `text/html` is a request this route cannot meet.
+     */
+    #[Test]
+    public function a_wildcard_does_not_excuse_a_version_the_client_named_and_we_lack(): void
+    {
+        foreach ([
+            'application/vnd.ajajaj.v9+json, */*',
+            'application/vnd.ajajaj.v9+json, text/html;q=0.9, */*;q=0.8',
+            '*/*, application/vnd.ajajaj.v9+json',
+            'application/vnd.ajajaj.v9+json, application/*',
+            'application/vnd.ajajaj.v9+json, text/html',
+        ] as $accept) {
+            foreach (['/', '/products', '/products/1560'] as $uri) {
+                $problem = $this->problemFor($uri, $accept);
+
+                self::assertSame(
+                    '/errors/unsupported-api-version',
+                    $problem['type'],
+                    \sprintf('%s with Accept: %s', $uri, $accept),
+                );
+                self::assertSame(406, $problem['status'], \sprintf('%s with Accept: %s', $uri, $accept));
+            }
+        }
+    }
+
+    /**
+     * The ordering the docblock already argues for, now true of the wildcard too: before this,
+     * `*\/*, …v1+json` and `…v1+json, *\/*` both answered 200, but only the second had looked
+     * at the version at all — the first stopped at the wildcard. Listing the same alternatives
+     * either way round must reach the same answer.
+     */
+    #[Test]
+    public function a_wildcard_before_a_supported_version_still_serves_it(): void
+    {
+        foreach ([
+            '*/*, ' . ApiVersion::default()->mediaType(),
+            ApiVersion::default()->mediaType() . ', */*',
+        ] as $accept) {
+            foreach (['/', '/products', '/products/1560'] as $uri) {
+                $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
+
+                self::assertSame(
+                    200,
+                    $this->client->getResponse()->getStatusCode(),
+                    \sprintf('%s with Accept: %s', $uri, $accept),
+                );
+            }
+        }
+    }
+
+    /**
+     * The neighbouring cases that were already right, and are the easiest to regress while
+     * fixing the one that was not. A `q=0` wildcard is an explicit rejection rather than a
+     * suppressor, and a genuine alternative — a version we *do* have, listed beside one we do
+     * not — is a request we serve. Both answered correctly before this change and must go on
+     * doing so.
+     */
+    #[Test]
+    public function refusing_a_wildcard_leaves_the_neighbouring_cases_alone(): void
+    {
+        foreach ([
+            ['application/vnd.ajajaj.v9+json, */*;q=0', 406],
+            ['application/vnd.ajajaj.v9+json;q=0.9, application/vnd.ajajaj.v1+json;q=1.0', 200],
+        ] as [$accept, $expected]) {
+            foreach (['/', '/products', '/products/1560'] as $uri) {
+                $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
+
+                self::assertSame(
+                    $expected,
+                    $this->client->getResponse()->getStatusCode(),
+                    \sprintf('%s with Accept: %s', $uri, $accept),
+                );
+            }
+        }
+    }
+
+    /**
+     * One header, one answer, across every route that serves the resource formats — the
+     * property this change could most easily have broken. `/validation_errors/{id}` did break
+     * it: the waiver and the format negotiator were gated on different signals, so that route
+     * fell between them and answered `unsupported-api-format` where the others answered
+     * `unsupported-api-version`. Both are 406, so only the `type` shows it.
+     *
+     * Deliberately *not* every route. `text/html` is a type API Platform's own routes can serve
+     * and ours cannot, so it waives there and refuses here — `/docs` and `/errors/{status}`
+     * answer it rather than refusing, which is correct and is pinned by
+     * `api_platform_routes_judge_the_waiver_by_their_own_formats`. The uniformity claimed here
+     * is over routes sharing a format list, not over the whole router.
+     */
+    #[Test]
+    public function routes_sharing_the_resource_formats_answer_one_type(): void
+    {
+        foreach (['/', '/products', '/products/1560', '/validation_errors/abc'] as $uri) {
+            $problem = $this->problemFor($uri, 'application/vnd.ajajaj.v9+json, text/html');
+
+            self::assertSame('/errors/unsupported-api-version', $problem['type'], $uri);
+            self::assertSame(406, $problem['status'], $uri);
+        }
+    }
+
+    /**
+     * A type nothing in this API can serve never waives, whichever route it reaches — including
+     * the routes that refuse nothing themselves. Two do: an error operation renders its first
+     * format rather than 406ing (`ContentNegotiationProvider` passes `$throw = !$isErrorOperation`)
+     * and the not-exposed IRI stub throws before negotiating at all. Leaving their question open
+     * meant nothing ever asked it, so `image/png` waived an explicitly named unsupported version.
+     */
+    #[Test]
+    public function a_type_no_route_can_serve_never_waives(): void
+    {
+        foreach (['/', '/products', '/errors/404', '/.well-known/genid/x'] as $uri) {
+            $this->client->request('GET', $uri, server: [
+                'HTTP_ACCEPT' => 'application/vnd.ajajaj.v9+json, image/png',
+            ]);
+
+            self::assertSame(406, $this->client->getResponse()->getStatusCode(), $uri);
+        }
+    }
+
+    /**
+     * A wildcard only stops *suppressing* a version named in the same header — it is still a
+     * client with no opinion when it names none, which is what every probe and every browser
+     * hitting a URL by hand sends.
+     */
+    #[Test]
+    public function a_wildcard_naming_no_version_is_still_served_the_default(): void
+    {
+        foreach (['*/*', 'application/*', 'text/html, */*;q=0.8'] as $accept) {
+            foreach (['/', '/products', '/products/1560'] as $uri) {
+                $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
+
+                self::assertSame(
+                    200,
+                    $this->client->getResponse()->getStatusCode(),
+                    \sprintf('%s with Accept: %s', $uri, $accept),
+                );
+            }
+        }
+    }
+
+    /**
+     * The waiver is a *format* question, so it must be asked against the list that governs the
+     * route — and the route families do not share one. `/docs` serves `vnd.openapi+json`, and
+     * `/errors/{status}` — the path this API's `type` URIs point at — serves `problem+json`,
+     * which is what a problem-aware client sends. Naming either beside an unsupported version
+     * genuinely offers something that route can answer with, exactly as `application/json` does
+     * on a resource route, and must be answered.
+     *
+     * Four drafts got the split wrong, each refusing or admitting something the last did not,
+     * which is why every family is pinned here rather than only the one that motivated the fix.
+     * The first held the *resource* list inside the negotiator, which runs on every route, and
+     * refused `/docs`. The second inferred the list from which `_api_*` attributes were present
+     * and refused `/errors/{status}` for `problem+json`, because an error resource carries
+     * `_api_resource_class` while serving none of the resource formats. The third left the
+     * error routes to refuse an unserveable type themselves — which they provably never do. The
+     * fourth read the global `error_formats` parameter, which is narrower than what the `Error`
+     * resource declares on its own operations, and so refused `text/html` there.
+     *
+     * Every one of them was an inference about the route. The list is now read from the matched
+     * operation, which is the same list API Platform will negotiate against itself.
+     *
+     * All three are the coupling `ContentNegotiationListener` and
+     * `UnsupportedFormatExceptionListener` document as the thing not to do: whatever answers a
+     * format question for every route at once gets the documentation and the error routes
+     * wrong.
+     */
+    #[Test]
+    public function api_platform_routes_judge_the_waiver_by_their_own_formats(): void
+    {
+        foreach ([
+            ['/docs', 'application/vnd.ajajaj.v9+json, application/vnd.openapi+json', 200],
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, application/problem+json', 200],
+            ['/errors/404', 'application/problem+json', 200],
+            // The three the *global* `error_formats` parameter does not list, though the Error
+            // resource declares them on its own operations. Judging that route by the parameter
+            // refused all three — the same failure as the two above, one level down, and the
+            // reason the list is read from the operation rather than from any container
+            // parameter. `text/html` is the one that matters: it is what a browser sends.
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, text/html', 200],
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, application/xml', 200],
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, text/xml', 200],
+            // And the other direction on the same route: a type it cannot serve must not waive.
+            // An error operation never refuses one itself — ContentNegotiationProvider passes
+            // `$throw = !$isErrorOperation`, so it renders its first format rather than 406 —
+            // which is why this list has to be supplied rather than left to the route.
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, text/csv', 406],
+            ['/errors/404', 'application/vnd.ajajaj.v9+json, image/png', 406],
+        ] as [$uri, $accept, $expected]) {
+            $where = \sprintf('%s with Accept: %s', $uri, $accept);
+
+            $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
+
+            self::assertSame($expected, $this->client->getResponse()->getStatusCode(), $where);
+
+            // Both refusals are 406, so a status-only assertion cannot tell a version problem
+            // from a format one — the precise blind spot this module exists to close, and the
+            // one that would let a route silently answer the wrong `type`.
+            if ($expected === 406) {
+                self::assertSame(
+                    '/errors/unsupported-api-version',
+                    ResponseBody::json($this->client->getResponse())['type'],
+                    $where,
+                );
+            }
+        }
+    }
+
+    /**
+     * Only a format this deployment can actually encode may waive a version.
+     *
+     * The rule exists because an operation declares the formats API Platform *ships* for it, which is
+     * wider than what is installed here: the `Error` resource names `jsonld` and `jsonapi`, and
+     * this project registers an encoder for neither, so taking them at face value waived the
+     * version and then 500ed on the way out.
+     *
+     * The serializer is asked directly rather than a list kept beside it, so the two cannot
+     * disagree. What this pins is the *consequence* of getting it wrong, in both directions: a
+     * format wrongly treated as encodable waives a version and then fails to serialize —
+     * asserted by the two hypermedia types, which must refuse — and one wrongly treated as
+     * unencodable refuses a request the route can serve, asserted by `xml`, which no
+     * `api_platform.*_formats` parameter mentions because Symfony's serializer supplies that
+     * encoder. It covers the formats the `Error` resource declares, which is where the question
+     * is live; a format no operation declares cannot reach this code at all.
+     */
+    #[Test]
+    public function only_a_format_the_api_can_encode_waives_a_version(): void
+    {
+        foreach ([
+            // Declared by the Error resource and serializable here: must waive.
+            ['application/problem+json', 200],
+            ['text/html', 200],
+            ['application/xml', 200],
+            ['text/xml', 200],
+            // Declared by it and *not* serializable here: must refuse rather than 500.
+            ['application/ld+json', 406],
+            ['application/vnd.api+json', 406],
+        ] as [$mediaType, $expected]) {
+            $this->client->request('GET', '/errors/404', server: [
+                'HTTP_ACCEPT' => 'application/vnd.ajajaj.v9+json, ' . $mediaType,
+            ]);
+
+            self::assertSame(
+                $expected,
+                $this->client->getResponse()->getStatusCode(),
+                $mediaType,
+            );
+        }
+    }
+
+    /**
      * A client with no opinion gets the default rather than an error — the whole reason the
      * negotiator distinguishes "asked for a version we do not have" from "did not ask".
      */

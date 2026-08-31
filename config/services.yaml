@@ -63,6 +63,17 @@ services:
     # machine-readable statement of which versions exist.
     ajajaj.api.content_negotiation_listener:
         class: Ajajaj\Api\ContentNegotiationListener
+        arguments:
+            # Which media types govern a route is read from its own operation, via the metadata
+            # factory — see the listener. `formats` is only the fallback, for our own
+            # controllers and for an operation declaring none of its own.
+            $resourceMetadataFactory: '@api_platform.metadata.resource.metadata_collection_factory'
+            $formats: '%api_platform.formats%'
+            # Asked whether a format can be encoded at all: an operation declares the formats
+            # API Platform ships for it, which is wider than what this deployment installs — the
+            # Error resource names `jsonld` and `jsonapi`, and we register an encoder for
+            # neither, so treating one as serveable waives the version and then 500s.
+            $encoder: '@serializer'
         tags:
             # `after: router` is the constraint the class docblock always stated in prose: it
             # reads route attributes, so it cannot run before the router populates them. An

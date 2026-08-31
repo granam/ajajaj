@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Controller;
 
 use Ajajaj\Api\ApiVersion;
-use Ajajaj\Api\ApiVersionNegotiator;
+use Ajajaj\Api\ContentNegotiationListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -22,14 +22,28 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final readonly class ApiEntrypointController
 {
-    public function __construct(
-        private ApiVersionNegotiator $versionNegotiator,
-    ) {}
-
     #[Route('/', name: 'api_entrypoint', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
-        $version = $this->versionNegotiator->negotiate($request);
+        // ContentNegotiationListener has already settled this, against the format list that
+        // governs this route; asking again would repeat the question with no way of knowing
+        // which list applied.
+        //
+        // Absent only if the listener did not run, which cannot happen for this route today: it
+        // is tagged after the router on every main request, and `/` is not an unversioned
+        // route. So this refuses rather than defaults — a listener unregistered or reordered
+        // below the controller would otherwise make `/` report v1 for every request including
+        // one asking for v9, which is the whole of what this endpoint publishes, silently
+        // wrong. An assert() would not do: it is compiled out in prod, exactly where the
+        // silence would land.
+        $version = $request->attributes->get(ContentNegotiationListener::NEGOTIATED_VERSION);
+
+        if (!$version instanceof ApiVersion) {
+            throw new \LogicException(\sprintf(
+                'No API version on the request. %s must run before this controller.',
+                ContentNegotiationListener::class,
+            ));
+        }
 
         $response = new JsonResponse([
             'api' => 'ajajaj',
