@@ -81,7 +81,65 @@ final class CollisionFailsTheBuildTest extends TestCase
         $container->setDefinition('ajajaj.test.configured', $definition);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/would then check would not be the ones/');
+        $this->expectExceptionMessageMatches('/passes constructor arguments/');
+
+        new PermissionVocabularyPass()->process($container);
+    }
+
+    /**
+     * The guard's realistic hole, and the reason it lists ways to diverge rather than
+     * checking constructor arguments alone: `calls:` on a declaration with an optional
+     * constructor argument reports no arguments, so a check on those alone lets it through —
+     * and the pass then verifies `fallback.thing:*` while the container serves
+     * `catalogue.thing:*`. A collision between the names that actually exist would go
+     * unnoticed, which is precisely what this pass is for.
+     */
+    #[Test]
+    public function a_declaration_configured_by_setter_injection_fails(): void
+    {
+        $container = new ContainerBuilder();
+        $definition = new Definition(SettablePermissions::class);
+        $definition->addMethodCall('setModule', ['catalogue']);
+        $definition->addTag(PermissionVocabularyPass::TAG);
+        $container->setDefinition('ajajaj.test.setter', $definition);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/configures method calls/');
+
+        new PermissionVocabularyPass()->process($container);
+    }
+
+    #[Test]
+    public function a_declaration_built_by_a_factory_fails(): void
+    {
+        $container = new ContainerBuilder();
+        $definition = new Definition(SettablePermissions::class);
+        $definition->setFactory([PermissionsFactory::class, 'create']);
+        $definition->addTag(PermissionVocabularyPass::TAG);
+        $container->setDefinition('ajajaj.test.factory', $definition);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/built by a factory/');
+
+        new PermissionVocabularyPass()->process($container);
+    }
+
+    /**
+     * A synthetic definition is never built from its class at all, so checking one invents
+     * names no runtime service has — a collision the pass could report against a service
+     * that does not exist, or miss for one that does.
+     */
+    #[Test]
+    public function a_synthetic_declaration_fails(): void
+    {
+        $container = new ContainerBuilder();
+        $definition = new Definition(SettablePermissions::class);
+        $definition->setSynthetic(true);
+        $definition->addTag(PermissionVocabularyPass::TAG);
+        $container->setDefinition('ajajaj.test.synthetic', $definition);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/is synthetic/');
 
         new PermissionVocabularyPass()->process($container);
     }
@@ -143,5 +201,36 @@ final readonly class OptionalPermissions implements DeclaresPermissions
     public function permissions(): array
     {
         return \Ajajaj\Authorization\Permission\CrudPermissions::for($this->module, 'thing');
+    }
+}
+
+/**
+ * Configurable after construction, which is what makes the divergence visible: built by this
+ * pass it declares `fallback.thing:*`, built by a container that calls `setModule()` it
+ * declares something else.
+ */
+final class SettablePermissions implements DeclaresPermissions
+{
+    private string $module = 'fallback';
+
+    public function setModule(string $module): void
+    {
+        $this->module = $module;
+    }
+
+    public function permissions(): array
+    {
+        return \Ajajaj\Authorization\Permission\CrudPermissions::for($this->module, 'thing');
+    }
+}
+
+final readonly class PermissionsFactory
+{
+    public static function create(): DeclaresPermissions
+    {
+        $permissions = new SettablePermissions();
+        $permissions->setModule('pricing');
+
+        return $permissions;
     }
 }

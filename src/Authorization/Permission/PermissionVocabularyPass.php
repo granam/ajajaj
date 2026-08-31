@@ -115,22 +115,36 @@ final class PermissionVocabularyPass implements CompilerPassInterface
             ));
         }
 
-        // Arguments the definition carries are refused rather than ignored, and this is the
-        // one that would have been silent. `new $class()` cannot pass them, so a declaration
-        // configured with `arguments: ['wishlist']` and an *optional* parameter is built here
-        // with the default — and the collision check then runs against different permission
-        // names than the service the container later builds for real.
-        $arguments = $definition->getArguments();
+        // Anything that makes `new $class()` a different object from the one the container
+        // will build is refused, and this is the family of checks that would otherwise be
+        // silent: the pass would check one set of names and the container serve another, so
+        // a genuine collision between the *runtime* names walks straight past the check this
+        // pass exists to be.
+        //
+        // They have to be listed rather than inferred from one another: a definition
+        // carrying no constructor arguments still says nothing about the rest. Setter
+        // injection is the realistic one — `calls:` on a declaration with an optional
+        // constructor argument is an ordinary thing to write, and it changes the declared
+        // names without touching `arguments:` at all.
+        $divergences = \array_keys(\array_filter([
+            'passes constructor arguments' => $definition->getArguments() !== [],
+            'configures method calls' => $definition->getMethodCalls() !== [],
+            'is built by a factory' => $definition->getFactory() !== null,
+            'is synthetic, so the container never builds it from this class' => $definition->isSynthetic(),
+            'is abstract, so it is a template rather than a service' => $definition->isAbstract(),
+        ]));
 
-        if ($arguments !== []) {
+        if ($divergences !== []) {
             throw new \LogicException(\sprintf(
-                'The service "%s" carries the "%s" tag but its definition passes %d argument(s), '
-                . 'which this pass cannot apply: it builds the declaration itself, while the '
-                . 'container compiles. The names it would then check would not be the ones the '
-                . 'container builds at runtime.',
+                'The service "%s" carries the "%s" tag but its definition %s, which this pass '
+                . 'cannot reproduce: it builds the declaration itself, with `new %s()`, while the '
+                . 'container compiles. The names it checked would not be the ones the container '
+                . 'builds at runtime — so a collision between the real names would go unnoticed. '
+                . 'A declaration must be a plain class that answers from constants.',
                 $serviceId,
                 self::TAG,
-                \count($arguments),
+                \implode(', and ', $divergences),
+                $class,
             ));
         }
 
