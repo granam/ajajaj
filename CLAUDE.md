@@ -77,6 +77,7 @@ evidence, and the evidence is cited there.
 | Sources filter on **resolved** values, never on stored columns | this file, below |
 | Resolved values reach the filter engine through a **projector**, never a connector | [docs/projection.md](docs/projection.md) |
 | A validity window is **evaluated at read time**, never projected away | [docs/projection.md](docs/projection.md) |
+| A batch resolver answers **every subject**; only a *coordinate* may be absent | [docs/projection.md](docs/projection.md) |
 | Query parameters are **declared by their module**; the accepted set is the union | this file, below |
 | Every instant comes from the clock; SQL gets it as a bound parameter | this file, below |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
@@ -781,7 +782,7 @@ which is the same leak as Sylius's `createListQueryBuilder(): QueryBuilder` one 
 plugin pricing from a supplier API can produce a *value* and can never produce a `WHERE`
 clause.
 
-Three consequences of that document worth knowing without reading it:
+Four consequences of that document worth knowing without reading it:
 
 - **A projection is fed, not shared.** Storage belongs to whatever filters, so an OpenSearch
   source is handed documents rather than made to read PostgreSQL. Only the value plus its
@@ -793,6 +794,12 @@ Three consequences of that document worth knowing without reading it:
 - **The staleness contract**: a stale projection may return the wrong set and the wrong order;
   it may never be the origin of a number a client sees. Identifiers alone do not buy that —
   an aggregation over a projected field is a displayed value too.
+- **A batch resolver must answer every subject it is handed; only a coordinate may be
+  absent.** `resolveAcross()` varies the *context*, so a missing key means "no price in this
+  currency" — a real coordinate with no row, which is what makes a filter exclude an unpriced
+  variant rather than match it at zero. `resolveMany()` varies the *subject* at one fixed
+  context, so a missing key names nothing and is indistinguishable from a dropped variant.
+  Both consumers refuse a short result by name rather than reading a property on null.
 
 `Criteria::filterByResolved()` is the vocabulary, deliberately separate from `filterBy()`: a
 resolved value is only meaningful at a *coordinate* (a price is per currency), and a stored

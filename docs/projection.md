@@ -120,6 +120,35 @@ That is the same shape as `FacetedSource` in [data-sources.md](data-sources.md),
 reason: a capability an implementation may satisfy badly should be a separate interface it fails to
 provide, rather than one it provides wrongly.
 
+### The two axes answer a missing subject differently, and the rule is *coordinates*
+
+`resolveAcross()` may omit a key; `resolveMany()` may not. That looks inconsistent and is not — the
+difference is whether the absence names anything.
+
+**`resolveAcross()` varies the context**, so a missing key says *"this variant has no price in this
+currency"*. That is an ordinary fact about a real coordinate, and the projection stores it precisely
+by having no row there — which is what makes a price filter exclude an unpriced variant rather than
+match it at zero. Asking for every currency necessarily asks for currencies a variant is not priced
+in, so absence is the expected answer, not a fault.
+
+**`resolveMany()` varies the subject at one fixed context**, so a missing key names no coordinate at
+all. It cannot be distinguished from a resolver that simply dropped a variant, and there is nothing
+for a caller to record: not a row that is deliberately absent, but an answer that never arrived. So
+every variant handed in must be answered, and both consumers — `ResolvingProjector` and
+`TranslatingProductPresenter` — refuse a short result with a `LogicException` naming the resolver
+and the variant.
+
+The rule generalises past pricing: **absence is only meaningful where there is a coordinate for it
+to be absent at.** `AvailabilityResolver` makes that concrete from the other direction — it has no
+context object today, every variant is either sellable or not, and `Availability` deliberately has
+no "unknown" case. There is nowhere for an availability answer to be absent, which is why its batch
+contract is total without needing an argument.
+
+Getting this wrong is cheap and silent, which is why it is written down. A resolver author reading
+`ContextFanOut` — which tolerates *both* spellings on the context axis, and documents omission as
+the bulk idiom there — could reasonably spell the subject axis the same way. The two P0
+implementations answer for every variant, so nothing would fail until a plugin shipped.
+
 ```php
 interface ResolvesAcrossContexts
 {

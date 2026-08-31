@@ -35,9 +35,19 @@ interface AvailabilityResolver
     public function resolve(ProductVariant $variant): Availability;
 
     /**
+     * **Every variant handed in must be answered**, and here there is not even a case to
+     * argue about: every variant is either sellable or not, so there is no coordinate for an
+     * answer to be absent at and no state meaning "unknown" — the enum deliberately has
+     * none. A resolver that cannot answer for a variant it was handed is broken, not silent.
+     *
+     * A short result is therefore refused by its callers rather than tolerated. It has to
+     * be: the projector's writer deletes before it writes, so an omitted variant would lose
+     * its availability row and vanish from every availability filter, and the presenter
+     * would publish a product with no availability at all.
+     *
      * @param iterable<ProductVariant> $variants
      *
-     * @return iterable<string, Availability> keyed by variant id
+     * @return iterable<string, Availability> keyed by variant id, one entry per variant
      */
     public function resolveMany(iterable $variants): iterable;
 }

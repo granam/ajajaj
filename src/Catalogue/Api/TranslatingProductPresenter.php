@@ -65,8 +65,30 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
 
         foreach ($products as $product) {
             $translation = $this->translationResolver->resolve($product, $locale);
-            $variantId = (string) $product->getDefaultVariant()->getId();
-            $price = $prices[$variantId];
+            $variant = $product->getDefaultVariant();
+            $variantId = (string) $variant->getId();
+
+            // Both resolveMany() contracts are total, so a missing key is a broken resolver
+            // rather than a product with nothing to say — there is no coordinate for the
+            // answer to be absent at, unlike a price in a currency nobody sells in. Refused
+            // here, and named, because indexing straight through would read a property on
+            // null: a 500 blaming the request for a plugin's bug, with a stack trace
+            // pointing at this class rather than at the resolver that broke the contract.
+            //
+            // The same guard ResolvingProjector applies, so the two consumers of these
+            // resolvers report a breach identically instead of one erroring clearly and the
+            // other emitting a warning.
+            $price = $prices[$variantId] ?? throw new \LogicException(\sprintf(
+                '%s::resolveMany() returned no price for variant "%s"; every variant it is handed must be answered.',
+                $this->priceResolver::class,
+                $variant->getSku(),
+            ));
+
+            $availability = $availabilities[$variantId] ?? throw new \LogicException(\sprintf(
+                '%s::resolveMany() returned no availability for variant "%s"; every variant it is handed must be answered.',
+                $this->availabilityResolver::class,
+                $variant->getSku(),
+            ));
 
             // Only fields that actually fell back are reported, and the key is omitted
             // entirely when nothing did — a client should not have to distinguish "no
@@ -83,7 +105,7 @@ final readonly class TranslatingProductPresenter implements ProductPresenter
                 price: $price->gross->amount,
                 currency: $price->gross->currency,
                 priceIncludesTax: true,
-                availability: $availabilities[$variantId]->value,
+                availability: $availability->value,
                 fallback: $fallback,
             );
         }

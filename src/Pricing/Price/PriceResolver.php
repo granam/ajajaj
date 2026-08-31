@@ -43,9 +43,29 @@ interface PriceResolver
      * objects, so yielding the Uuid itself makes the result impossible to index — every
      * caller would have to re-walk it to find one price.
      *
+     * **Every variant handed in must be answered.** This is the batched form of resolve(),
+     * so it inherits its answer to an unpriceable variant: throw PriceNotAvailable, never
+     * omit the key. A caller may then index the result directly, which is what makes the
+     * batching free rather than a shape every consumer has to defend against.
+     *
+     * Note the contrast with {@see ResolvesAcrossContexts::resolveAcross()}, where a missing
+     * key is ordinary and documented. That method varies the *context*, so absence names a
+     * coordinate — "this variant has no price in this currency", a fact a projection stores
+     * as a row that is not there. This one varies the *subject* at one fixed context, and a
+     * missing variant names no coordinate: it is indistinguishable from a resolver that
+     * dropped one, so there is nothing for a caller to record or report.
+     *
+     * The cost is accepted rather than overlooked: a batch that meets one unpriceable
+     * variant loses the whole page. That is the same all-or-nothing the 406 already gives a
+     * client asking for a currency this shop does not price in, and keeping it means "a
+     * product that cannot be priced cannot be sold" stays true of a page as well as of one
+     * product.
+     *
      * @param iterable<ProductVariant> $variants
      *
-     * @return iterable<string, ResolvedPrice> keyed by variant id
+     * @return iterable<string, ResolvedPrice> keyed by variant id, one entry per variant
+     *
+     * @throws PriceNotAvailable when any variant has no price in this context
      */
     public function resolveMany(iterable $variants, PriceContext $context): iterable;
 }
