@@ -76,3 +76,26 @@ services:
     test.ajajaj.authorization.permission_vocabulary:
         alias: ajajaj.authorization.permission_vocabulary
         public: true
+
+    # The token issuer, so a test can mint a credential the authenticator will accept rather
+    # than reaching into how tokens are hashed — which would be a second copy of that rule.
+    test.ajajaj.identity.api_tokens:
+        alias: ajajaj.identity.api_tokens
+        public: true
+
+    test.ajajaj.identity.entity_manager:
+        alias: doctrine.orm.default_entity_manager
+        public: true
+
+    test.ajajaj.authorization.viewer_resolver:
+        alias: ajajaj.authorization.viewer_resolver
+        public: true
+
+    # API Platform's metadata factories, so a test can ask what every operation requires and
+    # compare it against the vocabulary — the two sources that must agree.
+    test.api_platform.metadata.resource.name_collection_factory:
+        alias: api_platform.metadata.resource.name_collection_factory
+        public: true
+    test.api_platform.metadata.resource.metadata_collection_factory:
+        alias: api_platform.metadata.resource.metadata_collection_factory
+        public: true

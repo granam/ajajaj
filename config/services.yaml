@@ -280,6 +280,48 @@ services:
     Ajajaj\Catalogue\Authorization\CataloguePermissions:
         alias: ajajaj.catalogue.authorization.permissions
 
+    # Who is asking, resolved per request from the security token. Never cached on the
+    # service: the kernel is resident under worker mode, so a held viewer is the next
+    # request's identity — answered with the previous request's entitlements, and silently.
+    ajajaj.authorization.viewer_resolver:
+        class: Ajajaj\Authorization\Viewer\TokenStorageViewerResolver
+    Ajajaj\Authorization\Viewer\ViewerResolver:
+        alias: ajajaj.authorization.viewer_resolver
+
+    # Enforces what an operation declared. A kernel.request listener rather than a check
+    # inside each processor, so an endpoint added tomorrow inherits it without its author
+    # knowing this class exists — the same argument ContentNegotiationListener makes.
+    ajajaj.authorization.permission_listener:
+        class: Ajajaj\Authorization\PermissionListener
+        tags:
+            # Below Symfony's firewall (8), so a token exists to resolve, and above API
+            # Platform's providers, so nothing is fetched for a request that will be refused.
+            - { name: kernel.event_listener, event: kernel.request, priority: 6 }
+    Ajajaj\Authorization\PermissionListener:
+        alias: ajajaj.authorization.permission_listener
+
+    # Issuing and lookup live in one service so they cannot hash differently — a pair that
+    # disagreed would mint tokens nothing could ever authenticate.
+    ajajaj.identity.api_tokens:
+        class: Ajajaj\Identity\Security\RandomApiTokens
+    Ajajaj\Identity\Security\ApiTokens:
+        alias: ajajaj.identity.api_tokens
+
+    ajajaj.identity.api_token_authenticator:
+        class: Ajajaj\Identity\Security\ApiTokenAuthenticator
+    Ajajaj\Identity\Security\ApiTokenAuthenticator:
+        alias: ajajaj.identity.api_token_authenticator
+
+    ajajaj.identity.authentication_entry_point:
+        class: Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint
+    Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint:
+        alias: ajajaj.identity.authentication_entry_point
+
+    ajajaj.identity.administrator_factory:
+        class: Ajajaj\Identity\AdministratorFactory
+    Ajajaj\Identity\AdministratorFactory:
+        alias: ajajaj.identity.administrator_factory
+
     ajajaj.catalogue.api.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider
         arguments:
