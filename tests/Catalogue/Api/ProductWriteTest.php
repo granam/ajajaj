@@ -8,6 +8,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,9 +30,20 @@ final class ProductWriteTest extends WebTestCase
 
     private KernelBrowser $client;
 
+    /**
+     * The write endpoints require catalogue.product:write, so every request here carries a
+     * credential holding it. What happens *without* one is not this class's subject — it is
+     * WriteEndpointsRequirePermissionTest's, which asserts the refusals directly rather than
+     * leaving them as an incidental property of tests about merge-patch semantics.
+     *
+     * @var array<string, string>
+     */
+    private array $credential;
+
     protected function setUp(): void
     {
         $this->client = self::createClient();
+        $this->credential = AuthenticatedClient::writingProducts($this->client);
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
@@ -224,7 +236,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'POST',
             '/products',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: '{"price": ',
         );
 
@@ -243,7 +255,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'POST',
             '/products',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: '[{"price": 100}]',
         );
 
@@ -329,7 +341,7 @@ final class ProductWriteTest extends WebTestCase
             $this->client->request(
                 'PATCH',
                 '/products/1560',
-                server: ['CONTENT_TYPE' => self::MERGE_PATCH],
+                server: ['CONTENT_TYPE' => self::MERGE_PATCH] + $this->credential,
                 content: \sprintf('{"%s": 1e400}', $member),
             );
 
@@ -683,7 +695,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'PUT',
             '/products/1560',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: '{"price": 100}',
         );
 
@@ -699,7 +711,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'PATCH',
             '/products/1560',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: '{"price": 51000}',
         );
 
@@ -722,7 +734,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'PATCH',
             '/products/1560',
-            server: ['CONTENT_TYPE' => self::MERGE_PATCH . '; charset=utf-8'],
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH . '; charset=utf-8'] + $this->credential,
             content: '{"price": 51000}',
         );
 
@@ -855,7 +867,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'POST',
             '/products',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: (string) \json_encode($body),
         );
 
@@ -872,7 +884,7 @@ final class ProductWriteTest extends WebTestCase
         $this->client->request(
             'PATCH',
             '/products/' . $code,
-            server: ['CONTENT_TYPE' => self::MERGE_PATCH],
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH] + $this->credential,
             content: (string) \json_encode($body),
         );
 

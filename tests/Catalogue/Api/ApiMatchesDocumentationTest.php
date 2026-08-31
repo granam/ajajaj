@@ -11,6 +11,7 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use League\OpenAPIValidation\PSR7\OperationAddress;
@@ -33,9 +34,13 @@ final class ApiMatchesDocumentationTest extends WebTestCase
 {
     private KernelBrowser $client;
 
+    /** @var array<string, string> */
+    private array $credential;
+
     protected function setUp(): void
     {
         $this->client = self::createClient();
+        $this->credential = AuthenticatedClient::writingProducts($this->client);
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
@@ -182,7 +187,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         $this->client->request(
             'POST',
             '/products',
-            server: ['CONTENT_TYPE' => 'application/json'],
+            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
             content: (string) \json_encode([
                 'code' => '3001',
                 'price' => 25000,
@@ -201,7 +206,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         $this->client->request(
             'PATCH',
             '/products/1560',
-            server: ['CONTENT_TYPE' => 'application/merge-patch+json'],
+            server: ['CONTENT_TYPE' => 'application/merge-patch+json'] + $this->credential,
             content: '{"price": 49000}',
         );
 
@@ -228,7 +233,7 @@ final class ApiMatchesDocumentationTest extends WebTestCase
             $this->client->request(
                 'POST',
                 '/products',
-                server: ['CONTENT_TYPE' => 'application/json'],
+                server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
                 content: $body,
             );
 
@@ -519,5 +524,111 @@ final class ApiMatchesDocumentationTest extends WebTestCase
         // rather than trusted as a string: `product.code` must not match it.
         self::assertSame(0, \preg_match('/' . $metadata['propertyNames']['pattern'] . '/', 'product.code'));
         self::assertSame(1, \preg_match('/' . $metadata['propertyNames']['pattern'] . '/', 'productCode'));
+    }
+
+    /**
+     * The two shapes this change adds, validated against the spec the API publishes rather
+     * than against what the code happens to produce.
+     *
+     * The failure this catches is specific: ProblemSchemaOpenApiFactory attaches the Problem
+     * schema only to responses an operation *declares*, so a 401 that appears in no
+     * `responses:` list is published with no schema at all — the endpoint answers correctly
+     * and the documentation says nothing about it, which a generated client cannot handle.
+     */
+    #[Test]
+    public function an_unauthenticated_write_matches_the_published_problem_schema(): void
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: (string) \json_encode([
+                'code' => '3010',
+                'price' => 25000,
+                'translations' => ['cs' => ['name' => 'Bez klíče', 'slug' => 'bez-klice']],
+            ]),
+        );
+
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+
+        $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
+    }
+
+    #[Test]
+    public function a_write_without_the_permission_matches_the_published_problem_schema(): void
+    {
+        $this->client->request(
+            'POST',
+            '/products',
+            server: ['CONTENT_TYPE' => 'application/json']
+                + AuthenticatedClient::holding($this->client, ['catalogue.product:read'], 'reader@example.test'),
+            content: (string) \json_encode([
+                'code' => '3011',
+                'price' => 25000,
+                'translations' => ['cs' => ['name' => 'Bez práva', 'slug' => 'bez-prava']],
+            ]),
+        );
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+
+        $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
+    }
+
+    /**
+     * The module/core split, asserted from both directions.
+     *
+     * `permission` is authorization's word, so it is published by that module's own component
+     * and must never enter the base Problem schema — which documents the envelope *and* every
+     * member of `errors`, so adding it there would tell a client that a bad `limit` may carry
+     * a permission. The negative half is the one that matters: without it, the positive
+     * assertion would still pass if `permission` were also added to the base schema, and the
+     * split would have been quietly undone.
+     */
+    #[Test]
+    public function the_auth_problem_types_are_documented_by_their_own_modules(): void
+    {
+        $specification = \json_decode($this->publishedSpecification(), true, 512, \JSON_THROW_ON_ERROR);
+        \assert(\is_array($specification));
+
+        $components = $specification['components'];
+        \assert(\is_array($components));
+        $schemas = $components['schemas'];
+        \assert(\is_array($schemas));
+
+        self::assertArrayHasKey('ProblemPermissionDenied', $schemas);
+        self::assertArrayHasKey('ProblemAuthenticationRequired', $schemas);
+
+        $problem = $schemas['Problem'];
+        \assert(\is_array($problem));
+        $baseExpected = self::nestedArray($problem, ['properties', 'metadata', 'properties', 'expected', 'properties']);
+
+        self::assertArrayNotHasKey(
+            'permission',
+            $baseExpected,
+            'The base Problem schema must not learn a permission: it also describes every member '
+            . 'of errors, so a bad limit would appear able to carry one.',
+        );
+    }
+
+    /**
+     * Walks a decoded JSON document, which is `mixed` at every step by construction.
+     *
+     * @param array<mixed, mixed> $document
+     * @param list<string>        $path
+     *
+     * @return array<mixed, mixed>
+     */
+    private static function nestedArray(array $document, array $path): array
+    {
+        $current = $document;
+
+        foreach ($path as $key) {
+            \assert(\is_array($current));
+            $current = $current[$key] ?? [];
+        }
+
+        \assert(\is_array($current));
+
+        return $current;
     }
 }
