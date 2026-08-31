@@ -18,6 +18,11 @@ services:
             APP_SECRET: ${APP_SECRET:?missing in .env}
             DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?serverVersion=18&charset=utf8
             VALKEY_URL: redis://valkey:6379
+            # Forwarded so the switch can be flipped on the host and the stack restarted,
+            # without editing this file. Compose does not pass a host variable through
+            # unless it is named here, so documenting the variable is not enough to make
+            # it reachable — which is the whole point of an escape hatch.
+            AJAJAJ_GUARD_PAGE_MEMBERSHIP: ${AJAJAJ_GUARD_PAGE_MEMBERSHIP:-0}
         ports:
             # 127.0.0.1 only — not reachable from outside except through Caddy.
             - "127.0.0.1:${APP_HOST_PORT:-19080}:80"

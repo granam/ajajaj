@@ -24,13 +24,15 @@ final class OrderedPipeline implements Pipeline
      *                                  prod, and switchable there — see
      *                                  config/packages/pipeline.yaml.
      *
-     *                                  Defaults to off because a bool cannot be autowired:
-     *                                  if the explicit definition were ever dropped, the
-     *                                  container would fall back to this, and the failure
-     *                                  should be the guard going quiet rather than a debug
-     *                                  check silently reappearing on every production read.
-     *                                  A missing guard is caught by the tests below; a
-     *                                  guard nobody asked for is caught by nothing.
+     *                                  Defaults to off because a bool cannot be autowired,
+     *                                  so dropping the explicit definition would fall back
+     *                                  to this value. Defaulting on looks safer and is not:
+     *                                  either default fails loudly, because the test
+     *                                  environment wires it on and removing that line fails
+     *                                  three tests here. What differs is the *silent* half —
+     *                                  on would quietly restore per-hook work to every
+     *                                  production read, which is the cost this flag exists
+     *                                  to remove, and nothing in production would say so.
      */
     public function __construct(
         private readonly iterable $hooks,

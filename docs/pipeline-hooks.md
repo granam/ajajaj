@@ -138,6 +138,11 @@ under production data is exactly when a refusal naming the culprit is worth more
 microseconds — and finding that out must not require deploying different code. An unset variable
 means off rather than a fatal: a deployment that never heard of the switch has to keep serving.
 
+The variable is forwarded in `compose.prod.yaml`, which is what makes the promise true rather than
+merely written down — Compose does not pass a host variable into a container unless it is named
+there, so an operator following this paragraph would otherwise set the variable, restart, and see
+nothing change.
+
 Both paths are tested. An untested branch is how a performance switch quietly becomes a
 correctness one, and the off path is the one production actually runs.
 
