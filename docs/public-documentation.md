@@ -208,8 +208,9 @@ is the most elaborate arrangement surveyed and solves a problem we do not have. 
 with CI running on a 4 GB box, and it should be made against a real build, not in the abstract.
 
 **Whether the reference quadrant is generated or written.** The 21 interfaces in `src/` already
-carry publishable docblocks (#67 says nineteen; counted 2026-09-01). Saleor generates its whole reference from a schema and Vendure from
-TypeScript source `[S2]`; PHP has no equivalent that was found to be worth adopting. Extraction
+carry publishable docblocks (#67 says nineteen; counted 2026-09-01). Saleor generates its whole
+reference from a schema `[S2]` and Vendure from TypeScript source `[S13]`; PHP has no equivalent
+that was found to be worth adopting. Extraction
 (§3) covers examples, not API listings.
 
 ## Sources
@@ -227,7 +228,7 @@ search-result summary only, details unverified.
 | `[S6]` | [diataxis.fr](https://diataxis.fr/) foundations/map/adoption, and the [canonical RST source](https://github.com/evildmp/diataxis-documentation-framework) [read] | The four quadrants and the completeness claim, quoted from source; Django tree contains no "Diataxis" |
 | `[S7]` | [Canonical](https://ubuntu.com/blog/diataxis-a-new-foundation-for-canonical-documentation), [Cloudflare style guide](https://developers.cloudflare.com/style-guide/documentation-content-strategy/content-types/), [Gatsby docs structure](https://github.com/gatsbyjs/gatsby/blob/master/docs/contributing/docs-contributions/docs-structure.md) [read] | Who has actually adopted it |
 | `[S8]` | [flutter/website](https://github.com/flutter/website) `pubspec.yaml`, `AGENTS.md`, `packages/excerpter/README.md`; [dart-lang/site-www](https://github.com/dart-lang/site-www) README; `examples/cookbook/networking/fetch_data/` [read] | Jaspr not Jekyll; in-repo excerpter, not on pub.dev; `#docregion`/`<?code-excerpt?>`; excerpts come from analyzed, tested example apps |
-| `[S9]` | [Psalm `tests/DocumentationTest.php`](https://github.com/vimeo/psalm) [read] | Parses fenced ```php blocks from `docs/running_psalm/issues/*.md`; `testAllIssuesCovered()` asserts the documented set equals the real set; ~25 per-block escape hatches |
+| `[S9]` | [Psalm `tests/DocumentationTest.php`](https://github.com/vimeo/psalm) [read] | Parses fenced PHP blocks from `docs/running_psalm/issues/*.md`; `testAllIssuesCovered()` asserts the documented set equals the real set; ~25 per-block escape hatches |
 | `[S10]` | [campoy/embedmd](https://github.com/campoy/embedmd) README and `main.go`; local `docker run golang:1-alpine` probe against this repo's `PipelineHook` [read] | `-w` fills, `-d` diffs with exit 2; regex delimiters survive line moves; no JS toolchain |
 | `[S11]` | [lychee](https://lychee.cli.rs/guides/cli/) CLI docs + [`lychee.example.toml`](https://github.com/lycheeverse/lychee); [htmltest](https://github.com/wjdp/htmltest), [muffet](https://github.com/raviqqe/muffet), [linkinator](https://github.com/JustinBeckwith/linkinator), [markdown-link-check](https://github.com/tcort/markdown-link-check), [remark-validate-links](https://github.com/remarkjs/remark-validate-links) READMEs [read] | The capability matrix; `--include-fragments` since v0.19.0 and the GET-only caveat; caching and per-host limits |
 | `[S12]` | [Docusaurus broken-links config](https://docusaurus.io/docs/configuration#broken-links-checker) and [issue #3193](https://github.com/facebook/docusaurus/issues/3193) [read] | `onBrokenLinks` never checks external links |
