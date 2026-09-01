@@ -124,6 +124,12 @@ final class ContextFanOutTest extends TestCase
      * in its transpose. Unhandled, one unpriced currency aborts the whole variant's
      * projection. This is the plugin seam the class exists for, so it is the first
      * third-party resolver that meets it.
+     *
+     * **The throw is in the middle, and that is what gives the test its teeth.** A generator
+     * that throws does not resume, so a catch around the walk cannot skip the offending
+     * context — it ends the walk. With the throw last, truncation and per-context omission
+     * are indistinguishable and both spellings pass; only a context *after* the throw can
+     * tell them apart.
      */
     #[Test]
     public function a_transpose_that_throws_loses_only_that_context(): void
@@ -131,7 +137,16 @@ final class ContextFanOutTest extends TestCase
         $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
             public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
             {
-                throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                if ($context->currency === 'EUR') {
+                    throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                }
+
+                return new ResolvedPrice(
+                    gross: new Money(1000, $context->currency),
+                    net: new Money(1000, $context->currency),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
             }
 
             public function resolveMany(iterable $variants, PriceContext $context): iterable
@@ -159,10 +174,135 @@ final class ContextFanOutTest extends TestCase
         $resolved = new ContextFanOut($resolver)->across($this->variant(), [
             new PriceContext('CZK'),
             new PriceContext('EUR'),
+            new PriceContext('USD'),
+            new PriceContext('GBP'),
         ]);
 
-        self::assertArrayHasKey(0, $resolved, 'The currency answered before the throw is kept.');
-        self::assertArrayNotHasKey(1, $resolved);
+        self::assertSame(
+            [0, 2, 3],
+            \array_keys($resolved),
+            'Only the context that threw is lost; the ones after it are still priced.',
+        );
+        self::assertSame('USD', $resolved[2]->gross->currency);
+        self::assertSame('GBP', $resolved[3]->gross->currency);
+    }
+
+    /**
+     * A context the transpose already answered is not asked a second time.
+     *
+     * The re-drive keeps what the dead generator yielded, so recovery costs one call per
+     * *unanswered* context rather than a full second fan-out. Only the throwing context is
+     * re-asked, which cannot be avoided: a generator does not report how far it got.
+     */
+    #[Test]
+    public function the_re_drive_asks_only_for_what_the_transpose_did_not_answer(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            /** @var list<string> */
+            public array $askedSingly = [];
+
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                $this->askedSingly[] = $context->currency;
+
+                if ($context->currency === 'EUR') {
+                    throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                }
+
+                return new ResolvedPrice(
+                    gross: new Money(1000, $context->currency),
+                    net: new Money(1000, $context->currency),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                foreach ($contexts as $index => $context) {
+                    if ($context->currency === 'EUR') {
+                        throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                    }
+
+                    yield $index => new ResolvedPrice(
+                        gross: new Money(1000, $context->currency),
+                        net: new Money(1000, $context->currency),
+                        taxRate: 21.0,
+                        basis: PriceBasis::Gross,
+                    );
+                }
+            }
+        };
+
+        new ContextFanOut($resolver)->across($this->variant(), [
+            new PriceContext('CZK'),
+            new PriceContext('EUR'),
+            new PriceContext('USD'),
+        ]);
+
+        self::assertSame(
+            ['EUR', 'USD'],
+            $resolver->askedSingly,
+            'CZK was answered by the transpose, so only the throw and what followed it are re-asked.',
+        );
+    }
+
+    /**
+     * The re-drive costs nothing when the transpose completes.
+     *
+     * The fallback loop exists for a transpose that dies mid-walk, and paying for it on
+     * every call would undo the reason `ResolvesAcrossContexts` exists — a resolver that can
+     * batch is asked once. A transpose that legitimately omits an unpriceable context has
+     * not failed, so an omission must not be mistaken for a truncation and re-asked.
+     */
+    #[Test]
+    public function a_transpose_that_omits_a_context_is_not_re_driven(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            public int $singleCalls = 0;
+
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                ++$this->singleCalls;
+
+                throw new PriceNotAvailable($variant->getSku(), $context->currency);
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                foreach ($contexts as $index => $context) {
+                    if ($context->currency === 'EUR') {
+                        continue;
+                    }
+
+                    yield $index => new ResolvedPrice(
+                        gross: new Money(1000, $context->currency),
+                        net: new Money(1000, $context->currency),
+                        taxRate: 21.0,
+                        basis: PriceBasis::Gross,
+                    );
+                }
+            }
+        };
+
+        $resolved = new ContextFanOut($resolver)->across($this->variant(), [
+            new PriceContext('CZK'),
+            new PriceContext('EUR'),
+            new PriceContext('USD'),
+        ]);
+
+        self::assertSame([0, 2], \array_keys($resolved), 'The omitted currency stays omitted.');
+        self::assertSame(0, $resolver->singleCalls, 'An omission is an answer, so nothing is re-asked.');
     }
 
     /**
