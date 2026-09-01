@@ -8,6 +8,7 @@ use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
+use Ajajaj\Authorization\Viewer\ViewerResolver;
 use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
 use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
 use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
@@ -47,7 +48,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * The stages are separated by *what is knowable*, not by convenience — at Build the
  * criteria are final but nothing has been queried, which is the only moment a cache key
- * can be computed before paying for the query.
+ * can be computed before paying for the query. {@see PipelineCacheKey} is that key, and
+ * nothing computes it yet: it is published so that whoever adds a cache cannot leave the
+ * viewer out of it, which would serve one customer's catalogue to another.
  *
  * @implements ProviderInterface<ProductCollectionResource>
  */
@@ -62,6 +65,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
+        private ViewerResolver $viewerResolver,
         private string $defaultLocale,
         private string $defaultCurrency,
     ) {}
@@ -74,6 +78,10 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             criteria: $this->criteriaFrom($request),
             locale: $request?->getPreferredLanguage() ?? $this->defaultLocale,
             currency: $this->requestedCurrency($request),
+            // Through the interface rather than by reading the token here, so a plugin can
+            // re-point what a viewer *is* — a B2B storefront adding the customer's group, an
+            // integration resolving a machine account — without this class changing.
+            viewer: $this->viewerResolver->resolve(),
         );
 
         $this->pipeline->run(PipelineStage::Resolve, $pipelineContext);

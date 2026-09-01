@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Pipeline;
 
+use Ajajaj\Authorization\Viewer\Viewer;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Catalogue\Source\ProductMatches;
 
@@ -18,6 +19,13 @@ use Ajajaj\Catalogue\Source\ProductMatches;
  * Each stage fills in the next field. Reading a field before its stage has run is a
  * programming error, and the getters say so rather than returning null and letting a
  * missing result surface three layers later as an empty page.
+ *
+ * It carries the **viewer** as well as the criteria, locale and currency, which is what makes
+ * "a plugin narrows the catalogue for a customer group at Resolve" writable at all — the
+ * motivating example for Build-stage hooks (docs/pipeline-hooks.md), which could not be
+ * expressed while a hook had no way to know who was asking. Everything a response depends on
+ * is therefore reachable from this one object, which is also what lets {@see PipelineCacheKey}
+ * be computed from it alone.
  */
 final class PipelineContext
 {
@@ -32,6 +40,18 @@ final class PipelineContext
         public readonly Criteria $criteria,
         public readonly string $locale,
         public readonly string $currency,
+        /**
+         * Who is asking. Carried as a value, never fetched from a service — under worker mode
+         * a service that could answer "who is the current user" holds one request's identity
+         * into the next one.
+         *
+         * Required rather than defaulted to anonymous, for the reason `createdAt` is required
+         * on IdentifiableEntity: a default means a forgotten argument silently produces the
+         * anonymous viewer, so the seam would apply only where someone remembered it — and
+         * the failure that hides is a response computed for an admin being served to a
+         * visitor.
+         */
+        public readonly Viewer $viewer,
     ) {}
 
     public function matches(): ProductMatches
