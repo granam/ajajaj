@@ -306,6 +306,174 @@ final class ContextFanOutTest extends TestCase
     }
 
     /**
+     * A key naming no context is refused by name, not dropped and not carried.
+     *
+     * Answers are keyed by position, so an index outside `$contexts` cannot be paired back
+     * to the question it answers — that is a resolver breaking its contract, not the "no
+     * price in this currency" that absence means here. Skipping it would file a plugin's bug
+     * under the one spelling this class treats as ordinary; carrying it turns the same bug
+     * into an undefined offset inside the projector, far from the resolver that caused it.
+     *
+     * The same call `ResolvingProjector` makes when `resolveMany()` returns a short result:
+     * a batch resolver's broken keying is refused by name.
+     */
+    #[Test]
+    public function a_key_naming_no_context_is_refused(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                throw new PriceNotAvailable($variant->getSku(), $context->currency);
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                yield 0 => new ResolvedPrice(
+                    gross: new Money(1000, 'CZK'),
+                    net: new Money(1000, 'CZK'),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
+
+                yield 99 => new ResolvedPrice(
+                    gross: new Money(1000, 'CZK'),
+                    net: new Money(1000, 'CZK'),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('answered at 99, which names none of the 1 contexts it was handed');
+
+        new ContextFanOut($resolver)->across($this->variant(), [new PriceContext('CZK')]);
+    }
+
+    /**
+     * A key keyed by currency is reported as the currency, not silently turned into a number.
+     *
+     * Keying by what the context *is* rather than by where it sat is the likelier way to get
+     * this wrong, and PHP will not stop it: the `iterable<int, ResolvedPrice>` type is a
+     * docblock, so a string key arrives at runtime and only this guard sees it. Rendering it
+     * with `%d` would print "CZK" as position 0 — a position that does exist — and send the
+     * author looking at the wrong context.
+     */
+    #[Test]
+    public function a_key_that_is_not_a_position_is_reported_as_it_was_given(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                throw new PriceNotAvailable($variant->getSku(), $context->currency);
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                // The declared key type is `int`, and breaking it is the whole point: PHP
+                // does not enforce a docblock, so this is what a miskeyed transpose actually
+                // does at runtime. PHPStan proving it is a violation is the guard's premise,
+                // not an objection to the test.
+                // @phpstan-ignore generator.keyType
+                yield 'CZK' => new ResolvedPrice(
+                    gross: new Money(1000, 'CZK'),
+                    net: new Money(1000, 'CZK'),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage("answered at 'CZK', which names none of the 1 contexts");
+
+        new ContextFanOut($resolver)->across($this->variant(), [new PriceContext('CZK')]);
+    }
+
+    /**
+     * An *eager* transpose that throws has yielded nothing, so the whole fan-out is re-driven.
+     *
+     * `resolveAcross()` returns `iterable`, not `Generator`, so building the result up front
+     * and returning an array is allowed — and then a throw loses the answers it had already
+     * computed, because none of them reached the caller. The result is still right; what is
+     * lost is the batching, for this variant, which is the cost the catch's comment states
+     * and this pins. It is also the concrete reason the interface asks implementations to
+     * spell absence by omitting rather than by throwing.
+     */
+    #[Test]
+    public function an_eager_transpose_that_throws_re_drives_every_context(): void
+    {
+        $resolver = new class implements PriceResolver, ResolvesAcrossContexts {
+            /** @var list<string> */
+            public array $askedSingly = [];
+
+            public function resolve(ProductVariant $variant, PriceContext $context): ResolvedPrice
+            {
+                $this->askedSingly[] = $context->currency;
+
+                if ($context->currency === 'EUR') {
+                    throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                }
+
+                return new ResolvedPrice(
+                    gross: new Money(1000, $context->currency),
+                    net: new Money(1000, $context->currency),
+                    taxRate: 21.0,
+                    basis: PriceBasis::Gross,
+                );
+            }
+
+            public function resolveMany(iterable $variants, PriceContext $context): iterable
+            {
+                return [];
+            }
+
+            public function resolveAcross(ProductVariant $variant, array $contexts): iterable
+            {
+                $prices = [];
+
+                foreach ($contexts as $index => $context) {
+                    if ($context->currency === 'EUR') {
+                        throw new PriceNotAvailable($variant->getSku(), $context->currency);
+                    }
+
+                    $prices[$index] = new ResolvedPrice(
+                        gross: new Money(1000, $context->currency),
+                        net: new Money(1000, $context->currency),
+                        taxRate: 21.0,
+                        basis: PriceBasis::Gross,
+                    );
+                }
+
+                return $prices;
+            }
+        };
+
+        $resolved = new ContextFanOut($resolver)->across($this->variant(), [
+            new PriceContext('CZK'),
+            new PriceContext('EUR'),
+            new PriceContext('USD'),
+        ]);
+
+        self::assertSame([0, 2], \array_keys($resolved), 'Every priceable context is still answered.');
+        self::assertSame(
+            ['CZK', 'EUR', 'USD'],
+            $resolver->askedSingly,
+            'Nothing was yielded before the throw, so the whole fan-out is paid again.',
+        );
+    }
+
+    /**
      * Answers are keyed by the context's *position*, not by the context itself. Two contexts
      * can be equal without being identical — two currencies at the same price, say — so
      * pairing answers back to questions by value would mismatch them the first time that

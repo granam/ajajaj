@@ -54,17 +54,41 @@ final readonly class ContextFanOut
             // sees it.
             try {
                 foreach ($this->priceResolver->resolveAcross($variant, $contexts) as $index => $price) {
+                    // Skipping it would file a broken resolver under absence, which is the
+                    // one spelling this class exists to treat as ordinary; carrying it lands
+                    // the same bug on the projector, which reads `$contexts[$index]` for the
+                    // currency and fatals. Refused by name instead — the call the projector
+                    // already makes for a short `resolveMany()`.
+                    if (!\array_key_exists($index, $contexts)) {
+                        // Rendered with `var_export()` rather than as a number: keying by
+                        // currency instead of by position is one of the likelier ways to
+                        // break this contract, and `%d` would coerce "CZK" to 0 and report a
+                        // position that does exist — telling the author the one thing this
+                        // message exists to get right.
+                        throw new \LogicException(\sprintf(
+                            '%s::resolveAcross() answered at %s, which names none of the %d contexts it was handed; keys are positions in $contexts.',
+                            $this->priceResolver::class,
+                            \var_export($index, true),
+                            \count($contexts),
+                        ));
+                    }
+
                     $resolved[$index] = $price;
                 }
             } catch (PriceNotAvailable) {
                 // A generator that threw cannot be resumed, so the contexts after the throw
                 // were never attempted — catching alone would record them as absent, which
-                // reads as "not priced here" and is the opposite of true. They have to be
-                // re-driven one at a time, so one unpriceable coordinate costs only itself.
+                // reads as "not priced here" and is the opposite of true.
                 //
-                // The context that threw is asked again through `resolve()` and throws again:
-                // one wasted call, accepted because a generator does not report how far it
-                // got, so there is no way to tell which index to skip.
+                // What the re-drive costs depends on how the transpose was written, and the
+                // return type is `iterable` rather than `Generator` so both are allowed. A
+                // lazy one has already yielded its answers, so only the throwing context and
+                // those after it are re-asked — the throwing one by throwing again, one
+                // wasted call that cannot be avoided because a generator does not report how
+                // far it got. An eager one has yielded nothing at all, so every context is
+                // re-asked and this variant loses the batching entirely, which for a
+                // transpose that is one HTTP request is the reason to spell absence by
+                // omitting rather than by throwing.
                 $resolved = $this->eachRemaining($variant, $contexts, $resolved);
             }
 
