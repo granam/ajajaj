@@ -163,6 +163,10 @@ worth copying:
 
 ## The pipeline needs a viewer
 
+**Done** — `PipelineContext` now takes a required `Viewer`, and `PipelineCacheKey` folds it
+in. What follows is the argument that asked for it, kept because it is why the shape is what
+it is.
+
 `PipelineContext` carries `criteria`, `locale`, `currency` — no viewer. But "a plugin
 narrows the catalogue for a customer group at Resolve" was the motivating example for
 Build-stage hooks (`docs/pipeline-hooks.md`), and it cannot be written today.
@@ -261,6 +265,25 @@ Each looked correct in code review and was wrong at runtime, which is why they a
 - **`supports()` returning `null` means *lazy*, not "no opinion".** `AuthenticatorManager`
   folds it into a `$lazy` flag rather than skipping the authenticator, so an authenticator
   returning `null` for "no credential present" still runs on every anonymous read.
+
+### The pipeline carries the viewer, and the key is published before the cache
+
+`PipelineContext` takes a required `Viewer` — required rather than defaulted for the reason
+`createdAt` is required on entities: a default means a forgotten argument silently produces
+the anonymous viewer, and the seam then applies only where someone remembered it.
+
+`PipelineCacheKey::forContext()` composes locale, currency, viewer and criteria, and **nothing
+consumes it.** That is the point: there is no response cache yet, so the key is published as a
+contract whoever builds one cannot quietly omit the viewer from. Three tests fail the moment
+the viewer leaves it.
+
+Its components are **length-prefixed rather than joined by a separator**. A separator makes two
+different requests collide the first time any value can contain it — today's filter values
+cannot, which is precisely why it would go unnoticed until they could. The same lesson
+`ProjectionCoordinates::canonical()` records, solved by counting rather than encoding.
+
+Filters are sorted and multi-select facet values are sorted, because naming them in another
+order asks the same question; **sorting is not**, because sort order is the answer's order.
 
 ### Still open
 
