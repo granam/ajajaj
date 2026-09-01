@@ -1159,8 +1159,24 @@ collides with nothing and would have passed against the broken encoding.
 
 **Filters are sorted, sorting is not.** Naming filters in another order asks the same question,
 so a key that varied would miss almost always while appearing to work; sort order *is* the
-answer's order, so two orderings are two responses. Multi-select facet values are sorted for
-the first reason — a facet is a set.
+answer's order, so two orderings are two responses. Multi-select facet values and resolved
+filters are sorted for the first reason — a facet is a set, and a resolved filter's position in
+the list is set by which hook appended it, which is a graph the client does not control.
+
+**Every sort in a cache key passes `SORT_STRING`.** PHP's default `SORT_REGULAR` compares
+numeric-looking strings *numerically*, so `"1e2"` and `"100"` compare equal and keep their input
+order — the sort then normalises nothing and one request produces two keys. It is reachable
+from client input: a filter *name* is client-supplied, and PHP has already coerced a numeric one
+to an `int` array key by the time it is sorted. Availability's values are non-numeric, which is
+exactly why the first version of these tests passed against the broken sort.
+
+**The locale is bounded before it enters the key.** It is the one component a client can make
+arbitrarily many distinct values of: `Request::getPreferredLanguage()` echoes `Accept-Language`
+unvalidated, so `xx-ZZ` and a 200-character header both come back verbatim. Once a cache exists
+that is N entries for one response — real entries evicted, nothing hit. Anything not shaped like
+a language tag collapses to one bucket, which is correct rather than merely cheap: such a
+request gets the shop's default translation anyway. Currency needs no such guard, because the
+provider already refuses one the shop does not price in.
 
 **The key is not hashed.** It reads as itself in a cache dump and in a failing test, and
 hashing belongs to whatever store arrives, which may have its own length limit. Doing it here

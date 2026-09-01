@@ -46,7 +46,7 @@ final readonly class PipelineCacheKey
     {
         return self::join([
             'v1',
-            $context->locale,
+            self::locale($context->locale),
             $context->currency,
             $context->viewer->cacheKeyPart(),
             self::criteria($context->criteria),
@@ -64,7 +64,12 @@ final readonly class PipelineCacheKey
     private static function criteria(Criteria $criteria): string
     {
         $filters = $criteria->filters();
-        \ksort($filters);
+        // SORT_STRING, not the default SORT_REGULAR, which compares numeric-looking strings
+        // *numerically*: "1e2" and "100" then compare equal, so their order is decided by
+        // input order rather than by the sort, and one filter set produces two keys. PHP has
+        // also already coerced a numeric field name to int as an array key, so the comparison
+        // is genuinely reachable with client-supplied names.
+        \ksort($filters, \SORT_STRING);
 
         $parts = [
             self::join(['limit', (string) $criteria->limit()]),
@@ -78,8 +83,16 @@ final readonly class PipelineCacheKey
             $parts[] = self::join(['filter', $field, \get_debug_type($value), self::scalar($value)]);
         }
 
-        foreach ($criteria->resolvedFilters() as $filter) {
-            $parts[] = self::resolvedFilter($filter);
+        // Sorted, unlike `sorting()` below and for the opposite reason: Criteria keeps these
+        // as a list because a field may be constrained twice, not because their order means
+        // anything to the answer. Two hooks appending a resolved filter in either order ask
+        // one question — and hook order is a graph the client does not control, so leaving it
+        // unnormalised would halve a cache's hit rate invisibly.
+        $resolved = \array_map(self::resolvedFilter(...), $criteria->resolvedFilters());
+        \sort($resolved, \SORT_STRING);
+
+        foreach ($resolved as $filter) {
+            $parts[] = $filter;
         }
 
         foreach ($criteria->sorting() as $sorting) {
@@ -107,7 +120,11 @@ final readonly class PipelineCacheKey
         // question. The list keeps its order in Criteria because a source may care; a key
         // must not.
         $values = $filter->anyOf;
-        \sort($values);
+        // SORT_STRING for the same reason as the filter names above: with SORT_REGULAR two
+        // numeric-looking values that compare equal keep their input order, so one facet
+        // selection yields two keys. Availability's values are non-numeric today, which is
+        // exactly why this would go unnoticed until a brand or size facet arrives.
+        \sort($values, \SORT_STRING);
 
         return self::join([
             'resolved-any',
@@ -115,6 +132,31 @@ final readonly class PipelineCacheKey
             $filter->coordinates->canonical(),
             ...$values,
         ]);
+    }
+
+    /**
+     * The locale, reduced to something whose cardinality is bounded.
+     *
+     * The only component of this key a client can make arbitrarily many distinct values of.
+     * `Request::getPreferredLanguage()` with no argument returns the client's first
+     * `Accept-Language` preference **unvalidated** — `xx-ZZ` comes back as `xx_ZZ`, and a
+     * 200-character header comes back at 200 characters. Once a cache exists, that is N
+     * entries for one underlying response: real entries evicted, nothing ever hit. Currency
+     * cannot do this, because the provider already refuses one the shop does not price in.
+     *
+     * Shaped rather than checked against the Locale table, deliberately: this class knows
+     * nothing about the catalogue, and a database round trip to build a cache key would cost
+     * more than the cache saves. Anything that is not shaped like a language tag collapses to
+     * one bucket — such a request gets the shop's default translation anyway, so serving those
+     * from one entry is correct rather than merely cheap.
+     */
+    private static function locale(string $locale): string
+    {
+        // BCP 47 as Symfony spells it after negotiation: an underscore separator, and at most
+        // a language plus a handful of subtags.
+        return \preg_match('/^[A-Za-z]{2,8}(?:_[A-Za-z0-9]{1,8}){0,3}$/', $locale) === 1
+            ? $locale
+            : 'unrecognised-locale';
     }
 
     private static function scalar(string|int|float|bool $value): string

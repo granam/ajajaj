@@ -63,8 +63,9 @@ final class PipelineRunsForCollectionTest extends WebTestCase
     }
 
     /**
-     * The Build stage is where the cache key is computed ({@see PipelineCacheKey}), so
-     * criteria altered there must still reach the source. A hook that could not change the query would make the
+     * The Build stage is where a cache key would be computed — see PipelineCacheKey, which
+     * publishes it though nothing consumes it yet — so criteria altered there must still
+     * reach the source. A hook that could not change the query would make the
      * stage decorative — and this is the mechanism a plugin uses to narrow a catalogue for
      * a customer group.
      */

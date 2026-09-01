@@ -270,6 +270,111 @@ final class PipelineCacheKeyTest extends TestCase
     }
 
     /**
+     * PHP's default sort compares numeric-looking strings *numerically*, so `"1e2"` and
+     * `"100"` compare equal and keep their input order — one facet selection then produces two
+     * keys, defeating the normalisation the sort exists for. Availability's values are
+     * non-numeric, which is exactly why this survived the first version of these tests; a
+     * brand, size or SKU facet is where it would bite.
+     */
+    #[Test]
+    public function a_multi_select_facet_of_numeric_looking_values_still_gives_one_key(): void
+    {
+        $first = new Criteria();
+        $first->filterByResolved(ResolvedFilter::anyOf(
+            ProjectedField::Availability,
+            ProjectionCoordinates::none(),
+            ['1e2', '100'],
+        ));
+
+        $second = new Criteria();
+        $second->filterByResolved(ResolvedFilter::anyOf(
+            ProjectedField::Availability,
+            ProjectionCoordinates::none(),
+            ['100', '1e2'],
+        ));
+
+        self::assertSame(
+            PipelineCacheKey::forContext(self::context($first)),
+            PipelineCacheKey::forContext(self::context($second)),
+        );
+    }
+
+    /**
+     * The same instability one level up, and reachable because a field name is client-supplied
+     * — PHP has already coerced a numeric one to an int array key by the time it is sorted.
+     */
+    #[Test]
+    public function filters_with_numeric_looking_names_still_give_one_key(): void
+    {
+        $first = new Criteria();
+        $first->filterBy('1e2', 'a');
+        $first->filterBy('100', 'b');
+
+        $second = new Criteria();
+        $second->filterBy('100', 'b');
+        $second->filterBy('1e2', 'a');
+
+        self::assertSame(
+            PipelineCacheKey::forContext(self::context($first)),
+            PipelineCacheKey::forContext(self::context($second)),
+        );
+    }
+
+    /**
+     * Resolved filters are a list because a field may be constrained twice, not because their
+     * order means anything — and the order is set by hooks appending to the criteria, which is
+     * a graph the client does not control. Two hooks running in either order ask one question.
+     */
+    #[Test]
+    public function the_order_resolved_filters_were_added_in_does_not_vary_the_key(): void
+    {
+        $availability = ResolvedFilter::anyOf(
+            ProjectedField::Availability,
+            ProjectionCoordinates::none(),
+            ['in_stock'],
+        );
+        $price = ResolvedFilter::inRange(
+            ProjectedField::PriceGross,
+            ProjectionCoordinates::forCurrency('CZK'),
+            Range::between(100, 500),
+        );
+
+        $first = new Criteria();
+        $first->filterByResolved($availability);
+        $first->filterByResolved($price);
+
+        $second = new Criteria();
+        $second->filterByResolved($price);
+        $second->filterByResolved($availability);
+
+        self::assertSame(
+            PipelineCacheKey::forContext(self::context($first)),
+            PipelineCacheKey::forContext(self::context($second)),
+        );
+    }
+
+    /**
+     * The locale is the one component a client can make arbitrarily many distinct values of:
+     * `Accept-Language` is echoed by Symfony unvalidated, so without a bound an attacker turns
+     * one response into N cache entries — evicting the real ones and never hitting.
+     */
+    #[Test]
+    public function an_unrecognisable_locale_cannot_multiply_cache_entries(): void
+    {
+        $junk = self::keyFor(Viewer::anonymous(), locale: \str_repeat('a', 200));
+        $otherJunk = self::keyFor(Viewer::anonymous(), locale: 'not a language tag at all');
+
+        self::assertSame($junk, $otherJunk, 'unrecognisable locales must share one bucket');
+
+        // And a real locale is still distinguished, so the bound costs nothing legitimate.
+        self::assertNotSame($junk, self::keyFor(Viewer::anonymous(), locale: 'cs'));
+        self::assertNotSame(
+            self::keyFor(Viewer::anonymous(), locale: 'cs'),
+            self::keyFor(Viewer::anonymous(), locale: 'de_AT'),
+        );
+    }
+
+    /**
      * `true` and `'1'` are different filters that a plain string cast makes identical.
      */
     #[Test]
@@ -284,6 +389,23 @@ final class PipelineCacheKeyTest extends TestCase
         self::assertNotSame(
             PipelineCacheKey::forContext(self::context($boolean)),
             PipelineCacheKey::forContext(self::context($string)),
+        );
+    }
+
+    /**
+     * Scopes are a set built from an unordered query result, so the order they arrive in must
+     * not change the key — it was not sorted at all, so one viewer had two keys depending on
+     * how the database felt.
+     */
+    #[Test]
+    public function the_order_of_a_viewers_scopes_does_not_vary_the_key(): void
+    {
+        $identity = Uuid::v7();
+        $permissions = [Permission::fromName('catalogue.product:write')];
+
+        self::assertSame(
+            self::keyFor(Viewer::authenticated($identity, $permissions, ['cz', 'pl'])),
+            self::keyFor(Viewer::authenticated($identity, $permissions, ['pl', 'cz'])),
         );
     }
 

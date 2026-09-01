@@ -117,12 +117,27 @@ final readonly class Viewer
             return 'anonymous';
         }
 
+        // Both sorted, and with SORT_STRING rather than the default: entitlements and scopes
+        // are sets, so the order a query happened to return them in must not change the key.
+        // SORT_REGULAR would also leave two numeric-looking values that compare equal in
+        // input order, which is the same instability the pipeline key had to fix one level up.
+        // Scopes were previously not sorted at all, so a viewer holding ['cz','pl'] and one
+        // holding ['pl','cz'] were the same viewer with two keys.
         $entitlements = $this->permissionNames();
-        \sort($entitlements);
+        \sort($entitlements, \SORT_STRING);
 
-        return $this->userId->toRfc4122() . ':' . \substr(\hash('xxh128', \implode(',', [
-            ...$entitlements,
-            ...$this->scopes,
+        $scopes = $this->scopes;
+        \sort($scopes, \SORT_STRING);
+
+        // The two lists carry their own labels rather than being concatenated into one, so a
+        // scope can never occupy the position a permission would have held. They do not
+        // collide today — permissions happen to sort ahead of the scopes anyone would write —
+        // and depending on that accident is what the labels remove.
+        return $this->userId->toRfc4122() . ':' . \substr(\hash('xxh128', \implode('', [
+            'permissions:',
+            \implode(',', $entitlements),
+            '|scopes:',
+            \implode(',', $scopes),
         ])), 0, 16);
     }
 }
