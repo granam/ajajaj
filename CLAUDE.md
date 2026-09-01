@@ -91,6 +91,8 @@ evidence, and the evidence is cited there.
 | A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
 | PostgreSQL is the committed engine; every place it binds is a seam | [docs/database-engine.md](docs/database-engine.md) |
 | Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
+| Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
+| Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
 
 ## Symfony: LTS only
 
