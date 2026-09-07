@@ -105,3 +105,26 @@ services:
     test.ajajaj.clock:
         alias: Psr\Clock\ClockInterface
         public: true
+
+    # The real store, against the real Valkey. Deliberately not swapped for an in-memory
+    # double: the one property worth testing here is that a reservation is atomic, and an
+    # array-backed fake would satisfy every assertion while implementing the read-then-write
+    # race the store exists to avoid — so the test would pass hardest exactly where the code
+    # is most likely to be wrong.
+    #
+    # Public so a test can reach past the API to assert what was stored, and so the suite can
+    # clear its own keys: DAMA rolls the database back between tests, and Valkey sits outside
+    # that transaction, so a key left behind would fail the next run rather than this one.
+    test.ajajaj.api.idempotency.store:
+        alias: ajajaj.api.idempotency.store
+        public: true
+    test.ajajaj.api.idempotency.valkey:
+        alias: ajajaj.api.idempotency.valkey
+        public: true
+
+    # The listener itself, so a test can hand its response half a 500 and ask what it does.
+    # Provoking a real one through the endpoint is not available — this API is built not to
+    # produce 5xx — and would test one route to the rule rather than the rule.
+    test.ajajaj.api.idempotency.listener:
+        alias: ajajaj.api.idempotency.listener
+        public: true

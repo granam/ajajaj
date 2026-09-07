@@ -139,7 +139,7 @@ painful to add once clients exist:
 
 - **A live rate-budget header on every response**, with cost-proportional accounting — so a client
   can see how much budget a call consumed rather than discovering a limit by hitting it.
-- **`423 Locked` as an idempotency guard** for operations already in flight.
+- **`423 Locked` as an idempotency guard** for operations already in flight. **Done** — `Idempotency-Key` is honoured on `POST /products`, and the in-flight case is the one it exists for: a repeat of a request that has not finished answers `423`, because nothing is stored yet and letting both through is how two identical requests become two products. See [write-api.md](write-api.md#idempotency-designed-in-and-now-implemented).
 - **Webhooks metadata-only by default**, with an explicitly documented **at-least-once, no-ordering**
   contract. Promising ordering is how integrations quietly corrupt data.
 - **A dated breaking-change changelog**, which is the visible half of the deprecation policy that

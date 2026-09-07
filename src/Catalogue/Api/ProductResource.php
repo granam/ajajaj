@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
+use Ajajaj\Api\Idempotency\AcceptsIdempotencyKey;
 use Ajajaj\Authorization\RequiresPermission;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
@@ -168,7 +169,16 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             // #[ApiResource] takes Post/Patch instances in `operations:`, so there is nowhere
             // to attach another attribute. It names a permission and never a role — which
             // roles hold it is a database row (docs/auth.md).
-            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
+            extraProperties: [
+                RequiresPermission::KEY => 'catalogue.product:write',
+                // Says this operation takes an Idempotency-Key, which the listener enforces.
+                // Declared rather than inferred from the method: PATCH is idempotent under
+                // merge-patch and needs no key today, but one computing a value from the
+                // current one — a `+10%` over a price list — would, and it should say so
+                // itself rather than make the mechanism grow an opinion about which patches
+                // are safe.
+                AcceptsIdempotencyKey::KEY => true,
+            ],
             // Deserialization and validation are both off, and neither is an optimisation.
             //
             // API Platform would deserialize the body into this DTO, whose properties are
@@ -204,9 +214,28 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     An unknown member is refused rather than ignored: a misspelled field
                     accepted quietly would return 201 having stored nothing under that name.
 
-                    **`Idempotency-Key` is accepted and currently ignored.** It is reserved
-                    so that replay protection can be added without a client change; until it
-                    is, a retried create makes a second product. Do not rely on it yet.
+                    **`Idempotency-Key` prevents a retry creating a second product.** Send a
+                    value unique to the request — a UUID per create — and a repeat carrying
+                    the same key is answered with the first attempt's stored response, status
+                    and body alike, rather than creating again. A replay is marked
+                    `Idempotent-Replay: true`, which is for reading logs by: a client needs
+                    no branch on it, since a replay is deliberately indistinguishable from
+                    the answer it repeats.
+
+                    Two repeats are not replays. A key whose first request is **still
+                    running** answers `423`, because nothing is stored yet and the race is
+                    the case deduplication exists for — retry shortly and the replay follows.
+                    A key that already answered a **different** request answers `409`: that
+                    is a client bug, and replaying somebody else's response would look like
+                    success while ignoring what was asked.
+
+                    Keys are remembered for **24 hours**. After that the same key is a fresh
+                    one, so a retry beyond the window creates a second product — which is why
+                    a retry policy has to be shorter than it.
+
+                    A key is only claimed once the request is authenticated and authorized, so
+                    a `401`, `403` or `406` leaves it unused and the corrected request is a
+                    first attempt rather than a replay of its own refusal.
                     MARKDOWN,
                 requestBody: new RequestBodyModel(
                     description: 'The product to create.',
@@ -234,16 +263,20 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     new ParameterModel(
                         name: 'Idempotency-Key',
                         in: 'header',
-                        description: 'Reserved for replay protection, and ignored today. A client '
-                            . 'may send it; it does not yet prevent a retry creating a second product.',
+                        description: 'Unique per request — a UUID is the usual choice. A repeat '
+                            . 'carrying the same key replays the first response instead of creating '
+                            . 'again. Remembered for 24 hours.',
                         required: false,
                         schema: ['type' => 'string'],
+                        example: '3f1a9c2e-7b4d-4e51-9a2f-8c6d0e1b5a37',
                     ),
                 ],
                 responses: [
                     '201' => new ResponseModel(description: 'The product as a later GET would return it.'),
                     '400' => new ResponseModel(
-                        description: 'The body was empty, was not JSON, or was JSON that is not an object.',
+                        description: 'The body was empty, was not JSON, was JSON that is not an '
+                            . 'object, or the `Idempotency-Key` was over-long or not printable '
+                            . 'ASCII. Distinguish by `type`.',
                     ),
                     '401' => new ResponseModel(
                         description: 'No usable credential. Send one as `Authorization: Bearer <token>`.',
@@ -253,9 +286,22 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . '`catalogue.product:write`. Retrying with the same credential will '
                             . 'not help.',
                     ),
+                    '409' => new ResponseModel(
+                        description: 'The `Idempotency-Key` already answered a different request. '
+                            . 'Retrying unchanged will not help; send a key not used before.',
+                    ),
                     '422' => new ResponseModel(
                         description: 'The body parsed but a field broke a rule. One problem per '
                             . 'field in `errors`, each addressed by `given.pointer`.',
+                    ),
+                    '423' => new ResponseModel(
+                        description: 'A request carrying the same `Idempotency-Key` is still being '
+                            . 'processed. Retry shortly: the answer will then be replayed.',
+                    ),
+                    '503' => new ResponseModel(
+                        description: 'The idempotency store could not be reached, so this request '
+                            . 'could not be told apart from a retry of itself. Nothing was created; '
+                            . 'retry after `Retry-After`.',
                     ),
                 ],
             ),

@@ -254,19 +254,140 @@ allows it has an entity graph that outlives the deletion anyway. What a merchant
 "delete" is "stop selling this and stop showing it", which is a visibility flag — and that flag
 does not exist yet, so it is honest to offer neither rather than to offer the destructive half.
 
-## Idempotency: designed in, not implemented
+## Idempotency: designed in, and now implemented
 
-**`POST /products` accepts an optional `Idempotency-Key` header, and today ignores it.**
+**`POST /products` honours `Idempotency-Key`.** A repeat carrying the same key is answered
+with the first attempt's stored response — its status and its body — instead of creating a
+second product.
 
-Cheap to design in and expensive to retrofit, exactly as the issue says — but "design in" here
-means the header is documented as reserved and a client may send it, not that replay protection
-works. Publishing it as functional before it stores anything would be a promise the shop cannot
-keep, and a client retrying a create would silently get two products while believing otherwise.
+The section previously said the header was accepted and ignored, which was the honest
+description of a reservation: publishing it as functional before it stored anything would
+have been a promise the shop could not keep. Kept as a heading rather than deleted, because
+"a client may send this and it does nothing" is worth being able to find in the history of a
+file that once said it — and because the additive claim made there is what this change cashes
+in. A client written against the reserved header needs no change to get replay protection.
 
-Recorded so the eventual implementation is additive: a key that is stored later starts
-deduplicating requests that already carry it, and a client written today needs no change.
-`docs/priorities.md` names `423 Locked` as the guard for an operation already in flight — the
-same header is what that will key on.
+### Three things a repeat can be, and only one is a replay
+
+| Second request | Answer | Why |
+|---|---|---|
+| same key, same request, first still running | `423 Locked` | nothing is stored yet |
+| same key, same request, first finished | the stored response | the case the header exists for |
+| same key, *different* request | `409 Conflict` | a client bug, and refusing is the honest answer |
+
+**The in-flight case is a race, not a repeat, and it is the one a naive implementation
+misses.** A store that remembered only *finished* requests would let two simultaneous
+identical requests both through, and both would create — the precise failure the header is
+sent to prevent. So the reservation is `SET NX`: one atomic step that both claims the key and
+reports what already holds it, rather than a read followed by a write with a window between
+them. `423` rather than `409` because the two tell a client different things — a lock is about
+the moment and invites the same request again shortly, while a conflict is about the request
+and says retrying it unchanged is pointless.
+
+**Reusing a key on a different request is refused rather than served.** Replaying the first
+response would look like success while ignoring what was asked: the client would read a `201`
+naming a product it never sent and record it as the one it did. Creating anyway would make the
+key mean nothing, which is what the client sent it to avoid. The offending body is not echoed
+back — what the *first* request contained is by definition not what this client sent, and
+publishing it would hand whoever reused a key a copy of somebody else's request.
+
+**A `4xx` is stored and replayed; a `5xx` is not.** A request refused on its merits will be
+refused the same way again, so replaying the refusal is honest and cheaper than re-validating
+it. A `5xx` is the server's fault and a retry should genuinely retry — storing one would make
+a transient failure permanent for the whole retention window, which is the opposite of what
+the client asked for by sending the header.
+
+### What a key is, and how long it lives
+
+**Keys are remembered for 24 hours**, matching Stripe's window, which is the one clients are
+most likely to have been written against. The number is configuration
+(`AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS`) but it is also *published*, because a retry policy
+cannot be designed without it: a retry beyond the window is a first attempt, and creates.
+
+**An unanswered reservation expires far sooner — five minutes — and that gap is deliberate.**
+A request that dies without reaching `kernel.response` (a fatal, an OOM kill, a recycled
+worker, a client disconnect) never releases its key; with the full window on the reservation
+every retry would answer `423` for a day, which is the lockout releasing exists to prevent,
+reached by the one route that skips it. A reservation only has to outlive an in-flight
+request.
+
+**A key is at most 255 printable ASCII characters**, Stripe's cap. Over-long or unprintable
+is a `400` rather than a truncation, because shortening merges two keys a client meant to
+keep apart — and then answers its second request as a duplicate of its first.
+
+**If the store cannot be reached, a request *carrying a key* is refused with `503` and every
+other request is unaffected.** The refusal is the opposite of what a cache would do: a cache
+that is down is skipped, because its absence costs only time, while this store is the thing
+that stops a retry creating a second product — proceeding without it would drop the guarantee
+the client asked for, silently, exactly when the infrastructure is unhealthy and retries are
+most likely.
+
+The *other* half is the one that had to be built rather than reasoned about. The connection
+is opened by the first call that needs it, so a `POST` with no key never touches Valkey; when
+it was injected open instead, an unreachable Valkey made every write 500 with the connection
+string in `detail` — an optional feature taking the whole write API down with it. Found by
+stopping the container and sending both requests, not by a test.
+
+**Valkey, not a table**, because this is a store with an expiry rather than a column. A table
+needs a sweeper, and a sweeper nobody runs turns the retention window into "forever" — so a key
+reused a year later would replay a response about a product that no longer exists. The seam is
+`IdempotencyStore`, so a deployment wanting durability across a restart, or an operator able to
+read what a client retried, can supply the table without the listener knowing.
+
+**Completing and releasing are compare-and-swap, not blind writes.** A reservation expires and
+Valkey evicts under memory pressure, so a stalled request can finish long after another has
+claimed the same key and answered. Writing unconditionally would replace that newer answer
+with the older one — and the second client's retry would be replayed a response naming a
+product it never created — while deleting unconditionally would remove a valid answer and let
+a third create happen. Both are guarded by the fingerprint, compared inside Valkey by a Lua
+script, which is the only form that is atomic and one round trip.
+
+**What identifies a repeat includes the media type.** This API makes `Content-Type` carry
+meaning — `application/merge-patch+json` says an omitted member is preserved — so identical
+bytes under two types are two requests, and one must never replay the other's answer.
+
+**What identifies a repeat is method, path and body**, hashed. The *credential* is deliberately
+not part of it: a key is claimed after authorization, so two accounts cannot race for one key
+without one of them already being refused, and folding the token in would make a client that
+rotated its credential mid-retry create a second product.
+
+### Where it lives, and why not in the processor
+
+**A `kernel.request` listener, not `ProductWriteProcessor`.** Replay protection is identical
+for every write endpoint, so the next one inherits it without its author knowing the class
+exists — the same argument that put content negotiation and authorization in listeners. A
+per-processor implementation is one somebody eventually writes differently, and two endpoints
+deduplicating by different rules is worse than one that does not deduplicate at all.
+
+**It runs below the firewall and below authorization**, and that ordering is load-bearing
+rather than tidy. A key claimed before authentication would let an anonymous caller lock an
+arbitrary key for the whole retention window, and its rightful holder would answer `423` until
+it expired — a denial of service costing one request. So a `401`, `403` or `406` leaves the key
+untouched, and the corrected request is a first attempt rather than a replay of its own
+refusal.
+
+Like `PermissionListener`, it carries a hand-written priority rather than a relative anchor, and
+for the same structural reason: `OrderedListenerPass` emits one contiguous block per event
+bounded by the tightest anchor any member names, so anchoring this below the firewall would drag
+`ContentNegotiationListener` down with it — a listener whose own constraint is `after: router`
+and whose whole point is answering first.
+
+**Which operations take a key is declared, not inferred from the method.** `POST` is the case
+today, but "is this a POST" is nearly the right question rather than the right one: merge-patch
+is idempotent by construction, so `PATCH` needs no key *until* one computes a value from the
+current one — a `+10%` over a price list would — and that operation should declare itself rather
+than make the mechanism grow an opinion about which patches are safe. An operation that declares
+nothing ignores the header, so no endpoint starts refusing requests because a client sent one.
+
+**A replay draws no code from the sequence**, which is the constraint this had to satisfy from
+the other side. `nextval` is never rolled back — that is what makes it safe under concurrency,
+and it is why a create that built the product before validating burnt a code on every refused
+attempt. Answering from the store short-circuits the kernel, so nothing downstream runs at all;
+a `423`-refused concurrent attempt draws none either.
+
+**`Idempotent-Replay: true` marks a replayed response.** Not a contract — a client must behave
+identically either way, which is the point — but it is what lets an operator tell a duplicate
+submission from a genuine one while reading logs.
 
 ## Auth: these endpoints now require a permission
 

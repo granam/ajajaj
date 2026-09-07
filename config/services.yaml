@@ -310,6 +310,78 @@ services:
     Ajajaj\Authorization\PermissionListener:
         alias: ajajaj.authorization.permission_listener
 
+    # Idempotency: what makes `Idempotency-Key` mean something rather than being accepted and
+    # ignored. Three parts, and the split is the design — a store remembers an outcome, a
+    # listener decides what a repeat gets, and the operation declares that it takes a key at
+    # all.
+
+    # The connection, built by Symfony's own factory so the DSN grammar is the one every other
+    # Redis-backed service in the ecosystem accepts, rather than a parser of ours that would
+    # differ in the first unusual URL somebody wrote.
+    # The connection, built by Symfony's own factory so the DSN grammar is the one every other
+    # Redis-backed service in the ecosystem accepts, rather than a parser of ours that would
+    # differ on the first unusual URL somebody wrote.
+    #
+    # `lazy: true` is load-bearing rather than an optimisation. createConnection() *connects*
+    # while it constructs, so an eagerly built service makes an unreachable Valkey a fatal for
+    # every request reaching the listener — including the great majority carrying no key at
+    # all. Probing found exactly that: with Valkey stopped, a plain POST /products answered 500
+    # with the connection error in `detail`. The store then wraps the first real use in its own
+    # error, so failing is confined to requests that actually asked for idempotency.
+    ajajaj.api.idempotency.valkey:
+        class: Redis
+        lazy: true
+        # Public because the store reaches it through a service locator rather than by
+        # injection, and a locator resolves by id. Nothing else fetches it — the locator holds
+        # exactly this one entry — so the visibility buys reachability, not a second caller.
+        public: true
+        factory: [ 'Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection' ]
+        arguments:
+            # Both parameters carry a fallback, so a checkout whose .env predates this feature
+            # still compiles — see config/packages/idempotency.yaml.
+            $dsn: '%ajajaj.api.idempotency.valkey_url%'
+
+    # A TTL store, not a table: the expiry is the part that would otherwise need building, and
+    # a retention window enforced by a sweeper nobody runs is not a window at all.
+    ajajaj.api.idempotency.store:
+        class: Ajajaj\Api\Idempotency\ValkeyIdempotencyStore
+        arguments:
+            # A locator rather than the connection itself: resolving the service is what
+            # opens the socket, so a request carrying no key never touches Valkey at all.
+            $connection: !service_locator
+                ajajaj.api.idempotency.valkey: '@ajajaj.api.idempotency.valkey'
+            $retentionSeconds: '%ajajaj.api.idempotency.retention_seconds%'
+    Ajajaj\Api\Idempotency\IdempotencyStore:
+        alias: ajajaj.api.idempotency.store
+
+    # Transport-level, so the next write endpoint inherits replay protection without its
+    # author knowing this class exists — the argument ContentNegotiationListener and
+    # PermissionListener both make.
+    ajajaj.api.idempotency.listener:
+        class: Ajajaj\Api\Idempotency\IdempotencyListener
+        tags:
+            # A raw priority, and the second place in this project that is right — for exactly
+            # the reason PermissionListener's is. This must run *below* authorization, so an
+            # anonymous request can never reserve a key and lock its rightful holder out for
+            # the retention window. Anchoring it to the firewall would instead drag
+            # ContentNegotiationListener down with it, because OrderedListenerPass emits one
+            # contiguous block per event bounded by the tightest anchor any member names.
+            #
+            # 4, just below PermissionListener's 6: negotiation (30), firewall (8),
+            # authorization (6), then this. ListenerAnchor::Firewall is asserted against the
+            # real dispatcher, so the number those sit under is checked even though these two
+            # positions are written by hand.
+            - { name: kernel.event_listener, event: kernel.request, method: onKernelRequest, priority: 4 }
+            # A negative priority, so this genuinely runs last and stores the response as it
+            # will be sent. At the default 0 it would share a priority with Symfony's own
+            # ResponseListener — which sets Content-Type and its charset — and order within one
+            # priority follows registration, which this file does not control. Content-Type is
+            # the first header a replay carries, so losing that coin toss would store a
+            # response subtly unlike the one the client received.
+            - { name: kernel.event_listener, event: kernel.response, method: onKernelResponse, priority: -64 }
+    Ajajaj\Api\Idempotency\IdempotencyListener:
+        alias: ajajaj.api.idempotency.listener
+
     # Issuing and lookup live in one service so they cannot hash differently — a pair that
     # disagreed would mint tokens nothing could ever authenticate.
     ajajaj.identity.api_tokens:

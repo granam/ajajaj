@@ -1,6 +1,36 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Cannot access offset ''expected'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: tests/Api/IdempotencyTest.php
+
+		-
+			message: '#^Cannot access offset ''given'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 3
+			path: tests/Api/IdempotencyTest.php
+
+		-
+			message: '#^Cannot access offset ''header'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: tests/Api/IdempotencyTest.php
+
+		-
+			message: '#^Cannot access offset ''maxLength'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: tests/Api/IdempotencyTest.php
+
+		-
+			message: '#^Cannot access offset ''value'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: tests/Api/IdempotencyTest.php
+
+		-
 			message: '#^Cannot access offset ''class'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1

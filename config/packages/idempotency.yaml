@@ -1,0 +1,24 @@
+# Where idempotency records live, and how long a key is remembered.
+#
+# Both carry a fallback *parameter* rather than being read bare, for the reason
+# pipeline.yaml states about its own switch: an unset variable must never be a fatal. A
+# deployment that has not heard of this feature — every checkout whose .env predates it,
+# since `make init` copies the template only when there is no .env at all — has to keep
+# serving. Read bare, `%env(int:AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS)%` throws
+# EnvNotFoundException while the container compiles, which in production is during a deploy.
+#
+# 24 hours matches Stripe's window, which is the one clients are most likely to have been
+# written against. The number is configuration but it is also *published* — a client cannot
+# design a retry policy without knowing how long a key is remembered, so docs/write-api.md
+# names it, and changing it here means changing it there.
+#
+# The Valkey URL defaults to the service name every compose file in this repo uses, so a
+# developer who has never set it gets the container beside them rather than an error. A
+# deployment pointing elsewhere sets the variable; one that does not is not silently talking
+# to the wrong instance, because there is no other instance to reach at that name.
+parameters:
+    ajajaj.api.idempotency.valkey_url_default: 'redis://valkey:6379'
+    ajajaj.api.idempotency.valkey_url: '%env(default:ajajaj.api.idempotency.valkey_url_default:VALKEY_URL)%'
+
+    ajajaj.api.idempotency.retention_seconds_default: 86400
+    ajajaj.api.idempotency.retention_seconds: '%env(int:default:ajajaj.api.idempotency.retention_seconds_default:AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS)%'
