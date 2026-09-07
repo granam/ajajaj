@@ -437,6 +437,132 @@ final class ContentNegotiationTest extends WebTestCase
     }
 
     /**
+     * The version rule is the listener's, so it holds on a write exactly as on a read.
+     *
+     * Every other test here issues a GET, which left the whole write path resting on the
+     * assumption that a rule living in a `kernel.request` listener generalises across
+     * methods. It does — but the two halves arrived from different directions, the listener
+     * on `main` and the write endpoints on this branch, and nothing exercised them together.
+     * That is precisely the seam where "obviously it generalises" stops being an argument.
+     *
+     * POST and PATCH rather than one of them: PATCH is the interesting case because it is
+     * the only operation declaring `inputFormats` of its own, and a listener reading the
+     * wrong list would refuse it while leaving POST working.
+     */
+    #[Test]
+    public function a_wildcard_does_not_excuse_an_unknown_version_on_a_write_either(): void
+    {
+        foreach ([
+            'application/vnd.ajajaj.v9+json, */*',
+            'application/vnd.ajajaj.v9+json, text/html;q=0.9, */*;q=0.8',
+        ] as $accept) {
+            $this->client->request(
+                'PATCH',
+                '/products/1560',
+                server: [
+                    'CONTENT_TYPE' => 'application/merge-patch+json',
+                    'HTTP_ACCEPT' => $accept,
+                ],
+                content: '{"price": 51000}',
+            );
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame(406, $this->client->getResponse()->getStatusCode(), $accept);
+            self::assertSame('/errors/unsupported-api-version', $problem['type'], $accept);
+
+            $this->client->request(
+                'POST',
+                '/products',
+                server: [
+                    'CONTENT_TYPE' => 'application/json',
+                    'HTTP_ACCEPT' => $accept,
+                ],
+                content: '{"price": 10000, "translations": {"cs": {"name": "N", "slug": "n"}}}',
+            );
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame(406, $this->client->getResponse()->getStatusCode(), $accept);
+            self::assertSame('/errors/unsupported-api-version', $problem['type'], $accept);
+        }
+    }
+
+    /**
+     * A write refused for its `Accept` is refused *before* it writes.
+     *
+     * The version check is a `kernel.request` listener and the write happens in a state
+     * processor, so the order is structural rather than incidental — but a 406 that had
+     * already changed the product would be the worst kind of wrong answer, telling a client
+     * nothing happened while the catalogue disagreed. Cheap to pin, and it pins the ordering
+     * rather than the listener.
+     */
+    #[Test]
+    public function a_write_refused_for_its_accept_header_changed_nothing(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: [
+                'CONTENT_TYPE' => 'application/merge-patch+json',
+                'HTTP_ACCEPT' => 'application/vnd.ajajaj.v9+json, */*',
+            ],
+            content: '{"price": 999000}',
+        );
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+
+        $this->client->request('GET', '/products/1560');
+
+        $product = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(47000, $product['price'], 'The refused patch must not have been applied.');
+    }
+
+    /**
+     * Echoing the request's own media type back as `Accept` is refused, and says which kind.
+     *
+     * `application/merge-patch+json` is an *input* format — the response to a patch is an
+     * ordinary product representation — so a client that mirrors its `Content-Type` into
+     * `Accept` is asking for a type this route cannot produce. That is a plausible mistake
+     * rather than an exotic one, and it answers `unsupported-api-format`, not
+     * `unsupported-api-version`: the remedies differ, which is the whole reason those are two
+     * types. Pinned because it was previously emergent behaviour nothing had decided.
+     */
+    #[Test]
+    public function a_patch_asking_for_merge_patch_back_is_refused_as_a_format(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: [
+                'CONTENT_TYPE' => 'application/merge-patch+json',
+                'HTTP_ACCEPT' => 'application/merge-patch+json',
+            ],
+            content: '{"price": 51000}',
+        );
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(406, $this->client->getResponse()->getStatusCode());
+        self::assertSame('/errors/unsupported-api-format', $problem['type']);
+
+        // A wildcard beside it is a genuine alternative the route can serve, so the same
+        // client adding `*/*` gets its patch applied rather than a second refusal.
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: [
+                'CONTENT_TYPE' => 'application/merge-patch+json',
+                'HTTP_ACCEPT' => 'application/merge-patch+json, */*',
+            ],
+            content: '{"price": 51000}',
+        );
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
      * The ordering the docblock already argues for, now true of the wildcard too: before this,
      * `*\/*, …v1+json` and `…v1+json, *\/*` both answered 200, but only the second had looked
      * at the version at all — the first stopped at the wildcard. Listing the same alternatives
