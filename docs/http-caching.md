@@ -340,10 +340,16 @@ only when the key is unset, and ours sets it. Worth knowing before decision 5's 
 since this API negotiates its version through it.
 
 **An authenticated request keeps `private, no-store`.** Both the guest/authenticated split and
-its spelling come from Spree, and the reason is stronger here than there: this core's write API
-has no authentication at all today — there is no `config/packages/security.yaml` — so *every*
-request is currently anonymous. When authentication lands, the split must already exist, or the
-first authenticated response will be stored in a shared cache the moment it appears.
+its spelling come from Spree. When this was first written the core had no authentication at all,
+so the argument was anticipatory: build the split before the first authenticated response
+exists, or it is stored in a shared cache the moment it appears. Bearer-token authentication has
+since landed (`config/packages/security.yaml`, [auth.md](auth.md)), so that response exists
+today and the split is owed rather than foreseen.
+
+The firewall is also what makes it expressible. It is `lazy`, so a token is resolved only when
+something asks who is asking — which means "was this request authenticated" is a question a
+listener can answer per request, and answering it per request is exactly what
+`AddHeadersProcessor` cannot do from static per-resource configuration.
 
 **`/health` is exempt and gets `no-store`.** It is a liveness probe for Docker and Kubernetes
 (`UnversionedRoute::DEFAULT`), and a cached health check is a lie about the process that
