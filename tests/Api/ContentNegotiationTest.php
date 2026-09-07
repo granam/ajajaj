@@ -9,6 +9,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
+use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,9 +29,23 @@ final class ContentNegotiationTest extends WebTestCase
 {
     private KernelBrowser $client;
 
+    /**
+     * The write endpoints require a permission, so the negotiation tests that exercise them
+     * carry a credential holding it.
+     *
+     * Without one they would still pass: a write with an unacceptable `Accept` answers 406
+     * either way, because the version check runs before authorization. That is the trap — the
+     * assertion would hold while testing the wrong refusal, and only the success-path case
+     * would notice. Authenticating keeps these tests about negotiation.
+     *
+     * @var array<string, string>
+     */
+    private array $credential;
+
     protected function setUp(): void
     {
         $this->client = self::createClient();
+        $this->credential = AuthenticatedClient::writingProducts($this->client);
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->persist(new Locale('cs', default: true));
@@ -462,7 +477,7 @@ final class ContentNegotiationTest extends WebTestCase
                 server: [
                     'CONTENT_TYPE' => 'application/merge-patch+json',
                     'HTTP_ACCEPT' => $accept,
-                ],
+                ] + $this->credential,
                 content: '{"price": 51000}',
             );
 
@@ -477,7 +492,7 @@ final class ContentNegotiationTest extends WebTestCase
                 server: [
                     'CONTENT_TYPE' => 'application/json',
                     'HTTP_ACCEPT' => $accept,
-                ],
+                ] + $this->credential,
                 content: '{"price": 10000, "translations": {"cs": {"name": "N", "slug": "n"}}}',
             );
 
@@ -506,7 +521,7 @@ final class ContentNegotiationTest extends WebTestCase
             server: [
                 'CONTENT_TYPE' => 'application/merge-patch+json',
                 'HTTP_ACCEPT' => 'application/vnd.ajajaj.v9+json, */*',
-            ],
+            ] + $this->credential,
             content: '{"price": 999000}',
         );
 
@@ -538,7 +553,7 @@ final class ContentNegotiationTest extends WebTestCase
             server: [
                 'CONTENT_TYPE' => 'application/merge-patch+json',
                 'HTTP_ACCEPT' => 'application/merge-patch+json',
-            ],
+            ] + $this->credential,
             content: '{"price": 51000}',
         );
 
@@ -555,7 +570,7 @@ final class ContentNegotiationTest extends WebTestCase
             server: [
                 'CONTENT_TYPE' => 'application/merge-patch+json',
                 'HTTP_ACCEPT' => 'application/merge-patch+json, */*',
-            ],
+            ] + $this->credential,
             content: '{"price": 51000}',
         );
 
