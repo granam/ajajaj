@@ -40,11 +40,20 @@ enum ListenerAnchor: string
      */
     case Locale = 'locale';
 
+    /**
+     * Symfony's firewall, which authenticates the request and populates the token storage.
+     * Anything asking who is making the request has to run after it, or it reads an empty
+     * storage and concludes nobody is — which for an authorization listener means refusing
+     * every authenticated request.
+     */
+    case Firewall = 'firewall';
+
     public function priority(): int
     {
         return match ($this) {
             self::Router => 32,
             self::Locale => 16,
+            self::Firewall => 8,
         };
     }
 
@@ -57,13 +66,44 @@ enum ListenerAnchor: string
         return match ($this) {
             self::Router => 'Symfony\Component\HttpKernel\EventListener\RouterListener::onKernelRequest',
             self::Locale => 'Symfony\Component\HttpKernel\EventListener\LocaleListener::onKernelRequest',
+            self::Firewall => 'Symfony\Bundle\SecurityBundle\EventListener\FirewallListener::onKernelRequest',
+        };
+    }
+
+    /**
+     * The class the anchored listener must be an instance of, rather than the exact class.
+     *
+     * The firewall is why this is not simply `callable()`: the security bundle swaps in
+     * `TraceableFirewallListener` when the profiler is on, so dev and test run a subclass of
+     * what prod runs. Matching the exact class name would pin the anchor to the debug build
+     * and let the prod one go unchecked — the anchor would pass everywhere it is tested and
+     * be unverified in the one environment that deploys.
+     *
+     * @return class-string
+     */
+    public function listenerClass(): string
+    {
+        return match ($this) {
+            self::Router => \Symfony\Component\HttpKernel\EventListener\RouterListener::class,
+            self::Locale => \Symfony\Component\HttpKernel\EventListener\LocaleListener::class,
+            self::Firewall => \Symfony\Bundle\SecurityBundle\EventListener\FirewallListener::class,
+        };
+    }
+
+    /**
+     * The method the anchored listener is registered under.
+     */
+    public function method(): string
+    {
+        return match ($this) {
+            self::Router, self::Locale, self::Firewall => 'onKernelRequest',
         };
     }
 
     public function event(): string
     {
         return match ($this) {
-            self::Router, self::Locale => 'kernel.request',
+            self::Router, self::Locale, self::Firewall => 'kernel.request',
         };
     }
 }

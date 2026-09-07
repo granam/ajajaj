@@ -294,8 +294,18 @@ services:
     ajajaj.authorization.permission_listener:
         class: Ajajaj\Authorization\PermissionListener
         tags:
-            # Below Symfony's firewall (8), so a token exists to resolve, and above API
-            # Platform's providers, so nothing is fetched for a request that will be refused.
+            # Below Symfony's firewall, so a token exists to resolve, and above API Platform's
+            # providers, so nothing is fetched for a request that will be refused.
+            #
+            # A raw priority rather than an `ajajaj.ordered_listener` position, and the one
+            # place in this project that is right. OrderedListenerPass emits **one contiguous
+            # block per event**, bounded by the tightest anchor any member names — so anchoring
+            # this to the firewall would drag ContentNegotiationListener down with it, from 30
+            # to below 8, silently moving a listener whose own constraint is `after: router`.
+            # The two want opposite sides of the firewall, which is a shape one block cannot
+            # hold. ListenerAnchor::Firewall therefore exists and is asserted against the real
+            # dispatcher by ListenerAnchorsMatchDispatcherTest, so the number below is checked
+            # even though the position is written by hand.
             - { name: kernel.event_listener, event: kernel.request, priority: 6 }
     Ajajaj\Authorization\PermissionListener:
         alias: ajajaj.authorization.permission_listener

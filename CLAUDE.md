@@ -93,6 +93,7 @@ evidence, and the evidence is cited there.
 | The permission vocabulary is **generated, declared per module, and closed** | this file, below |
 | Catalogue reads are public; writes name a permission, never a role | this file, below |
 | The first admin is a console command; the `super-admin` role is a migration | this file, below |
+| Negotiation answers before authorization; the firewall sits between them | this file, below |
 | A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
 | PostgreSQL is the committed engine; every place it binds is a seam | [docs/database-engine.md](docs/database-engine.md) |
 | Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
@@ -1088,6 +1089,28 @@ timestamped before the table it fills runs first and dies on `relation "role" do
 role assignments per request, deliberately: under worker mode a set cached on a resident
 service is the next request's identity, answered with the previous request's entitlements and
 raising no error. The per-session cache is a separate change with its own store.
+
+**Negotiation answers before authorization, and the firewall sits between them.** On
+`kernel.request`: `ContentNegotiationListener` at 30, Symfony's firewall at 8,
+`PermissionListener` at 6. So a write carrying both an unserveable `Accept` and no credential
+answers **406, not 401** — a version this API does not implement is unserveable whoever is
+asking, and making that refusal wait for a credential would tell an anonymous client to
+authenticate before learning the request was never serveable. The 406 discloses nothing the
+client did not itself state.
+
+**`PermissionListener` is the one hand-written listener priority in this project**, and the
+exception is structural rather than an oversight. It must run *below* the firewall — the token
+storage is empty until the firewall has authenticated, so above it every authenticated request
+looks anonymous and every write is refused. But `OrderedListenerPass` emits **one contiguous
+block per event**, bounded by the tightest anchor any member names, so declaring
+`after: firewall` drags `ContentNegotiationListener` down with it — from 30 to under 8, moving
+a listener whose own constraint is `after: router` and whose whole point is answering before
+anything else can. The two want opposite sides of one anchor, which a single block cannot hold.
+
+What keeps the number honest is `ListenerAnchor::Firewall`, asserted against the running
+dispatcher, plus a test pinning both bounds — authorization below the firewall, negotiation
+above it. A plugin adding a `kernel.request` listener that reads the viewer inherits the same
+constraint and should say so the same way.
 
 ## Stock: availability now, quantity later
 

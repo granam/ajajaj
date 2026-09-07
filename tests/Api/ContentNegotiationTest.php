@@ -33,10 +33,15 @@ final class ContentNegotiationTest extends WebTestCase
      * The write endpoints require a permission, so the negotiation tests that exercise them
      * carry a credential holding it.
      *
-     * Without one they would still pass: a write with an unacceptable `Accept` answers 406
-     * either way, because the version check runs before authorization. That is the trap — the
-     * assertion would hold while testing the wrong refusal, and only the success-path case
-     * would notice. Authenticating keeps these tests about negotiation.
+     * The trap is that removing it does not simply fail them. **Version** refusals answer 406
+     * either way, because this listener runs at 30 and `PermissionListener` at 6 — so those
+     * assertions hold while testing the auth refusal instead of the one they name. **Format**
+     * refusals on an API Platform route are the other way round: this listener defers them, so
+     * they are raised inside the controller and relabelled on `kernel.exception`, which is
+     * after authorization — an unauthenticated one answers 401 and fails loudly.
+     *
+     * Both halves are why the credential is here: one class of test would lie and the other
+     * would break, and neither would be about negotiation any more.
      *
      * @var array<string, string>
      */

@@ -77,12 +77,16 @@ final class ListenerAnchorsMatchDispatcherTest extends KernelTestCase
 
         foreach ($dispatcher->getListeners($anchor->event()) as $listener) {
             // A listener may be a closure or an invokable object; only the [object, method]
-            // form can be matched against an anchor's Class::method spelling.
+            // form can be matched against an anchor's class and method.
             if (!\is_array($listener) || !\is_object($listener[0]) || !\is_string($listener[1])) {
                 continue;
             }
 
-            if ($listener[0]::class . '::' . $listener[1] !== $anchor->callable()) {
+            // `instanceof`, not a class-name comparison: the security bundle runs
+            // TraceableFirewallListener — a subclass — whenever the profiler is on, so an
+            // exact match would find the firewall in dev and test and miss it in prod, which
+            // is the one build nothing else here checks.
+            if (!$listener[0] instanceof ($anchor->listenerClass()) || $listener[1] !== $anchor->method()) {
                 continue;
             }
 
