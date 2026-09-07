@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Api;
 
+use Ajajaj\Authorization\Viewer\Viewer;
 use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
@@ -245,6 +246,7 @@ final class RenderHookMembershipTest extends WebTestCase
             criteria: new Criteria(),
             locale: 'cs',
             currency: 'CZK',
+            viewer: Viewer::anonymous(),
         );
         $context->setResources([new \stdClass()]);
 
