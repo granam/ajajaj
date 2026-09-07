@@ -457,40 +457,52 @@ worst failure in the system, because it is invisible and it leaks.
 **The rule: every input to a resolver whose output appears in the body is part of the cache
 key.** Not "every header a client might send", and not "the request URL" — the *dimensions*.
 
-Two of the four are already in the key for free, by different routes. **Currency is a query
+Two of the four a shared cache would key on for free, by different routes. **Currency is a query
 parameter** (`?currency=EUR`, read by `ProductCollectionProvider::requestedCurrency()`), so it
 is part of the URL and every shared cache keys on it without being told. **Locale is a header**,
 and `Vary: Accept-Language` is what covers it — which is why the existing `vary` list, written
 for a cache that never existed, turns out to have been right.
 
-`customerGroup` and `at` are the ones with no answer yet, and that is exactly why this is
-written down before they exist: neither is a header or a parameter today, so nothing would put
-them in the key, and the failure when they arrive is silent.
+`customerGroup` and `at` are the two still without an answer: neither is a header nor a
+parameter today, so an HTTP-level key derived from the request alone would omit them, and the
+failure when they arrive is silent. That is the argument for keying on dimensions rather than on
+what the client happened to send — and for taking the key from the pipeline, which knows them,
+rather than from the request, which does not.
 
-**The dimension vocabulary already exists in this codebase, and the cache key must reuse it
-rather than invent a parallel one.** `ProjectionCoordinates` is a sorted
-`array<string, string>` of named dimensions with a canonical, stable, percent-encoded
-serialisation, and it was built for exactly this shape of problem:
+**The key itself is no longer hypothetical — `PipelineCacheKey` is it, and this decision
+reduces to using it.** It was written after this document and settles what the paragraphs above
+were reaching for: `PipelineCacheKey::forContext()` folds in the locale, the currency, the
+viewer and the whole of `Criteria` — limit, cursor, count mode, filters, resolved filters and
+sorting — computed at Build, where the criteria are final and nothing has been queried yet.
+`CLAUDE.md` carries its rationale under *The pipeline knows who is asking, and the cache key
+says so*.
 
-```php
-public function canonical(): string   // 'currency=CZK', later 'currency=CZK&group=b2b'
-```
+So the instruction for whoever ships decision 2 is narrow: **derive the shared cache's key from
+`PipelineCacheKey`, and do not assemble a second one from coordinates.** An HTTP key built from
+`ProjectionCoordinates` would be exactly the parallel implementation this section set out to
+forbid, and it would omit the viewer — the one component that turns a cache into a leak.
+`ProjectionCoordinates` keeps its place *inside* the key, where `PipelineCacheKey` already uses
+`canonical()` to spell each resolved filter's coordinate, so a key component and the projection
+it reads cannot disagree.
 
-and `ProjectedContexts` enumerates which coordinates exist. The provider already speaks this
-vocabulary — `ProductCollectionProvider` builds `ProjectionCoordinates::forCurrency($currency)`
-to read the price bounds a filter compares against — so a cache key derived from the same
-coordinate a projection is stored under cannot disagree with it. That is a property no second,
-parallel key implementation would give us. This is the concrete form of Shopware's `sw-cache-hash`, minus
-the cookie: their hash is a sorted set of named dimensions too, and its most instructive
-property is what it *excludes* — no customer id, no context token, because identity is not a
-dimension. Being logged in is a boolean; belonging to a group is a dimension.
+**Identity is a dimension here, and Shopware's contrary rule was considered and refused.**
+Their `sw-cache-hash` excludes the customer id deliberately — the instructive part of the design,
+on the reasoning that being logged in is a boolean while belonging to a group is a dimension.
+This core decided otherwise, and `Viewer::cacheKeyPart()` is where: it contributes the *permission
+set*, hashed, not merely the identity, because two administrators with different roles may see
+different catalogues and keying on the user id alone would serve one the other's response.
+Anonymous contributes the literal `anonymous` rather than an absence, so anonymous traffic still
+shares one entry — the fragmentation Shopware's rule was protecting against is avoided by the
+literal, without buying it with a leak.
 
-**Fragmentation must stay opt-in.** Shopware's `isCacheHashRequired()` returns false for an
-anonymous, default-currency request and deletes the cookie entirely, so the overwhelming
-majority of traffic shares one entry. Our equivalent: a request that names no dimension beyond
-the defaults gets the unqualified key. Adding a dimension to the vocabulary must not multiply
-the entries for requests that do not use it — otherwise the first B2B customer halves the hit
-rate for everyone else.
+**Fragmentation must stay opt-in**, and the constraint outlives the key's implementation.
+Shopware's `isCacheHashRequired()` returns false for an anonymous, default-currency request and
+deletes the cookie entirely, so the overwhelming majority of traffic shares one entry. Adding a
+dimension must not multiply the entries for requests that do not use it — otherwise the first
+B2B customer halves the hit rate for everyone else. `PipelineCacheKey` holds that line today by
+collapsing anonymous traffic to one literal and bounding the locale to a language-tag shape
+before it enters the key; the thing to check when a dimension is added is that a request not
+naming it still lands on the same entry it does now.
 
 **`Vary: Authorization` is doing something different from the rest, and should be replaced by
 the guest/authenticated split.** `Vary` on a credential means one cache entry per distinct
@@ -599,7 +611,10 @@ for computing it." The latch is correct as a safety net and wrong as the mechani
 activation register and the frozen hook order are both known before the first hook runs, the
 union of the active hooks' declarations can be computed up front — and that is what decides
 whether this response may carry `public` at all. Not part of this document's scope to build,
-but it is the missing link between the two, and its absence is why the latch reads as dead code.
+but it is the missing link between the two, and its absence is why nothing reads the latch yet.
+Nothing outside `OrderedPipeline` does today — which is an argument for building the declared
+mechanism, not for deleting the latch: `PipelineContext::isDeterministic()` is the published
+safety net that catches a hook the declarations got wrong.
 
 ## Summary of the decisions
 
@@ -615,7 +630,7 @@ but it is the missing link between the two, and its absence is why the latch rea
 | Invalidation? | **TTL first, surrogate keys second** — two deliverables, not one |
 | Who emits tags? | **The read path**, from `ProductMatches::ids()` — works whatever answered |
 | What purges them? | **`ProjectionInvalidationListener`**, which already computes what changed |
-| Cache key? | **Resolver input dimensions**, reusing `ProjectionCoordinates` — not headers alone |
+| Cache key? | **Derive it from `PipelineCacheKey`** — which already folds in the viewer; never assemble a second one, and never from headers alone |
 | Short-circuit? | **Not required for this**, because a shared cache answers before PHP |
 
 ## What this does not decide
