@@ -159,6 +159,36 @@ final class ProductEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
+     * `*` is RFC 9110 §12.5.4's way of saying no language preference at all, so the shop
+     * default is the answer rather than something fallen back to. Disclosing a fallback
+     * here is a false positive for any client using the member to decide whether to show a
+     * "translation unavailable" notice, or to log gaps in translation coverage.
+     */
+    #[Test]
+    public function a_wildcard_is_answered_without_disclosing_a_fallback(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => '*']);
+
+        self::assertSame('Kolagenový krém', $product['name']);
+        self::assertArrayNotHasKey('fallback', $product);
+    }
+
+    /**
+     * A tag naming no locale this shop serves is not a request that went unmet: there was
+     * never a translation to fall back *from*. Asserted at the endpoint rather than only on
+     * the negotiator, because the negotiation being right and the response still disclosing
+     * are separate failures — this is the one a client would see.
+     */
+    #[Test]
+    public function a_tag_naming_nothing_served_discloses_no_fallback(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'zz']);
+
+        self::assertSame('Kolagenový krém', $product['name']);
+        self::assertArrayNotHasKey('fallback', $product);
+    }
+
+    /**
      * A served regional locale keeps its own identity instead of collapsing to its base
      * language, so its parent hop is the one that answers.
      *
