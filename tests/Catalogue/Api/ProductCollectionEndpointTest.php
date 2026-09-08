@@ -334,6 +334,92 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
+     * `direction` is validated whether or not a field was named, so a *valid* value has to
+     * take effect as well. It used to be read, accepted and then dropped unless `sort` was
+     * given too — a 200 in ascending order, with nothing telling the client its parameter
+     * did nothing. The same silent-wrong-answer the endpoint refuses for `?limit=5000`,
+     * reached from the accepted side rather than the refused one.
+     *
+     * Every fixture shares one creation instant, so the default `createdAt` sort is decided
+     * entirely by the `code` tiebreaker — which is what makes the expected order a fact
+     * about the direction rather than about the clock.
+     */
+    #[Test]
+    public function a_direction_given_without_a_sort_field_orders_the_default_sort(): void
+    {
+        $ascending = \array_column($this->productsOf('/products'), 'code');
+        $descending = \array_column($this->productsOf('/products?direction=desc'), 'code');
+
+        self::assertSame(['1001', '1002', '1003', '1004', '1005', '1006'], $ascending);
+        self::assertSame(['1006', '1005', '1004', '1003', '1002', '1001'], $descending);
+    }
+
+    /**
+     * The two spellings of one question. `createdAt` is the published default, so naming it
+     * explicitly must not change the answer — and the bug was exactly that it did, the
+     * direction reaching the source only through the branch an explicit field opened.
+     */
+    #[Test]
+    public function naming_the_default_sort_field_answers_as_omitting_it_does(): void
+    {
+        foreach (['asc', 'desc'] as $direction) {
+            self::assertSame(
+                \array_column($this->productsOf('/products?direction=' . $direction), 'code'),
+                \array_column($this->productsOf('/products?sort=createdAt&direction=' . $direction), 'code'),
+                \sprintf('direction=%s must mean the same with and without the default field named.', $direction),
+            );
+        }
+    }
+
+    /**
+     * Paging follows the order the first page asked for. Asserted separately because the
+     * cursor is built from the sorting the source actually used, so a direction dropped
+     * before it reached the criteria would walk the pages the other way while the first
+     * page looked right.
+     */
+    #[Test]
+    public function paging_follows_a_direction_given_without_a_sort_field(): void
+    {
+        $walked = [];
+        $uri = '/products?limit=2&direction=desc';
+
+        for ($page = 0; $page < 10; ++$page) {
+            // Through productsOf(), so walking a page costs no offset on mixed — and the
+            // cursor is then read from the very response it parsed, rather than by asking
+            // for the same page a second time.
+            $walked = [...$walked, ...\array_column($this->productsOf($uri), 'code')];
+
+            $next = ResponseBody::json($this->client->getResponse())['next'] ?? null;
+
+            if ($next === null) {
+                break;
+            }
+
+            self::assertIsString($next);
+
+            $uri = '/products?limit=2&direction=desc&after=' . \urlencode($next);
+        }
+
+        self::assertSame(['1006', '1005', '1004', '1003', '1002', '1001'], $walked);
+    }
+
+    /**
+     * A direction that changes nothing about the order still changes the criteria, because
+     * the two are one question: `?direction=asc` and no direction at all must be the same
+     * request, down to the sorting a cache key would fold in. Stating the default rather
+     * than branching on whether the client typed it is what makes that true — a branch on
+     * the raw string would give one question two keys.
+     */
+    #[Test]
+    public function an_explicit_ascending_direction_answers_as_no_direction_does(): void
+    {
+        self::assertSame(
+            \array_column($this->productsOf('/products'), 'code'),
+            \array_column($this->productsOf('/products?direction=asc'), 'code'),
+        );
+    }
+
+    /**
      * Silently ignoring an unknown sort would return the catalogue in some other order and
      * look like it worked.
      */

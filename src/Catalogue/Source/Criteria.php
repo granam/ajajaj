@@ -28,6 +28,17 @@ final class Criteria
 
     public const int MAXIMUM_LIMIT = 100;
 
+    /**
+     * The field a page is ordered by when the client names none.
+     *
+     * Beside DEFAULT_LIMIT for the same reason, and it is worth stating because the value
+     * used to live in the source: a client's `direction` with no `sort` has to be applied
+     * to *some* field, and whoever applies it must name the same one the source would have
+     * fallen back to, or the two disagree and the direction is silently dropped. Naming it
+     * once is what makes them agree by construction rather than by both saying 'createdAt'.
+     */
+    public const string DEFAULT_SORT_FIELD = 'createdAt';
+
     /** @var array<string, scalar> */
     private array $filters = [];
 

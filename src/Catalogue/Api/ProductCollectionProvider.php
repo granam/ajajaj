@@ -347,11 +347,20 @@ final readonly class ProductCollectionProvider implements ProviderInterface
             countMode: $countMode,
         );
 
-        $sortField = $request->query->getString('sort');
+        // Stated whether or not the client named a field, because `direction` is accepted
+        // whether or not it did. Applying it only inside this branch meant `?direction=desc`
+        // alone returned the catalogue ascending, with a 200 and nothing to say the
+        // parameter had been dropped — the same silent wrong answer `?limit=5000` is refused
+        // to avoid, reached from the accepted side instead of the refused one.
+        //
+        // And stated for `asc` too, rather than only when the direction differs from the
+        // default: `?direction=asc` and no direction at all are one question, so leaving the
+        // sorting empty for one of them would give it a second cache key
+        // (PipelineCacheKey folds `sorting()` in) and make a hook see two different criteria
+        // for the same request.
+        $sortField = $request->query->getString('sort') ?: Criteria::DEFAULT_SORT_FIELD;
 
-        if ($sortField !== '') {
-            $criteria->sortBy($sortField, $direction);
-        }
+        $criteria->sortBy($sortField, $direction);
 
         if ($availabilities !== []) {
             // Through filterByResolved(), never filterBy(): what a client asks for is the
