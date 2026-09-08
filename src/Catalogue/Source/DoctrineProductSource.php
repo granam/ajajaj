@@ -52,6 +52,16 @@ final readonly class DoctrineProductSource implements ProductSource
         'code' => 'product.code',
     ];
 
+    /**
+     * The two members of a cursor's payload.
+     *
+     * Named because encode and decode have to agree on them, and a cursor whose keys drift
+     * apart is refused as unreadable rather than failing anywhere a reader would look.
+     */
+    private const string CURSOR_ORDERING = 'sort';
+
+    private const string CURSOR_VALUES = 'values';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
@@ -318,9 +328,30 @@ final readonly class DoctrineProductSource implements ProductSource
             $values[] = (string) $value;
         }
 
+        $payload = [
+            self::CURSOR_ORDERING => self::orderingSignature($sorting),
+            self::CURSOR_VALUES => $values,
+        ];
+
         // Opaque on purpose. A cursor that looks like data invites clients to construct
         // one, and then its format is a public contract we can never change.
-        return \rtrim(\strtr(\base64_encode(\json_encode($values, \JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        return \rtrim(\strtr(\base64_encode(\json_encode($payload, \JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+    }
+
+    /**
+     * The ordering, written so that two orderings compare equal only when they are the
+     * same ordering — field *and* direction, in order.
+     *
+     * @param list<Sorting> $sorting
+     *
+     * @return list<string>
+     */
+    private static function orderingSignature(array $sorting): array
+    {
+        return \array_map(
+            static fn(Sorting $sort): string => $sort->field . ':' . $sort->direction->value,
+            $sorting,
+        );
     }
 
     /**
@@ -333,28 +364,55 @@ final readonly class DoctrineProductSource implements ProductSource
         $decoded = \base64_decode(\strtr($cursor, '-_', '+/'), strict: false);
 
         try {
-            $values = \json_decode((string) $decoded, true, flags: \JSON_THROW_ON_ERROR);
+            $payload = \json_decode((string) $decoded, true, flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $malformed) {
             throw new InvalidCursor('The pagination cursor is not readable.', previous: $malformed);
         }
 
-        if (!\is_array($values) || \count($values) !== \count($sorting)) {
-            // A cursor is only meaningful against the ordering that produced it. Changing
-            // `sort` mid-pagination and keeping the old cursor would otherwise resume from
-            // a position that means something else entirely.
+        if (!\is_array($payload)) {
+            throw new InvalidCursor('The pagination cursor is not readable.');
+        }
+
+        $ordering = $payload[self::CURSOR_ORDERING] ?? null;
+        $values = $payload[self::CURSOR_VALUES] ?? null;
+
+        if (!\is_array($ordering) || !\is_array($values)) {
+            throw new InvalidCursor('The pagination cursor is not readable.');
+        }
+
+        // A cursor is only meaningful against the ordering that produced it: changing
+        // `sort` or `direction` mid-pagination and keeping the old cursor resumes from a
+        // position that means something else entirely. Comparing the recorded ordering
+        // rather than its width is what makes that true of every pair of orderings —
+        // widths differ only for as long as `code` is both the sole alternative field and
+        // the tiebreaker appended to everything else.
+        if ($ordering !== self::orderingSignature($sorting) || \count($values) !== \count($sorting)) {
             throw new InvalidCursor('The pagination cursor does not match the requested ordering.');
         }
 
-        foreach ($sorting as $index => $sort) {
-            if ($sort->field === 'createdAt') {
-                $encoded = $values[$index];
-                \assert(\is_string($encoded));
+        $values = \array_values($values);
 
+        foreach ($sorting as $index => $sort) {
+            if ($sort->field !== 'createdAt') {
+                continue;
+            }
+
+            $encoded = $values[$index];
+
+            if (!\is_string($encoded)) {
+                throw new InvalidCursor('The pagination cursor is not readable.');
+            }
+
+            try {
                 $values[$index] = new \DateTimeImmutable($encoded);
+            } catch (\DateMalformedStringException $unparsable) {
+                // Client-supplied, so an unparsable instant is a 400 like any other
+                // unreadable cursor rather than the 500 an escaping \Exception would be.
+                throw new InvalidCursor('The pagination cursor is not readable.', previous: $unparsable);
             }
         }
 
-        return \array_values($values);
+        return $values;
     }
 
     private function countIfAsked(Criteria $criteria): ?int

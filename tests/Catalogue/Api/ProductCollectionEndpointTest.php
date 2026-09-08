@@ -503,6 +503,45 @@ final class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
+     * The one ordering change a client can make over HTTP today without changing how many
+     * values a cursor holds. It used to answer 200 and resume backwards from the position,
+     * which is a coherent page and not the one the cursor came from.
+     */
+    #[Test]
+    public function a_cursor_is_refused_after_the_direction_is_flipped(): void
+    {
+        $first = $this->get('/products?limit=2&sort=code');
+
+        self::assertIsString($first['next']);
+
+        $this->client->request('GET', '/products?limit=2&sort=code&direction=desc&after=' . \urlencode($first['next']));
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+        self::assertSame(
+            '/errors/unreadable-cursor',
+            ResponseBody::json($this->client->getResponse())['type'],
+        );
+    }
+
+    /**
+     * The same crossing on the ordering a client gets without naming a field. That shape
+     * was structurally immune while a request naming no `sort` could only ever be
+     * ascending; once `direction` applies to the default field on its own, the commonest
+     * ordering of all can cross too.
+     */
+    #[Test]
+    public function a_default_ordering_cursor_is_refused_after_the_direction_is_flipped(): void
+    {
+        $first = $this->get('/products?limit=2');
+
+        self::assertIsString($first['next']);
+
+        $this->client->request('GET', '/products?limit=2&direction=desc&after=' . \urlencode($first['next']));
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
      * Clamping instead would hand back 100 products to a client that asked for 5000, which
      * looks like the entire collection.
      */
