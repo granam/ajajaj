@@ -52,12 +52,6 @@ final readonly class DoctrineProductSource implements ProductSource
         'code' => 'product.code',
     ];
 
-    /**
-     * The two members of a cursor's payload.
-     *
-     * Named because encode and decode have to agree on them, and a cursor whose keys drift
-     * apart is refused as unreadable rather than failing anywhere a reader would look.
-     */
     private const string CURSOR_ORDERING = 'sort';
 
     private const string CURSOR_VALUES = 'values';
@@ -339,17 +333,18 @@ final readonly class DoctrineProductSource implements ProductSource
     }
 
     /**
-     * The ordering, written so that two orderings compare equal only when they are the
-     * same ordering — field *and* direction, in order.
+     * A pair per clause rather than one joined string: a separator makes two orderings
+     * collide the first time a field name can contain it, and this comparison is what
+     * decides whether a cursor belongs to the page being asked for.
      *
      * @param list<Sorting> $sorting
      *
-     * @return list<string>
+     * @return list<array{string, string}>
      */
     private static function orderingSignature(array $sorting): array
     {
         return \array_map(
-            static fn(Sorting $sort): string => $sort->field . ':' . $sort->direction->value,
+            static fn(Sorting $sort): array => [$sort->field, $sort->direction->value],
             $sorting,
         );
     }
@@ -380,12 +375,10 @@ final readonly class DoctrineProductSource implements ProductSource
             throw new InvalidCursor('The pagination cursor is not readable.');
         }
 
-        // A cursor is only meaningful against the ordering that produced it: changing
-        // `sort` or `direction` mid-pagination and keeping the old cursor resumes from a
-        // position that means something else entirely. Comparing the recorded ordering
-        // rather than its width is what makes that true of every pair of orderings —
-        // widths differ only for as long as `code` is both the sole alternative field and
-        // the tiebreaker appended to everything else.
+        // Comparing the ordering rather than its width, because widths differ only while
+        // `code` is both the sole alternative sort field and the tiebreaker appended to
+        // every other ordering. A third sortable field ends that, and a same-width cursor
+        // then resumes from a position that means something else entirely.
         if ($ordering !== self::orderingSignature($sorting) || \count($values) !== \count($sorting)) {
             throw new InvalidCursor('The pagination cursor does not match the requested ordering.');
         }

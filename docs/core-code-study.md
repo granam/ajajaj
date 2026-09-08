@@ -329,8 +329,14 @@ where keyset makes it structurally impossible.
 ### Verdict
 
 **Keyset first, offset available and capped.** Cursor = base64 of the sort tuple plus a tiebreaker
-PK, arity-validated. In PostgreSQL use native row-value comparison — `(a, b, id) > (?, ?, ?)` — which
-uses a matching composite index directly, rather than the expanded OR tree Django forces on Saleor.
+PK. In PostgreSQL use native row-value comparison — `(a, b, id) > (?, ?, ?)` — which uses a matching
+composite index directly, rather than the expanded OR tree Django forces on Saleor.
+
+**Validate the ordering, not its arity** — this line said "arity-validated" after Saleor, and the
+implementation followed it. Arity is only equivalent to the ordering while every pair of orderings
+the API accepts differs in length, which holds by accident of there being two sortable fields, one
+of them the tiebreaker. Record the field *and* direction of each clause in the cursor and compare
+those, so a third sort field does not silently reopen it.
 
 **Always append a unique tiebreaker to every sort.** Without it, keyset silently skips or repeats
 rows — a bug that only appears under concurrent writes and is close to unreproducible.

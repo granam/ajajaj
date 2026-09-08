@@ -504,8 +504,8 @@ final class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
     /**
      * The one ordering change a client can make over HTTP today without changing how many
-     * values a cursor holds. It used to answer 200 and resume backwards from the position,
-     * which is a coherent page and not the one the cursor came from.
+     * values a cursor holds. It used to answer 200 and resume backwards — a coherent page,
+     * and not the one the cursor came from.
      */
     #[Test]
     public function a_cursor_is_refused_after_the_direction_is_flipped(): void
@@ -524,10 +524,9 @@ final class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
-     * The same crossing on the ordering a client gets without naming a field. That shape
-     * was structurally immune while a request naming no `sort` could only ever be
-     * ascending; once `direction` applies to the default field on its own, the commonest
-     * ordering of all can cross too.
+     * The same crossing on the ordering a client gets without naming a field. That shape was
+     * immune while a request naming no `sort` could only ever be ascending; applying
+     * `direction` to the default field brought the commonest ordering of all into reach.
      */
     #[Test]
     public function a_default_ordering_cursor_is_refused_after_the_direction_is_flipped(): void
