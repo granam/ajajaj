@@ -8,6 +8,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\Exception\NoTranslation;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Resolves along the locale chain: requested → its parent → the shop default.
@@ -16,7 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * `$value[$lang] = $value[$fallback] ?? $value[SYSTEM]`, and stopping there keeps the cost
  * fixed and the outcome explainable — "why is this Czech?" has one answer, not a path.
  */
-final class LocaleChainTranslationResolver implements TranslationResolver
+final class LocaleChainTranslationResolver implements TranslationResolver, ResetInterface
 {
     /** @var array<string, Locale>|null */
     private ?array $locales = null;
@@ -37,6 +38,11 @@ final class LocaleChainTranslationResolver implements TranslationResolver
         }
 
         throw new NoTranslation($product->getCode(), $locale);
+    }
+
+    public function reset(): void
+    {
+        $this->locales = null;
     }
 
     /**
@@ -63,8 +69,10 @@ final class LocaleChainTranslationResolver implements TranslationResolver
      * rather than queried per product — resolving a page of 60 products otherwise costs 60
      * identical lookups.
      *
-     * Cached per instance, not statically: under FrankenPHP worker mode the kernel is
-     * resident, and a static would hold one shop's locale table across every later request.
+     * What scopes it to the request is `reset()`, not the absence of a `static`: the
+     * container hands out one shared instance, which under worker mode lives as long as the
+     * worker. An entry missing from a stale table loses its parent hop silently rather than
+     * erroring, so the stale answer is a well-formed translation in the wrong language.
      *
      * @return array<string, Locale>
      */

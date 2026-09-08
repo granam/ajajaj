@@ -1587,6 +1587,27 @@ passed through them.
 
 This is the constraint most easily forgotten and the most expensive to discover in production.
 
+**Avoiding `static` is not what scopes a value to a request — the service's lifetime is.** A
+shared service is one instance for the life of the worker, so a cache on an instance property has
+exactly the lifetime a `static` would; the two differ only in how many workers hold a copy. A
+service that memoises anything read from the **database** therefore implements
+`Symfony\Contracts\Service\ResetInterface` and nulls the cache in `reset()`: `autoconfigure`
+adds the `kernel.reset` tag, and `Kernel::handle()` marks services dirty so the next `boot()`
+clears them — which is what makes "loaded once per request" true as written.
+
+`LocaleChainTranslationResolver` is where this was found, and the shape of the failure is why it
+took so long: its lookup ends in `?? null`, so a locale missing from a stale table lost its parent
+hop **silently** and fell through to the shop default. A well-formed 200 in the wrong language,
+varying by which worker answered and how long ago it booted. Nothing errors, and no environment
+that runs assertions can see it — worker mode is prod-only, and dev and tests both get a fresh
+kernel per request.
+
+**Memoising a property of a *class* needs no reset**, and that distinction is the whole test:
+`ContentNegotiationListener`'s resource-class lookup and `OrderedPipeline`'s resolved hook order
+are both derived from the compiled container, so the same input always yields the same answer and
+nothing of one request's can reach the next. Ask what the cached value is a fact *about* — the
+request, or the build.
+
 ## Working in this repo
 
 ```bash
