@@ -383,29 +383,50 @@ final readonly class DoctrineProductSource implements ProductSource
             throw new InvalidCursor('The pagination cursor does not match the requested ordering.');
         }
 
-        $values = \array_values($values);
+        $decodedValues = [];
 
         foreach ($sorting as $index => $sort) {
-            if ($sort->field !== 'createdAt') {
-                continue;
-            }
+            // By position, and never re-indexed: `array_values()` would turn a value the
+            // client filed under key 9 into the leading one, so a cursor the encoder could
+            // not have written resumes from a position matching its own count.
+            $encoded = $values[$index] ?? null;
 
-            $encoded = $values[$index];
-
+            // Every value the encoder writes is a string, so anything else is crafted. A
+            // nested array reaches the query builder and fails as a datatype mismatch —
+            // a 500 leaking SQL — while a null or an object binds and answers a page that
+            // resumes from nowhere the client asked for.
             if (!\is_string($encoded)) {
                 throw new InvalidCursor('The pagination cursor is not readable.');
             }
 
-            try {
-                $values[$index] = new \DateTimeImmutable($encoded);
-            } catch (\DateMalformedStringException $unparsable) {
-                // Client-supplied, so an unparsable instant is a 400 like any other
-                // unreadable cursor rather than the 500 an escaping \Exception would be.
-                throw new InvalidCursor('The pagination cursor is not readable.', previous: $unparsable);
-            }
+            $decodedValues[] = $sort->field === 'createdAt'
+                ? self::decodeInstant($encoded)
+                : $encoded;
         }
 
-        return $values;
+        return $decodedValues;
+    }
+
+    /**
+     * Reads back exactly what `encodeCursor()` writes, and refuses everything else.
+     *
+     * `new \DateTimeImmutable()` would accept `now`, `tomorrow` and `''` as well —
+     * expressions relative to the wall clock, so the position a cursor names would move
+     * between requests and be read from a clock the project routes through a seam.
+     */
+    private static function decodeInstant(string $encoded): \DateTimeImmutable
+    {
+        $instant = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC3339_EXTENDED, $encoded);
+        $problems = \DateTimeImmutable::getLastErrors();
+
+        // A warning rather than an error is what an out-of-range component gets: month 13
+        // silently overflows into the next year and parses, so checking only for `false`
+        // accepts an instant the encoder could never have written.
+        if ($instant === false || ($problems !== false && $problems['warning_count'] > 0)) {
+            throw new InvalidCursor('The pagination cursor is not readable.');
+        }
+
+        return $instant;
     }
 
     private function countIfAsked(Criteria $criteria): ?int

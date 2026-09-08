@@ -13,6 +13,7 @@ use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Tests\FixedClock;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -91,7 +92,7 @@ final class CursorOrderingTest extends KernelTestCase
     #[Test]
     public function a_cursor_without_a_recorded_ordering_is_unreadable(): void
     {
-        $criteria = new Criteria(limit: 1, after: self::cursorFrom(['1560']));
+        $criteria = new Criteria(limit: 1, after: self::encode(['1560']));
         $criteria->sortBy('code');
 
         $this->expectException(InvalidCursor::class);
@@ -100,18 +101,60 @@ final class CursorOrderingTest extends KernelTestCase
     }
 
     /**
-     * `new \DateTimeImmutable()` throws on a string it cannot parse, and the string is the
-     * client's — so uncaught, a hand-written cursor answers 500 where every other malformed
-     * one answers 400.
+     * Anything but the instant `encodeCursor()` writes, which `new \DateTimeImmutable()`
+     * would have taken: `now` and `''` evaluate against the wall clock, so the position a
+     * cursor names would move between requests and be read from a clock this project
+     * routes through a seam.
      */
     #[Test]
-    public function a_cursor_whose_instant_cannot_be_parsed_is_unreadable(): void
+    #[TestWith(['not-an-instant'])]
+    #[TestWith(['now'])]
+    #[TestWith([''])]
+    #[TestWith(['tomorrow'])]
+    #[TestWith(['2026-13-45T99:99:99.000+02:00'])]
+    #[TestWith(['2026-09-08T22:28:41.000+02:00 and then some'])]
+    public function a_cursor_naming_anything_but_an_encoded_instant_is_unreadable(string $instant): void
     {
-        $criteria = new Criteria(limit: 1, after: self::cursorFrom([
-            'sort' => [['createdAt', 'asc'], ['code', 'asc']],
-            'values' => ['not-an-instant', '1560'],
-        ]));
+        $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['createdAt', 'code'], [$instant, '1560']));
         $criteria->sortBy('createdAt');
+        $criteria->sortBy('code');
+
+        $this->expectException(InvalidCursor::class);
+
+        $this->productSource->matching($criteria);
+    }
+
+    /**
+     * The encoder only ever writes strings. A nested array reaches the query builder and
+     * fails there as a datatype mismatch — a 500 leaking SQL — while a null or an object
+     * binds and answers a page resuming from nowhere the client asked for, which reads to
+     * it as the end of the collection.
+     */
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith([true])]
+    #[TestWith([42])]
+    #[TestWith([['nested', 'array']])]
+    #[TestWith([['x' => 1]])]
+    public function a_cursor_whose_value_is_not_a_string_is_unreadable(mixed $value): void
+    {
+        $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['code'], [$value]));
+        $criteria->sortBy('code');
+
+        $this->expectException(InvalidCursor::class);
+
+        $this->productSource->matching($criteria);
+    }
+
+    /**
+     * A value filed under a key the encoder never uses. Re-indexing the list would promote
+     * it to the leading position, so a crafted cursor matching only on its own count would
+     * resume from somewhere the client never asked for.
+     */
+    #[Test]
+    public function a_cursor_whose_values_are_keyed_off_position_is_unreadable(): void
+    {
+        $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['code'], ['9' => '1560']));
         $criteria->sortBy('code');
 
         $this->expectException(InvalidCursor::class);
@@ -142,10 +185,39 @@ final class CursorOrderingTest extends KernelTestCase
     }
 
     /**
-     * Encodes a payload the way the source does, so a test can hand it one the source would
-     * never produce.
+     * A cursor the source really issued, with only its values replaced.
+     *
+     * Rather than writing the payload's shape out by hand: a second copy of the format
+     * keeps passing when encode and decode drift apart, which is the one thing a test over
+     * a crafted cursor is placed to catch.
+     *
+     * @param list<string>       $fields
+     * @param array<mixed, mixed> $values
      */
-    private static function cursorFrom(mixed $payload): string
+    private function reissuedWithValues(array $fields, array $values): string
+    {
+        $criteria = new Criteria(limit: 1);
+
+        foreach ($fields as $field) {
+            $criteria->sortBy($field);
+        }
+
+        $issued = $this->productSource->matching($criteria)->nextAfter;
+        self::assertNotNull($issued, 'The source issued no cursor to rewrite.');
+
+        $payload = \json_decode(
+            (string) \base64_decode(\strtr($issued, '-_', '+/'), strict: false),
+            true,
+            flags: \JSON_THROW_ON_ERROR,
+        );
+        self::assertIsArray($payload);
+
+        $payload['values'] = $values;
+
+        return self::encode($payload);
+    }
+
+    private static function encode(mixed $payload): string
     {
         return \rtrim(
             \strtr(\base64_encode(\json_encode($payload, \JSON_THROW_ON_ERROR)), '+/', '-_'),
