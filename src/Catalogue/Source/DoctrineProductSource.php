@@ -399,6 +399,14 @@ final readonly class DoctrineProductSource implements ProductSource
                 throw new InvalidCursor('The pagination cursor is not readable.');
             }
 
+            // JSON carries a NUL byte losslessly and neither layer below tolerates one:
+            // libpq truncates the bound parameter there, so the page resumes from a prefix
+            // of the value the cursor names, and `createFromFormat()` throws a ValueError
+            // before it can report the string as unparsable.
+            if (\str_contains($encoded, "\0")) {
+                throw new InvalidCursor('The pagination cursor is not readable.');
+            }
+
             $decodedValues[] = $sort->field === 'createdAt'
                 ? self::decodeInstant($encoded)
                 : $encoded;

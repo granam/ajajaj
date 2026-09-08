@@ -171,6 +171,34 @@ final class CursorOrderingTest extends KernelTestCase
     }
 
     /**
+     * A NUL byte survives JSON, base64 and the URL intact, and neither layer below tolerates
+     * one. On the plain-string path libpq truncates the bound parameter there, so a cursor
+     * naming `14<NUL>9` resumes from `14` — a different page, answered 200. On the instant
+     * path `createFromFormat()` throws a ValueError before it can report a string unparsable.
+     */
+    #[Test]
+    #[TestWith(['code', "14\x009"])]
+    #[TestWith(['code', "\x001434"])]
+    #[TestWith(['code', "1350\x00"])]
+    #[TestWith(['createdAt', "2026-01-15T10:00:00.000+00:00\x00x"])]
+    #[TestWith(['createdAt', "\x002026-01-15T10:00:00.000+00:00"])]
+    public function a_cursor_value_holding_a_null_byte_is_unreadable(string $field, string $value): void
+    {
+        $fields = $field === 'createdAt' ? ['createdAt', 'code'] : ['code'];
+        $values = $field === 'createdAt' ? [$value, '2001'] : [$value];
+
+        $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues($fields, $values));
+
+        foreach ($fields as $sortField) {
+            $criteria->sortBy($sortField);
+        }
+
+        $this->expectException(InvalidCursor::class);
+
+        $this->productSource->matching($criteria);
+    }
+
+    /**
      * The years the engine does store, so the range check refuses year zero rather than
      * every old instant. The extreme offset is the boundary worth pinning: it is year zero
      * once resolved to UTC, and still correct to accept, because the column is `timestamp
