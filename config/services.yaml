@@ -165,12 +165,27 @@ services:
     Ajajaj\Stock\Availability\AvailabilityResolver:
         alias: ajajaj.stock.availability_resolver
 
+    # One reader of the locale table, shared by the chain walker and the Accept-Language
+    # negotiator: two caches of one table go stale independently, and a request negotiated
+    # against locales the chain no longer knows resolves past a translation that exists.
+    ajajaj.catalogue.served_locales:
+        class: Ajajaj\Catalogue\Translation\TableServedLocales
+    Ajajaj\Catalogue\Translation\ServedLocales:
+        alias: ajajaj.catalogue.served_locales
+
     ajajaj.catalogue.translation_resolver:
         class: Ajajaj\Catalogue\Translation\LocaleChainTranslationResolver
         arguments:
             $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
     Ajajaj\Catalogue\Translation\TranslationResolver:
         alias: ajajaj.catalogue.translation_resolver
+
+    ajajaj.catalogue.requested_locale:
+        class: Ajajaj\Catalogue\Translation\NegotiatedRequestedLocale
+        arguments:
+            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
+    Ajajaj\Catalogue\Translation\RequestedLocale:
+        alias: ajajaj.catalogue.requested_locale
 
     # The identifier generator, and the sharpest of the PostgreSQL seams: uuidv7() is native
     # to Postgres 18 and exists on no other engine, so a port replaces this one line (see
@@ -416,7 +431,6 @@ services:
     ajajaj.catalogue.api.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider
         arguments:
-            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_provider' ]
     Ajajaj\Catalogue\Api\ProductProvider:
@@ -425,7 +439,6 @@ services:
     ajajaj.catalogue.api.product_collection_provider:
         class: Ajajaj\Catalogue\Api\ProductCollectionProvider
         arguments:
-            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_provider' ]
     Ajajaj\Catalogue\Api\ProductCollectionProvider:
@@ -465,7 +478,6 @@ services:
     ajajaj.catalogue.api.product_write_processor:
         class: Ajajaj\Catalogue\Api\Write\ProductWriteProcessor
         arguments:
-            $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_processor' ]
     Ajajaj\Catalogue\Api\Write\ProductWriteProcessor:

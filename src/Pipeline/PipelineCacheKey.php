@@ -137,26 +137,33 @@ final readonly class PipelineCacheKey
     /**
      * The locale, reduced to something whose cardinality is bounded.
      *
-     * The only component of this key a client can make arbitrarily many distinct values of.
-     * `Request::getPreferredLanguage()` with no argument returns the client's first
-     * `Accept-Language` preference **unvalidated** — `xx-ZZ` comes back as `xx_ZZ`, and a
-     * 200-character header comes back at 200 characters. Once a cache exists, that is N
-     * entries for one underlying response: real entries evicted, nothing ever hit. Currency
-     * cannot do this, because the provider already refuses one the shop does not price in.
+     * A second bound rather than the only one. Locales now reach a context negotiated
+     * against the served-locale table, so a tag naming nothing this shop serves already
+     * arrives as the shop default and cannot multiply entries. This holds for whoever
+     * builds a context by hand — an import, a console command, a plugin resolving a locale
+     * of its own — where nothing has negotiated anything.
      *
      * Shaped rather than checked against the Locale table, deliberately: this class knows
      * nothing about the catalogue, and a database round trip to build a cache key would cost
      * more than the cache saves. Anything that is not shaped like a language tag collapses to
-     * one bucket — such a request gets the shop's default translation anyway, so serving those
-     * from one entry is correct rather than merely cheap.
+     * one bucket, which is correct rather than merely cheap: such a request gets the shop's
+     * default translation anyway.
      */
     private static function locale(string $locale): string
     {
-        // BCP 47 as Symfony spells it after negotiation: an underscore separator, and at most
-        // a language plus a handful of subtags.
-        return \preg_match('/^[A-Za-z]{2,8}(?:_[A-Za-z0-9]{1,8}){0,3}$/', $locale) === 1
-            ? $locale
-            : 'unrecognised-locale';
+        // BCP 47 as the locale table spells it: a hyphen separator, and at most a language
+        // plus a handful of subtags. An underscore is Symfony's internal spelling and is
+        // accepted too, so a context built from a raw negotiation result — rather than
+        // through RequestedLocale, which converts it — is not silently pooled with junk.
+        if (\preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,3}$/', $locale) !== 1) {
+            return 'unrecognised-locale';
+        }
+
+        // Normalised, not returned verbatim: accepting two separators without folding them
+        // is how one response becomes two entries, which is the multiplication this method
+        // exists to bound rather than cause. Case goes the same way — RFC 5646 §2.1.1 makes
+        // it insignificant, so `de-AT` and `DE-at` are one request.
+        return \strtolower(\str_replace('_', '-', $locale));
     }
 
     private static function scalar(string|int|float|bool $value): string

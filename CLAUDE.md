@@ -1255,6 +1255,75 @@ dispatcher, plus a test pinning both bounds — authorization below the firewall
 above it. A plugin adding a `kernel.request` listener that reads the viewer inherits the same
 constraint and should say so the same way.
 
+## Locale: negotiated against the table, and spelled the way it is stored
+
+**A request's locale is `RequestedLocale`, never `getPreferredLanguage()` called bare.** Three
+endpoints each spelled the negotiation themselves and all three were wrong the same way, which
+is the argument for the seam rather than a helper: a deployment reading its locales from
+somewhere else re-points one service and the call sites do not change.
+
+**The served-locale list is what the tag is matched against.** Taken raw, `Accept-Language` is
+echoed back whatever the client wrote, so a tag naming no locale this shop serves became a
+locale in its own right — `pl-PL` matched no `locale` row and no translation, and fell to the
+shop default *past the Polish text it had asked for*. `Accept-Language` is a list of
+alternatives, so a client sending `pl-PL,pl;q=0.9` has said in so many words that plain Polish
+will do, and was answered in Czech anyway. The list also settles `*`, which RFC 9110 §12.5.4
+defines as **no** preference: as a literal locale it made every such response disclose a
+fallback from a language nobody had requested.
+
+**Matching alone is not enough — the separator has to be put back.** Symfony canonicalises a
+negotiated tag to its own internal spelling, which uses an underscore, and it does so whatever
+the supported list is spelled like; verified, not assumed. Locales are stored hyphenated,
+because BCP 47 uses a hyphen and so do `Accept-Language` and `Content-Language`. So the hyphen
+is the published form and the underscore is an implementation detail that must not escape into
+the model — `str_replace` on the way out, rather than storing locales underscored.
+
+The two halves fail differently and both must hold. Without the list, a regional tag reaches
+nothing; without the `str_replace`, a **served** regional locale reaches nothing — `de-AT` is
+the case, and it ships in `LocaleFixtures` precisely so the parent chain is visible in
+development, which is exactly what was unreachable.
+
+**`Request::getPreferredLanguage($served)` is not the mechanism, and this is the trap worth
+recording.** It looks like the whole answer and is the obvious way to write this. Two things
+make it wrong, both verified against Symfony 7.4's source rather than inferred:
+
+- **It never reports a miss.** Both its exits are `return $locales[0]`, so an unmatched request
+  is answered with whatever row `findAll()` returned first — an order PostgreSQL does not
+  promise. A re-seed, a restore or a shop whose default is simply not the oldest row then
+  serves the entire anonymous catalogue in another language, as a well-formed 200. The first
+  version of this passed its own wildcard and unknown-tag tests purely because `cs` happened to
+  be row one; the fixtures now put the default deliberately *not* first, so that coincidence
+  cannot pass again.
+- **It matches with `str_starts_with($served, $combination)`**, which is directional: a served
+  `de-AT` matches a client asking for plain `de`, handing Austrian text to a German client and
+  skipping the `de-AT → de → default` hop the chain exists to make deliberately.
+
+So the tag is narrowed to its base language here, longest form first, and a miss is a miss —
+the shop default is a decision, not a table row. Every fixture that seeds locales now persists
+the default **last**, so a reintroduction of first-row-fallback cannot pass the tests by
+coincidence the way the first version of this did.
+
+**`q=0` is skipped rather than ranked last**, the same reading `Accept` already gets, since
+`getLanguages()` keeps such an entry in its list and would otherwise answer in the one language
+the client refused. The rejected tags have to be read back *through* `getLanguages()` rather
+than off the raw header, because Symfony canonicalises on the way through and a comparison
+against the raw spelling misses whatever it rewrote — `de_AT;q=0` arrives as `de-AT`,
+`de-AT-1996;q=0` loses its variant subtag, a grandfathered `i-cherokee;q=0` loses its prefix.
+Each is a rejection that then matches nothing, so the refused language is served: the failure
+the whole check exists to prevent, reached through the check itself.
+
+**A cache key must fold the spellings it accepts, not merely admit them.** Widening
+`PipelineCacheKey`'s shaping to take a hyphen made `de-AT`, `de_AT` and `DE-at` three keys for
+one response — the multiplication that method exists to bound, caused by the method itself. It
+normalises now. Accepting a wider alphabet and normalising are one change, never two.
+
+**One reader of the locale table, shared.** `ServedLocales` owns it, and both the chain walker
+and the negotiator ask it. Two caches of one table go stale independently, and a request
+negotiated against locales the chain no longer knows resolves past a translation that exists —
+the same silent wrong-language 200 the worker-mode reset exists to prevent, arrived at from a
+second direction. `reset()` lives there now rather than on the resolver, which holds no state
+at all.
+
 ## The pipeline knows who is asking, and the cache key says so
 
 **`PipelineContext` takes a required `Viewer`.** That is what makes "a plugin narrows the
@@ -1314,13 +1383,20 @@ from client input: a filter *name* is client-supplied, and PHP has already coerc
 to an `int` array key by the time it is sorted. Availability's values are non-numeric, which is
 exactly why the first version of these tests passed against the broken sort.
 
-**The locale is bounded before it enters the key.** It is the one component a client can make
-arbitrarily many distinct values of: `Request::getPreferredLanguage()` echoes `Accept-Language`
-unvalidated, so `xx-ZZ` and a 200-character header both come back verbatim. Once a cache exists
-that is N entries for one response — real entries evicted, nothing hit. Anything not shaped like
-a language tag collapses to one bucket, which is correct rather than merely cheap: such a
-request gets the shop's default translation anyway. Currency needs no such guard, because the
-provider already refuses one the shop does not price in.
+**The locale is bounded before it enters the key, twice over.** A request's locale is now
+negotiated against the served-locale table (see the section below), so a tag naming nothing this
+shop serves arrives as the shop default and can no longer multiply entries — the bound a client
+can actually reach. The shaping in `PipelineCacheKey` is the second one, for a context nothing
+negotiated: an import, a console command, a plugin resolving a locale of its own. Anything not
+shaped like a language tag collapses to one bucket, which is correct rather than merely cheap:
+such a request gets the shop's default translation anyway. Currency needs no such guard, because
+the provider already refuses one the shop does not price in.
+
+**That shaping accepts both separators, and the hyphen is the one that matters.** A locale
+arrives spelled as the table stores it, so accepting only Symfony's underscored canonical form
+would pool every *served* regional locale — `de-AT` — into the same bucket as unparseable junk,
+serving one Austrian response to a German one. The underscore stays accepted so a context built
+straight from a raw negotiation result is not silently pooled either.
 
 **The key is not hashed.** It reads as itself in a cache dump and in a failing test, and
 hashing belongs to whatever store arrives, which may have its own length limit. Doing it here

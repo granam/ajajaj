@@ -28,6 +28,7 @@ use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Catalogue\Source\UnknownCriteriaField;
+use Ajajaj\Catalogue\Translation\RequestedLocale;
 use Ajajaj\Pipeline\Pipeline;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineStage;
@@ -66,7 +67,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
         private ViewerResolver $viewerResolver,
-        private string $defaultLocale,
+        private RequestedLocale $requestedLocale,
         private string $defaultCurrency,
     ) {}
 
@@ -76,7 +77,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         $pipelineContext = new PipelineContext(
             criteria: $this->criteriaFrom($request),
-            locale: $request?->getPreferredLanguage() ?? $this->defaultLocale,
+            locale: $this->requestedLocale->of($request),
             currency: $this->requestedCurrency($request),
             // Through the interface rather than by reading the token here, so a plugin can
             // re-point what a viewer *is* — a B2B storefront adding the customer's group, an

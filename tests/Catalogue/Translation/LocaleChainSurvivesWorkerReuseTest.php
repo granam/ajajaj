@@ -97,12 +97,10 @@ final class LocaleChainSurvivesWorkerReuseTest extends WorkerModeWebTestCase
      * table. Its parent hop is what a stale table drops, and dropping it is silent — the
      * response is a well-formed 200 naming the shop default instead.
      *
-     * A plain tag rather than a regional one, deliberately. `Accept-Language: csb-PL` would
-     * be the more natural way to write this and would fail for an unrelated reason:
-     * `getPreferredLanguage()` normalises a hyphenated tag to Symfony's underscored form,
-     * which matches no stored code. That defect is real and tracked separately; asserting
-     * it here would tie a worker-lifetime test to a locale-parsing one, so that whichever
-     * is fixed first the other's test starts failing for a reason it does not describe.
+     * A plain tag rather than a regional one, still deliberately. A regional tag now
+     * resolves correctly, but asserting one here would tie a worker-lifetime test to the
+     * negotiation as well, so a break in either would fail a test that does not describe
+     * it — and the staleness this pins is the same either way.
      */
     #[Test]
     public function a_locale_added_after_the_first_request_still_reaches_its_parent(): void

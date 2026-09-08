@@ -47,8 +47,10 @@ final class ProductWriteTest extends WorkerModeWebTestCase
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
-        $entityManager->persist(new Locale('cs', default: true));
+        // Polish first, so a negotiation that answers an unmatched header with "the first
+        // served locale" cannot pass here by coincidence — findAll() imposes no order.
         $entityManager->persist(new Locale('pl'));
+        $entityManager->persist(new Locale('cs', default: true));
 
         $existing = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $existing->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Původní popis.');
@@ -393,6 +395,48 @@ final class ProductWriteTest extends WorkerModeWebTestCase
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
         self::assertSame('/price', self::pointerOf($body));
+    }
+
+    /**
+     * A write answers with the product as a reader would see it, so it negotiates the same
+     * way — a regional tag reaches the translation of the language it names rather than
+     * falling to the shop default past text that exists.
+     */
+    #[Test]
+    public function a_write_renders_its_answer_in_the_regional_locales_language(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH, 'HTTP_ACCEPT_LANGUAGE' => 'pl-PL'] + $this->credential,
+            content: (string) \json_encode(['translations' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']]]),
+        );
+
+        $written = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('Krem', $written['name']);
+        self::assertArrayNotHasKey('fallback', $written);
+    }
+
+    /**
+     * A header naming nothing served is answered in the shop default, which is a decision
+     * rather than whichever locale row came back first.
+     */
+    #[Test]
+    public function a_write_naming_an_unserved_language_answers_in_the_shop_default(): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/products/1560',
+            server: ['CONTENT_TYPE' => self::MERGE_PATCH, 'HTTP_ACCEPT_LANGUAGE' => 'en-GB'] + $this->credential,
+            content: (string) \json_encode(['translations' => ['pl' => ['name' => 'Krem', 'slug' => 'krem']]]),
+        );
+
+        $written = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame('Kolagenový krém', $written['name']);
     }
 
     #[Test]

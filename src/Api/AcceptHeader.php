@@ -7,7 +7,7 @@ namespace Ajajaj\Api;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Reads an Accept header as the list of alternatives it is.
+ * Reads a content-negotiation header as the list of alternatives it is.
  *
  * Both negotiators need the same two things from it and got them differently: the version
  * negotiator matched a regex against the raw header string, so it saw only the first vendor
@@ -28,6 +28,10 @@ final class AcceptHeader
      */
     private const string EXPLICITLY_REJECTED = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0+)?\s*(?:;|$)#i';
 
+    private const string ACCEPT = 'Accept';
+
+    private const string ACCEPT_LANGUAGE = 'Accept-Language';
+
     /**
      * The media types the request will accept, most preferred first, with anything it
      * explicitly rejected removed and every media-range parameter dropped.
@@ -43,7 +47,7 @@ final class AcceptHeader
      */
     public static function acceptableMediaTypes(Request $request): array
     {
-        $rejected = self::explicitlyRejected($request);
+        $rejected = self::explicitlyRejected($request, self::ACCEPT);
         $acceptable = [];
 
         foreach ($request->getAcceptableContentTypes() as $mediaRange) {
@@ -58,13 +62,56 @@ final class AcceptHeader
     }
 
     /**
+     * The language tags `Accept-Language` rejected outright, each as `getLanguages()` would
+     * spell it.
+     *
+     * `Request::getLanguages()` keeps a `q=0` entry in its list, merely ranked last — the
+     * same reading that was wrong for `Accept`, and wrong here for the same reason: a client
+     * writing `pl;q=0` has said it will *not* take Polish, so answering in Polish serves it
+     * something it refused.
+     *
+     * The rejected tags are read back out of `getLanguages()` rather than off the raw header,
+     * because Symfony canonicalises on the way through and a caller comparing against the raw
+     * spelling misses whatever it rewrote: `de_AT;q=0` arrives as `de-AT`, `de-AT-1996;q=0`
+     * loses its variant subtag, and a grandfathered `i-cherokee;q=0` loses its prefix — each
+     * a rejection that then matches nothing and is served. So the header is parsed only to
+     * learn *which* ranges carry `q=0`, and the tags themselves come from the same place the
+     * caller's do.
+     *
+     * @return array<string, true> keyed by the hyphenated, lower-cased tag
+     */
+    public static function rejectedLanguages(Request $request): array
+    {
+        $rejectedRanges = self::explicitlyRejected($request, self::ACCEPT_LANGUAGE);
+
+        if ($rejectedRanges === []) {
+            return [];
+        }
+
+        // One request per rejected range, so each is canonicalised exactly as the accepted
+        // ones are — Symfony offers no public canonicaliser to call directly.
+        $rejected = [];
+
+        foreach (\array_keys($rejectedRanges) as $range) {
+            $probe = new Request();
+            $probe->headers->set(self::ACCEPT_LANGUAGE, $range);
+
+            foreach ($probe->getLanguages() as $language) {
+                $rejected[\strtolower(\str_replace('_', '-', $language))] = true;
+            }
+        }
+
+        return $rejected;
+    }
+
+    /**
      * @return array<string, true>
      */
-    private static function explicitlyRejected(Request $request): array
+    private static function explicitlyRejected(Request $request, string $header): array
     {
         $rejected = [];
 
-        foreach (\explode(',', $request->headers->get('Accept') ?? '') as $range) {
+        foreach (\explode(',', $request->headers->get($header) ?? '') as $range) {
             if (\preg_match(self::EXPLICITLY_REJECTED, $range, $matches) === 1) {
                 $rejected[\strtolower($matches['type'])] = true;
             }

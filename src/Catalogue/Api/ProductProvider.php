@@ -10,6 +10,7 @@ use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
 use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Translation\RequestedLocale;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,7 +35,7 @@ final readonly class ProductProvider implements ProviderInterface
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
-        private string $defaultLocale,
+        private RequestedLocale $requestedLocale,
         private string $defaultCurrency,
     ) {}
 
@@ -61,22 +62,11 @@ final readonly class ProductProvider implements ProviderInterface
             throw new ProductNotFound($code);
         }
 
-        return $this->presenter->presentOne($product, $this->requestedLocale(), $this->requestedCurrency());
-    }
-
-    /**
-     * Accept-Language, per the README: one product, one URL, the representation
-     * negotiated rather than duplicated per language.
-     */
-    private function requestedLocale(): string
-    {
-        $request = $this->requestStack->getCurrentRequest();
-
-        if ($request === null) {
-            return $this->defaultLocale;
-        }
-
-        return $request->getPreferredLanguage() ?? $this->defaultLocale;
+        return $this->presenter->presentOne(
+            $product,
+            $this->requestedLocale->of($this->requestStack->getCurrentRequest()),
+            $this->requestedCurrency(),
+        );
     }
 
     private function requestedCurrency(): string

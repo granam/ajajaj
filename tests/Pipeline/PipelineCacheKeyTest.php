@@ -354,9 +354,10 @@ final class PipelineCacheKeyTest extends TestCase
     }
 
     /**
-     * The locale is the one component a client can make arbitrarily many distinct values of:
-     * `Accept-Language` is echoed by Symfony unvalidated, so without a bound an attacker turns
-     * one response into N cache entries — evicting the real ones and never hitting.
+     * A second bound on the locale, for a context nothing negotiated: a request now arrives
+     * having been matched against the served locales, but an import or a plugin can build a
+     * context by hand — and without a bound one response becomes N cache entries, evicting
+     * the real ones and never hitting.
      */
     #[Test]
     public function an_unrecognisable_locale_cannot_multiply_cache_entries(): void
@@ -372,6 +373,38 @@ final class PipelineCacheKeyTest extends TestCase
             self::keyFor(Viewer::anonymous(), locale: 'cs'),
             self::keyFor(Viewer::anonymous(), locale: 'de_AT'),
         );
+    }
+
+    /**
+     * The hyphen is the spelling a locale actually arrives in — it is how the table stores
+     * a regional locale and how RequestedLocale hands one over. Accepting only Symfony's
+     * underscored form would pool every served regional locale into the junk bucket, so one
+     * Austrian response would be served to a German one and to anything unparseable.
+     */
+    #[Test]
+    public function a_regional_locale_is_distinguished_from_its_base_and_from_junk(): void
+    {
+        $junk = self::keyFor(Viewer::anonymous(), locale: 'not a language tag at all');
+
+        $austrian = self::keyFor(Viewer::anonymous(), locale: 'de-AT');
+
+        self::assertNotSame($junk, $austrian);
+        self::assertNotSame(self::keyFor(Viewer::anonymous(), locale: 'de'), $austrian);
+    }
+
+    /**
+     * Accepting two spellings without folding them is how one response becomes N entries —
+     * the multiplication this shaping exists to bound, caused by the shaping itself. The
+     * separator is Symfony's internal detail and case is insignificant per RFC 5646
+     * §2.1.1, so all three spellings are one request and must be one key.
+     */
+    #[Test]
+    public function one_locale_spelled_several_ways_is_one_key(): void
+    {
+        $hyphenated = self::keyFor(Viewer::anonymous(), locale: 'de-AT');
+
+        self::assertSame($hyphenated, self::keyFor(Viewer::anonymous(), locale: 'de_AT'));
+        self::assertSame($hyphenated, self::keyFor(Viewer::anonymous(), locale: 'DE-at'));
     }
 
     /**

@@ -9,6 +9,7 @@ use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
 use Ajajaj\Catalogue\Api\ProductPresenter;
 use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Translation\RequestedLocale;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -41,7 +42,7 @@ final readonly class ProductWriteProcessor implements ProcessorInterface
         private ProductPresenter $presenter,
         private EntityManagerInterface $entityManager,
         private RequestStack $requestStack,
-        private string $defaultLocale,
+        private RequestedLocale $requestedLocale,
         private string $defaultCurrency,
     ) {}
 
@@ -85,7 +86,7 @@ final readonly class ProductWriteProcessor implements ProcessorInterface
         // response here would be a second definition of a product and would drift.
         return $this->presenter->presentOne(
             $product,
-            $request->getPreferredLanguage() ?? $this->defaultLocale,
+            $this->requestedLocale->of($request),
             $this->defaultCurrency,
         );
     }

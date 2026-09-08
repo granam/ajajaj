@@ -24,14 +24,26 @@ final class ProductEndpointTest extends WorkerModeWebTestCase
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
+        // Austrian German, which is the only locale here that is both regional and served,
+        // so it is the one case where the negotiated tag has to survive as a locale code
+        // rather than collapsing to its base language.
+        $german = new Locale('de');
+        $entityManager->persist($german);
+        $entityManager->persist(new Locale('de-AT', parent: $german));
+
+        $entityManager->persist(new Locale('pl'));
+
+        // The shop default is persisted last on purpose: `findAll()` imposes no order, so a
+        // negotiation answering an unmatched header with "the first served locale" must not
+        // be able to pass here by coincidence.
         $czech = new Locale('cs', default: true);
         $entityManager->persist($czech);
         $entityManager->persist(new Locale('sk', parent: $czech));
-        $entityManager->persist(new Locale('pl'));
 
         $translated = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $translated->translate('cs', 'Kolagenový krém', 'kolagenovy-krem', 'Popis.');
         $translated->translate('pl', 'Krem kolagenowy', 'krem-kolagenowy');
+        $translated->translate('de', 'Kollagencreme', 'kollagencreme');
         $entityManager->persist($translated);
 
         $czechOnly = new Product('1350', new Money(62000, 'CZK'), FixedClock::instant());
@@ -115,6 +127,55 @@ final class ProductEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame('Kolagenový krém', $product['name']);
         self::assertSame('cs', $product['fallback']['name']);
+    }
+
+    /**
+     * A regional tag reaches the translation of the language it is a region of.
+     *
+     * `pl-PL` names no locale this shop serves, so the language it names is the whole of
+     * what the client asked for and Polish is an answer rather than a fallback from one.
+     */
+    #[Test]
+    public function a_regional_tag_reaches_its_base_language(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl-PL']);
+
+        self::assertSame('Krem kolagenowy', $product['name']);
+        self::assertArrayNotHasKey('fallback', $product);
+    }
+
+    /**
+     * The form real clients send: a region first, its bare language named as the next
+     * acceptable alternative. It reads most clearly as a bug, because the client has said
+     * in so many words that Polish will do.
+     */
+    #[Test]
+    public function a_regional_tag_listing_its_base_language_reaches_that_translation(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'pl-PL,pl;q=0.9']);
+
+        self::assertSame('Krem kolagenowy', $product['name']);
+        self::assertArrayNotHasKey('fallback', $product);
+    }
+
+    /**
+     * A served regional locale keeps its own identity instead of collapsing to its base
+     * language, so its parent hop is the one that answers.
+     *
+     * Symfony canonicalises a negotiated tag with an underscore, which matches no locale
+     * row — so without the separator being put back this falls past `de` to the shop
+     * default, and the parent chain the locale table describes is unreachable.
+     */
+    #[Test]
+    public function a_served_regional_locale_follows_its_own_parent(): void
+    {
+        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'de-AT']);
+
+        self::assertSame('Kollagencreme', $product['name']);
+
+        $fallback = $product['fallback'];
+        self::assertIsArray($fallback);
+        self::assertSame('de', $fallback['name']);
     }
 
     #[Test]
