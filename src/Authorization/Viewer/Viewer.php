@@ -72,13 +72,10 @@ final readonly class Viewer
      */
     public function may(Permission $required): bool
     {
-        foreach ($this->permissions as $held) {
-            if ($held->satisfies($required)) {
-                return true;
-            }
-        }
-
-        return false;
+        return \array_any(
+            $this->permissions,
+            static fn(Permission $held): bool => $held->satisfies($required),
+        );
     }
 
     /**

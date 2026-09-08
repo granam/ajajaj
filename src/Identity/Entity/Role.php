@@ -93,7 +93,7 @@ class Role
     public function permissions(): array
     {
         return \array_map(
-            static fn(string $name): Permission => Permission::fromName($name),
+            Permission::fromName(...),
             $this->permissions,
         );
     }

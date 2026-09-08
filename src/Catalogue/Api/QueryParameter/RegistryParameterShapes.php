@@ -55,7 +55,7 @@ final readonly class RegistryParameterShapes implements ParameterShapes
             // client looking for a token it never sent. A `[]` member is indistinguishable
             // from an explicit `[0]` after parsing, so the offending key is the first
             // non-sequential one: that is the one that cannot have come from `[]`.
-            return $name . '[' . (string) $this->firstUnexpectedKey($value) . ']';
+            return $name . '[' . $this->firstUnexpectedKey($value) . ']';
         }
 
         // Every member, not just the first. Sampling `$value[0]` called

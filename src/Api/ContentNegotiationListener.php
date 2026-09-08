@@ -64,7 +64,7 @@ final class ContentNegotiationListener
     public const string NEGOTIATED_VERSION = '_ajajaj_api_version';
 
     /** @var list<string> */
-    private array $resourceMediaTypes;
+    private readonly array $resourceMediaTypes;
 
     /** @var array<string, list<string>|null> */
     private array $outputFormats = [];
@@ -73,10 +73,10 @@ final class ContentNegotiationListener
      * @param array<string, list<string>> $formats the api_platform.formats parameter
      */
     public function __construct(
-        private ApiVersionNegotiator $versionNegotiator,
-        private ApiFormatNegotiator $formatNegotiator,
-        private ResourceMetadataCollectionFactoryInterface $resourceMetadataFactory,
-        private EncoderInterface $encoder,
+        private readonly ApiVersionNegotiator $versionNegotiator,
+        private readonly ApiFormatNegotiator $formatNegotiator,
+        private readonly ResourceMetadataCollectionFactoryInterface $resourceMetadataFactory,
+        private readonly EncoderInterface $encoder,
         array $formats,
     ) {
         $this->resourceMediaTypes = \array_merge(...\array_values($formats));
@@ -173,7 +173,7 @@ final class ContentNegotiationListener
 
         $outputFormats = $this->outputFormatsOf($resourceClass, $operationName);
 
-        return $outputFormats === null ? $this->resourceMediaTypes : $outputFormats;
+        return $outputFormats ?? $this->resourceMediaTypes;
     }
 
     /**

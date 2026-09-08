@@ -108,11 +108,11 @@ final class PermissionVocabularyTest extends TestCase
         // two modules. They do not have two class names — every anonymous class from one
         // `new class` expression shares one — and the vocabulary compares identity for
         // exactly that reason.
-        return new class ($permissions) implements DeclaresPermissions {
+        return new readonly class ($permissions) implements DeclaresPermissions {
             /**
              * @param list<Permission> $permissions
              */
-            public function __construct(private readonly array $permissions) {}
+            public function __construct(private array $permissions) {}
 
             public function permissions(): array
             {

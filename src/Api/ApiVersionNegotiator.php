@@ -119,12 +119,9 @@ final class ApiVersionNegotiator
             return true;
         }
 
-        foreach ($serveableMediaTypes as $serveable) {
-            if (\strcasecmp($mediaType, $serveable) === 0) {
-                return true;
-            }
-        }
-
-        return false;
+        return \array_any(
+            $serveableMediaTypes,
+            static fn(string $serveable): bool => \strcasecmp($mediaType, $serveable) === 0,
+        );
     }
 }

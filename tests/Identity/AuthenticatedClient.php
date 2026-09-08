@@ -46,7 +46,7 @@ final readonly class AuthenticatedClient
 
         $role = new Role(
             'test-role-' . \substr(\hash('xxh128', $email . \implode(',', $permissionNames)), 0, 8),
-            \array_map(static fn(string $name): Permission => Permission::fromName($name), $permissionNames),
+            \array_map(Permission::fromName(...), $permissionNames),
             $now,
         );
         $entityManager->persist($role);

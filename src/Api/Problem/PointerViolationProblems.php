@@ -33,7 +33,7 @@ final readonly class PointerViolationProblems implements ViolationProblems
     private function problemFor(ConstraintViolationInterface $violation): InvalidRequestField
     {
         return new InvalidRequestField(
-            pointer: ViolationPointer::fromPropertyPath((string) $violation->getPropertyPath()),
+            pointer: ViolationPointer::fromPropertyPath($violation->getPropertyPath()),
             value: $violation->getInvalidValue(),
             // The constraint's own message, which is written in the entity next to the rule it
             // describes. Rewriting it here would put the prose a client reads a long way from
