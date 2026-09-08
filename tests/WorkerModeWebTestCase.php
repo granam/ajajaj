@@ -19,8 +19,9 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * request that observes state changed after the first, and a test making a single request
  * cannot show anything either way. Measured, not assumed — with the reboot disabled
  * globally and the locale cache defect reintroduced, all 517 other tests still passed.
- * The guarantee comes from `ResidentServicesAreStatelessTest`; this removes the
- * environmental difference that would otherwise mask what such a test proves.
+ * The guarantee comes from `StatelessResidentServicesPass`; this removes the
+ * environmental difference that would otherwise mask what a test like
+ * `LocaleChainSurvivesWorkerReuseTest` proves.
  *
  * A test that genuinely needs a cold kernel per request calls `enableReboot()` on its
  * client and says why — it is asserting something about a fresh boot rather than opting

@@ -9,10 +9,12 @@ use Ajajaj\Worker\StatelessResidentServicesPass;
 use Ajajaj\Worker\StatelessService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -153,6 +155,88 @@ final class StatelessResidentServicesPassTest extends TestCase
         $this->process($container);
     }
 
+    /**
+     * The shape a locator actually has by the time this pass runs. `ServiceLocatorTagPass`
+     * runs during optimization, before `TYPE_BEFORE_REMOVING`, and rewrites `!service_locator`
+     * into a generated definition whose map holds closure-wrapped references — so unwrapping
+     * only the pre-resolution argument missed every locator in a real container while passing
+     * a test built by hand.
+     */
+    #[Test]
+    public function it_sees_a_service_behind_a_resolved_locator(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+        $container->register('ajajaj.test.locator', ServiceLocator::class)
+            ->setPublic(true)
+            ->setArguments([[
+                'subject' => new ServiceClosureArgument(new Reference('ajajaj.test.subject')),
+            ]]);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_sees_a_service_used_only_as_a_factory(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+        $container->register('ajajaj.test.made', ReadonlySubject::class)
+            ->setPublic(true)
+            ->setFactory([new Reference('ajajaj.test.subject'), 'build']);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_sees_a_service_used_only_as_a_configurator(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+        $container->register('ajajaj.test.configured', ReadonlySubject::class)
+            ->setPublic(true)
+            ->setConfigurator([new Reference('ajajaj.test.subject'), 'configure']);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    /**
+     * An abstract base is never registered as a service, so state declared there is checked
+     * nowhere unless a subclass carries it — which made inheriting all of one's state a way
+     * past the rule.
+     */
+    #[Test]
+    public function it_refuses_state_a_service_inherits(): void
+    {
+        $container = $this->containerWith(ChildOfStatefulSubject::class);
+
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/inherited/');
+        $this->expectExceptionMessageMatches('/ParentWithState/');
+
+        $this->process($container);
+    }
+
+    /**
+     * A vendor base class is not ours to make readonly or resettable, so demanding it would
+     * leave a downstream shop unable to build with an ordinary library class. Doctrine's
+     * `AbstractFixture` is the real case: it declares `$referenceRepository`, and every
+     * fixture in this project inherits it.
+     */
+    #[Test]
+    public function it_ignores_state_inherited_from_outside_the_core(): void
+    {
+        $this->process($this->containerWith(ExtendsVendorState::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
     #[Test]
     public function it_names_every_offender_rather_than_only_the_first(): void
     {
@@ -166,21 +250,6 @@ final class StatelessResidentServicesPassTest extends TestCase
             self::assertStringContainsString('ajajaj.test.subject', $refusal->getMessage());
             self::assertStringContainsString('ajajaj.test.other', $refusal->getMessage());
         }
-    }
-
-    /**
-     * An inherited property is the parent's to fix, and naming it once per subclass would
-     * send the reader to a file that cannot fix it.
-     */
-    #[Test]
-    public function it_blames_the_class_that_declares_the_property(): void
-    {
-        $container = new ContainerBuilder();
-        $container->register('ajajaj.test.child', ChildOfStatefulSubject::class)->setPublic(true);
-
-        $this->process($container);
-
-        $this->expectNotToPerformAssertions();
     }
 }
 
@@ -230,5 +299,13 @@ class ParentWithState
 {
     public ?string $inherited = null;
 }
+
+/**
+ * Stands in for a vendor base class: `ArrayObject` declares its own mutable state outside
+ * `Ajajaj\`, which is what makes it the right shape for this test.
+ *
+ * @extends \ArrayObject<string, string>
+ */
+final class ExtendsVendorState extends \ArrayObject {}
 
 final class ChildOfStatefulSubject extends ParentWithState {}

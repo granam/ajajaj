@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
-use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
-use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Argument\ArgumentInterface;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -35,6 +35,11 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * Only *shared* services are checked. A non-shared one is constructed per injection, so it
  * cannot carry anything between requests, and the whole class of concern is absent.
+ *
+ * The check sees properties, not what they point at, so a `readonly` class holding a
+ * mutable collaborator still passes. That is a deliberate floor rather than an oversight:
+ * nothing at compile time can see inside an injected object, and guessing would refuse
+ * ordinary services. This catches the shape the defect actually took.
  */
 final class StatelessResidentServicesPass implements CompilerPassInterface
 {
@@ -202,7 +207,7 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
         foreach ($values as $value) {
             if ($value instanceof TaggedIteratorArgument) {
                 $tags[] = $value->getTag();
-            } elseif ($value instanceof ServiceLocatorArgument || $value instanceof IteratorArgument) {
+            } elseif ($value instanceof ArgumentInterface) {
                 $tags = \array_merge($tags, $this->gatheredTagsIn($value->getValues()));
             } elseif ($value instanceof Definition) {
                 $tags = \array_merge($tags, $this->gatheredTagsOf($value));
@@ -225,14 +230,28 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
             $arguments = \array_merge($arguments, $call[1] ?? []);
         }
 
+        // A factory and a configurator both legitimately take [new Reference('id'), 'method'],
+        // and a service reachable only that way is as reachable as any other.
+        foreach ([$definition->getFactory(), $definition->getConfigurator()] as $callable) {
+            if (\is_array($callable)) {
+                $arguments = \array_merge($arguments, $callable);
+            }
+        }
+
         return $this->referencesIn(\array_merge($arguments, $definition->getProperties()));
     }
 
     /**
      * References hide inside argument *objects* as well as in arrays, and
-     * `array_walk_recursive` does not descend into an object — so a service locator, which
-     * holds its map inside `ServiceLocatorArgument`, would report every service it wires as
-     * unreachable. The idempotency store is reached exactly that way.
+     * `array_walk_recursive` does not descend into an object — so a service locator would
+     * report every service it wires as unreachable. The idempotency store is reached
+     * exactly that way.
+     *
+     * `ServiceClosureArgument` is the one that is easy to miss and the one that matters:
+     * `ServiceLocatorTagPass` runs during optimization, before this pass, and rewrites a
+     * `!service_locator` into a generated definition whose map holds *closure-wrapped*
+     * references. Unwrapping only the pre-resolution shape therefore misses every locator
+     * as it actually exists by the time this runs.
      *
      * @param iterable<mixed> $values
      *
@@ -245,7 +264,9 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
         foreach ($values as $value) {
             if ($value instanceof Reference) {
                 $ids[] = (string) $value;
-            } elseif ($value instanceof ServiceLocatorArgument || $value instanceof IteratorArgument) {
+            } elseif ($value instanceof ServiceClosureArgument) {
+                $ids = \array_merge($ids, $this->referencesIn($value->getValues()));
+            } elseif ($value instanceof ArgumentInterface) {
                 $ids = \array_merge($ids, $this->referencesIn($value->getValues()));
             } elseif ($value instanceof Definition) {
                 $ids = \array_merge($ids, $this->referencedIdsOf($value));
@@ -258,9 +279,18 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
     }
 
     /**
-     * Only properties the class declares itself. An inherited one is the parent's problem
-     * and would otherwise be reported once per subclass, sending the reader to the wrong
-     * file.
+     * Inherited state counts, and is named by the class that declares it.
+     *
+     * Skipping it entirely was the first attempt, reasoning that a parent's property is the
+     * parent's problem — which holds only when the parent is itself a checked service. An
+     * abstract base is never registered, so a subclass inheriting all its state declared
+     * nothing and passed: `abstract class CachingResolver { protected ?array $memo; }` with
+     * a service extending it is exactly the leak this exists to catch.
+     *
+     * State inherited from *outside* `Ajajaj\` is excluded, because it is not ours to fix.
+     * A Doctrine fixture inherits `$referenceRepository` from `AbstractFixture`, and no
+     * amount of readonly or reset on our subclass changes that — demanding it would leave a
+     * downstream shop unable to build with an ordinary vendor base class.
      *
      * @param \ReflectionClass<object> $reflection
      *
@@ -275,11 +305,15 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
                 continue;
             }
 
-            if ($property->getDeclaringClass()->getName() !== $reflection->getName()) {
+            $declaredBy = $property->getDeclaringClass()->getName();
+
+            if (!\str_starts_with($declaredBy, 'Ajajaj\\')) {
                 continue;
             }
 
-            $mutable[] = $property->getName();
+            $mutable[] = $declaredBy === $reflection->getName()
+                ? $property->getName()
+                : $property->getName() . ' (from ' . $declaredBy . ')';
         }
 
         return $mutable;
