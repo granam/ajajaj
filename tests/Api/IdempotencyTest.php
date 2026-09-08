@@ -14,12 +14,12 @@ use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -37,7 +37,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * test alias. That makes cleanup this class's own responsibility, since DAMA's transaction
  * rollback does not reach outside the database.
  */
-final class IdempotencyTest extends WebTestCase
+final class IdempotencyTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

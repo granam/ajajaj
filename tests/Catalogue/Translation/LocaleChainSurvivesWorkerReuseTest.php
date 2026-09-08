@@ -9,10 +9,10 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Two requests answered by one resident kernel, which is what production is.
@@ -20,28 +20,20 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * `KernelBrowser` reboots between requests by default, and that default is precisely why
  * no other test here can see this: a fresh container per request means a cold cache, so a
  * service memoising database state looks correct in every environment that runs
- * assertions. `disableReboot()` removes the reboot and nothing else, leaving
+ * assertions. `WorkerModeWebTestCase` disables that reboot for the whole suite, leaving
  * `Kernel::handle()` to drive `boot()` and the services resetter — the same path
  * `FrankenPhpWorkerRunner` drives in prod, where worker mode is only ever enabled.
+ *
+ * That the reboot is what carries this file is measured: with it left on, both tests
+ * below pass against the unfixed resolver.
  *
  * This asserts through the HTTP response rather than on the resolver, so it pins the
  * behaviour a client actually observes: the published `fallback` naming the locale the
  * translation really came from. A test reaching for the service would keep passing if the
  * resolver were replaced by one with the same defect.
  */
-final class LocaleChainSurvivesWorkerReuseTest extends WebTestCase
+final class LocaleChainSurvivesWorkerReuseTest extends WorkerModeWebTestCase
 {
-    private function residentClient(): KernelBrowser
-    {
-        $client = self::createClient();
-        // One kernel, one container, one resolver across both requests. Verified to be the
-        // line that carries this file: with the reboot left on, both tests below pass
-        // against the unfixed resolver.
-        $client->disableReboot();
-
-        return $client;
-    }
-
     private function givenCatalogue(): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
@@ -85,7 +77,7 @@ final class LocaleChainSurvivesWorkerReuseTest extends WebTestCase
     #[Test]
     public function a_re_parented_locale_takes_effect_on_the_next_request(): void
     {
-        $client = $this->residentClient();
+        $client = self::createClient();
         $this->givenCatalogue();
 
         self::assertSame('cs', $this->fallbackLocaleFor($client, 'sk'));
@@ -115,7 +107,7 @@ final class LocaleChainSurvivesWorkerReuseTest extends WebTestCase
     #[Test]
     public function a_locale_added_after_the_first_request_still_reaches_its_parent(): void
     {
-        $client = $this->residentClient();
+        $client = self::createClient();
         $this->givenCatalogue();
 
         self::assertSame('cs', $this->fallbackLocaleFor($client, 'sk'));

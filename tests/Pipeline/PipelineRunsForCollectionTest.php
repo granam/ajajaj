@@ -11,9 +11,9 @@ use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Proves the collection endpoint actually runs the pipeline.
@@ -22,7 +22,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * endpoint would work and the extension mechanism would be silently dead, which is the
  * worst version of this failure: plugins would install, register, and do nothing.
  */
-final class PipelineRunsForCollectionTest extends WebTestCase
+final class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
 {
     protected function setUp(): void
     {

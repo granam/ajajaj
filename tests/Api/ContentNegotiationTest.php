@@ -11,10 +11,10 @@ use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * One unsupported version, one error — on every route.
@@ -25,7 +25,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * whose own content negotiation ran first and threw a bare `NotAcceptableHttpException`, so
  * the richer error was reachable on exactly the route a client is least likely to call.
  */
-final class ContentNegotiationTest extends WebTestCase
+final class ContentNegotiationTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

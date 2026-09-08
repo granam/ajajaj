@@ -19,10 +19,10 @@ use Ajajaj\Pipeline\RenderChangedPageMembership;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Render may reshape a page's DTOs; it may not change which products are on it.
@@ -38,7 +38,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * rather than clamped precisely because returning fewer rows than the client's paging
  * logic assumes is how a client never learns otherwise.
  */
-final class RenderHookMembershipTest extends WebTestCase
+final class RenderHookMembershipTest extends WorkerModeWebTestCase
 {
     private const int CATALOGUE_SIZE = 3;
 

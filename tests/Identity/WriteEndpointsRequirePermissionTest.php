@@ -9,10 +9,10 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * That the write endpoints are no longer open, and that the reads still are.
@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * like this quietly breaks — a firewall that authenticates every request would close the
  * catalogue too, and a storefront would start needing a credential to list products.
  */
-final class WriteEndpointsRequirePermissionTest extends WebTestCase
+final class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
 {
     private const string MERGE_PATCH = 'application/merge-patch+json';
 

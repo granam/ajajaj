@@ -9,10 +9,10 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * The published error contract, end to end.
@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * changing a slug here breaks every client that switched on it, and the test is what makes
  * that a deliberate act rather than a side effect of renaming a class.
  */
-final class ProblemTypeTest extends WebTestCase
+final class ProblemTypeTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

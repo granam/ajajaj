@@ -10,10 +10,10 @@ use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * The write contract from docs/write-api.md, exercised end to end.
@@ -24,7 +24,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * perfectly valid single-error body, the second a 200 having quietly emptied a column — so
  * neither is visible without a test that looks for it specifically.
  */
-final class ProductWriteTest extends WebTestCase
+final class ProductWriteTest extends WorkerModeWebTestCase
 {
     private const string MERGE_PATCH = 'application/merge-patch+json';
 

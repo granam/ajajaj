@@ -15,10 +15,10 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
@@ -32,7 +32,7 @@ use Symfony\Component\DependencyInjection\Definition;
  *
  * PluginQueryParameters stands outside `Ajajaj\Catalogue` deliberately — see its docblock.
  */
-final class DeclaredQueryParameterTest extends WebTestCase
+final class DeclaredQueryParameterTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

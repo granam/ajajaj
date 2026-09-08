@@ -14,12 +14,12 @@ use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class ProductCollectionEndpointTest extends WebTestCase
+final class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 {
     /**
      * How many products setUp() persists. Named because three assertions depend on it and

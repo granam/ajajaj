@@ -13,13 +13,13 @@ use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Response;
  * generated from the spec breaks, and nothing here notices. So real responses are
  * validated field by field against the spec the API itself publishes.
  */
-final class ApiMatchesDocumentationTest extends WebTestCase
+final class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

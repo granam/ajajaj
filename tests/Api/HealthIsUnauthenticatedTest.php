@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api;
 
+use Ajajaj\Tests\WorkerModeWebTestCase;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * That a probe still gets its answer.
@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * negotiation (UnversionedRoute); adding a firewall gave it a second way to start failing, and
  * a container that answers 401 to its own healthcheck is restarted in a loop.
  */
-final class HealthIsUnauthenticatedTest extends WebTestCase
+final class HealthIsUnauthenticatedTest extends WorkerModeWebTestCase
 {
     #[Test]
     public function a_probe_with_no_credential_is_answered(): void
