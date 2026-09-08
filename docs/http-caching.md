@@ -43,7 +43,9 @@ exists rather than a one-line config change.
 
 ### The ETag is emitted and never read
 
-A second finding, not in the issue, and currently pure cost:
+A second finding, not in the issue, and pure cost. **Since fixed** — decision 3 below is
+implemented and no response carries an `ETag` any more; what follows is what was measured before
+that, and the reason the key is off:
 
 ```
 $ curl -sD- -o/dev/null -H 'If-None-Match: "aab43822175ac2dd"' 'http://localhost:19080/products?limit=1'
@@ -623,7 +625,7 @@ safety net that catches a hook the declarations got wrong.
 | Shared cache stores the anonymous catalogue? | **Yes** — `public, max-age=0, s-maxage=300`, plus `stale-while-revalidate` and `stale-if-error` |
 | Authenticated responses? | **`private, no-store`**, decided by whether the request is authenticated — not by `Vary: Authorization` |
 | `/health`? | **`no-store`**, exempt like it is exempt from version negotiation |
-| ETag? | **Off for now** — hashed from the rendered body, honoured by nothing; what a useful validator is, is decided separately |
+| ETag? | **Off** (implemented) — hashed from the rendered body, honoured by nothing; what a useful validator is, is decided separately |
 | Where does the cache live? | **The app's own Caddy (Souin)** — the host Caddy is v1 and cannot host it; no second proxy, no new container |
 | Valkey? | **Not for this.** Application-level caching is a different mechanism for a different problem |
 | ESI? | **Out, permanently** — we publish JSON, composition belongs to the storefront |
@@ -659,11 +661,11 @@ own issue once the shape is settled:
 1. Send `public, s-maxage` on the anonymous catalogue, `private, no-store` when authenticated,
    `no-store` on `/health`. The TTLs are `cache_headers` config; the guest/authenticated split
    is a listener, because `AddHeadersProcessor` cannot branch per request.
-2. Turn the ETag **off**. It is hashed from the fully rendered body and no conditional
-   request is ever honoured, so it is cost with no benefit. What a useful validator would be
-   derived from — and whether the application or the shared cache answers `304` — is a separate
-   decision, and one worth taking after the cache key and the tag emitter exist, since both
-   produce something cheaper to validate against.
+2. ~~Turn the ETag **off**.~~ **Done** — `cache_headers.etag: false`. It was hashed from the
+   fully rendered body and no conditional request was ever honoured, so it was cost with no
+   benefit. What a useful validator would be derived from — and whether the application or the
+   shared cache answers `304` — is still open, and worth taking after the cache key and the tag
+   emitter exist, since both produce something cheaper to validate against.
 3. Build Caddy with Souin and give it a bounded cache.
 4. Compute the cacheability of a response from the *declared* determinism of its active hooks,
    rather than latching it as they run.

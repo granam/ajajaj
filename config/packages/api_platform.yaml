@@ -50,6 +50,11 @@ api_platform:
             # and without this a Polish client can be served a Czech-filled cache entry.
             vary: ['Content-Type', 'Accept-Language', 'Authorization', 'Origin']
 
+            # Nothing answers a conditional request, so the validator is hashed from the
+            # rendered body and then that body is sent anyway. What a useful one would be
+            # derived from is deliberately open — docs/http-caching.md, decision 3.
+            etag: false
+
         # No COUNT(*) unless a client asks for one. core-code-study.md found Vendure's
         # non-nullable totalItems forces the count on every request forever; Shopware makes
         # it tri-state and defaults to none. This is the same choice.
