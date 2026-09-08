@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Idempotency;
 
 /**
- * Where a key's outcome is remembered between a request and its retry.
- *
  * An interface, because the two plausible homes differ in what they buy rather than in what
  * they mean: a TTL store expires its own rows and needs no sweeper, a table survives a
  * restart and can be read by an operator wondering what a client retried. Neither is right
@@ -21,8 +19,6 @@ namespace Ajajaj\Api\Idempotency;
 interface IdempotencyStore
 {
     /**
-     * Claims a key for this request, or reports what already holds it.
-     *
      * Atomic by contract, not by convention: an implementation that read and then wrote
      * would let two concurrent requests both see a free key. The returned record is null
      * when the claim succeeded and the caller may proceed.
@@ -33,8 +29,6 @@ interface IdempotencyStore
     public function reserve(string $key, string $fingerprint): ?IdempotencyRecord;
 
     /**
-     * Records what the completed request answered, so a retry can be given the same reply.
-     *
      * Returns false when this request no longer held the key — its reservation lapsed, or the
      * store evicted it — so the answer was *not* recorded. Reported rather than thrown,
      * because it is not an error: it is the one case this design knowingly cannot prevent, and
