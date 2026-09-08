@@ -7,7 +7,11 @@ use Rector\CodeQuality\Rector\ClassMethod\LocallyCalledStaticMethodToNonStaticRe
 use Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector;
 use Rector\CodeQuality\Rector\Identical\FlipTypeControlToUseExclusiveTypeRector;
 use Rector\Config\RectorConfig;
+use Rector\DeadCode\Rector\ClassMethod\RemoveParentDelegatingConstructorRector;
+use Rector\DeadCode\Rector\MethodCall\RemoveNullNamedArgOnNullDefaultParamRector;
+use Rector\EarlyReturn\Rector\StmtsAwareInterface\ReturnEarlyIfVariableRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
+use Rector\TypeDeclaration\Rector\ClassMethod\NarrowObjectReturnTypeRector;
 
 /**
  * Mechanical upgrade help for a project pinned to an LTS it will sit on for years.
@@ -61,4 +65,24 @@ return RectorConfig::configure()
         // different exception's number attached to this one. `previous:` is already
         // passed everywhere it matters, by hand and on purpose.
         ThrowWithPreviousExceptionRector::class,
+
+        // Narrows a declared return type to the one concrete class returned today, which on
+        // an interface implementation turns a free choice into a signature change —
+        // `authenticate(): Passport` became `SelfValidatingPassport`.
+        NarrowObjectReturnTypeRector::class,
+
+        // Deletes a named argument matching the default, which is only redundant when the
+        // argument stands alone. PipelineCacheKeyTest asserts in matched pairs, so dropping
+        // `after: null` from beside `after: 'cursor'` removes half the contrast.
+        RemoveNullNamedArgOnNullDefaultParamRector::class,
+
+        // Turns the last `$x = $x->withFoo(...)` of a run into an early return.
+        // ProblemSchemaOpenApiFactory's five per-verb blocks are deliberately identical, and
+        // rewriting one makes the odd block out the template for the sixth.
+        ReturnEarlyIfVariableRector::class,
+
+        // Deletes a parent-delegating constructor, which is wrong when the override exists to
+        // narrow the signature: UnreadableRequestBody makes `$message` required where the
+        // parent defaults it to `''`, so removing it allows a problem with an empty `detail`.
+        RemoveParentDelegatingConstructorRector::class,
     ]);

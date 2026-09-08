@@ -22,6 +22,10 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final class UnreadableRequestBody extends BadRequestHttpException implements ProvidesApiProblem
 {
+    /**
+     * Exists only to make `$message` required, where the parent defaults it to `''`. The
+     * prose promised above is that message, so a caller must have one to raise this at all.
+     */
     public function __construct(string $message, ?\Throwable $previous = null)
     {
         parent::__construct($message, $previous);
