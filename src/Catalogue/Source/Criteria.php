@@ -31,11 +31,12 @@ final class Criteria
     /**
      * The field a page is ordered by when the client names none.
      *
-     * Beside DEFAULT_LIMIT for the same reason, and it is worth stating because the value
-     * used to live in the source: a client's `direction` with no `sort` has to be applied
-     * to *some* field, and whoever applies it must name the same one the source would have
-     * fallen back to, or the two disagree and the direction is silently dropped. Naming it
-     * once is what makes them agree by construction rather than by both saying 'createdAt'.
+     * Beside DEFAULT_LIMIT for the same reason, and worth naming because three places have
+     * to agree on it: the provider applies a client's `direction` to it when no field was
+     * given, the source falls back to it for a criteria nobody sorted, and the published
+     * schema advertises it as the `sort` default. Written as a literal in each, they agree
+     * only for as long as nobody changes one — and the way that failure shows is a
+     * direction applied to a different field than the one the page is ordered by.
      */
     public const string DEFAULT_SORT_FIELD = 'createdAt';
 

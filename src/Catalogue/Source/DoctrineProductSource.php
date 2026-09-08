@@ -221,7 +221,11 @@ final readonly class DoctrineProductSource implements ProductSource
      */
     private function tiebrokenSorting(Criteria $criteria): array
     {
-        $sorting = $criteria->sorting() ?: [new Sorting('createdAt')];
+        // Only reached by a criteria nobody sorted — a hook building its own, or a test. The
+        // provider always states a sort, precisely so a client's `direction` has a field to
+        // apply to; naming the same constant here is what keeps this fallback from ordering
+        // by a different field than the one the API publishes as its default.
+        $sorting = $criteria->sorting() ?: [new Sorting(Criteria::DEFAULT_SORT_FIELD)];
 
         foreach ($sorting as $sort) {
             if ($sort->field === 'code') {

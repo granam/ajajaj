@@ -72,7 +72,11 @@ final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                 name: 'sort',
                 operation: OperationName::ProductCollection,
                 description: 'Field to sort by: code or createdAt. Defaults to createdAt.',
-                schema: ['type' => 'string', 'enum' => ['code', 'createdAt'], 'default' => 'createdAt'],
+                schema: [
+                    'type' => 'string',
+                    'enum' => ['code', Criteria::DEFAULT_SORT_FIELD],
+                    'default' => Criteria::DEFAULT_SORT_FIELD,
+                ],
             ),
             new QueryParameter(
                 name: 'direction',
