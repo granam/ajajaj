@@ -208,13 +208,17 @@ phpstan:
 
 # Applies what the checkers can fix on their own: formatting, then Rector's safe rules.
 # Deliberately not part of `make static` — a check that rewrites code is not a check.
+#
+# `--clear-cache` because Rector's cache tracks the config per file *path*: a run pointed at
+# a different config file reuses entries warmed by another rule set and reports files
+# unchanged that the new rules would rewrite. ~6s against ~0.4s, and never on a build.
 fix:
 	./bin/php vendor/bin/ecs check --fix --no-progress-bar
-	./bin/php vendor/bin/rector process --no-progress-bar
+	./bin/php vendor/bin/rector process --no-progress-bar --clear-cache
 
-# What `make fix` would do, without doing it.
+# What `make fix` would do, without doing it. Uncached for the same reason.
 rector-dry:
-	./bin/php vendor/bin/rector process --dry-run --no-progress-bar
+	./bin/php vendor/bin/rector process --dry-run --no-progress-bar --clear-cache
 
 say-ok:
 	@echo "✅ OK ✅"
