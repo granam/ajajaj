@@ -1608,6 +1608,61 @@ are both derived from the compiled container, so the same input always yields th
 nothing of one request's can reach the next. Ask what the cached value is a fact *about* — the
 request, or the build.
 
+### The rule is enforced at compile time, not left to reviewers
+
+`StatelessResidentServicesPass` refuses any **shared** service holding a mutable property unless
+it is `readonly`, implements `ResetInterface`, or carries `#[StatelessService(because: '…')]`. It
+runs at `TYPE_BEFORE_REMOVING`, so it sees the container a deployment actually gets — including a
+plugin's services, whose author then meets the rule without having to know it exists. Verified by
+reverting the locale-cache fix: the build fails and names the service, so the defect that
+prompted all of this could not ship again.
+
+Prefer `readonly` over the interface. PHP then enforces it at every call site rather than a check
+doing it here, and it is why most of `src/` is already safe. `#[StatelessService]` costs a written
+reason on purpose — there are two, and whoever adds a third should have to argue for it.
+
+**Only shared services are checked**, and only ones something can actually reach. Autowiring
+registers every class under the PSR-4 root as a candidate definition, so entities and DTOs sit in
+the container without ever being fetched from it; reporting an entity's own fields as worker state
+would make the rule absurd and train people to annotate their way past it.
+
+### Tests do not reboot the kernel between requests
+
+`WorkerModeWebTestCase` calls `disableReboot()`, so one kernel, container and service instance
+answer every request in a test — as production does. `KernelBrowser` reboots per request by
+default, which hands out a fresh container each time and is precisely the environmental difference
+that hid the locale-cache defect.
+
+**A test that genuinely needs a cold kernel calls `enableReboot()` on its client and says why.**
+That is the escape hatch, and it is the thing to reach for when a test starts failing in a way
+that looks like leakage between its own requests — the assertion may be relying on a fresh boot
+rather than testing one.
+
+**What this does *not* do is find such bugs on its own**, and the distinction is worth keeping
+straight because the switch looks like a guarantee. Catching one needs a second request that
+observes state changed after the first, and this suite is shaped one-request-per-test. Measured,
+not assumed: with the reboot disabled globally *and* the locale-cache defect reintroduced, all 517
+other tests still passed. The guarantee comes from the compiler pass; the reboot setting removes
+the environmental difference that would otherwise mask what a test like
+`LocaleChainSurvivesWorkerReuseTest` proves.
+
+## `final` is forbidden
+
+**Do not write `final` on a class or a method.** Not in `src/`, not in `tests/`, not on a value
+object that "will never be extended".
+
+The reason is operational rather than theoretical. Every encounter with a `final` vendor class in
+this codebase's neighbourhood has cost time and produced nothing: a bug in a dependency that could
+have been fixed by extending one class instead needs `symplify/vendor-patches`, which pins a patch
+to a file's exact contents and breaks on the next upgrade. `final` protects a design assumption
+the author cannot verify, at the cost of the one escape hatch a downstream integrator has. This
+core is explicitly built to be extended and re-pointed by shops and plugins, so shipping it sealed
+contradicts the whole premise — and a plugin author hitting a `final` in *our* code will reach for
+exactly the vendor-patch workaround we have sworn off.
+
+Use `@internal` on a docblock to say "not part of the published contract" — it documents the
+intent without removing the ability to work around a bug at 2 a.m.
+
 ## Working in this repo
 
 ```bash

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Pipeline;
 
+use Ajajaj\Worker\StatelessService;
+
 /**
  * Runs the hooks of one stage, in resolved order, skipping inactive ones.
  *
@@ -12,6 +14,8 @@ namespace Ajajaj\Pipeline;
  * depends only on the compiled hook set, never on the request. Activation, which *is*
  * per-request, is checked at call time and deliberately not memoised.
  */
+#[StatelessService(because: 'the resolved hook order is derived from the compiled service '
+    . 'graph, which cannot change while the worker lives')]
 final class OrderedPipeline implements Pipeline
 {
     /** @var array<string, list<PipelineHook>> */

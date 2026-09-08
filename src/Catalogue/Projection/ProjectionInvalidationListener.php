@@ -6,6 +6,7 @@ namespace Ajajaj\Catalogue\Projection;
 
 use Ajajaj\Catalogue\Entity\ProductVariant;
 use Doctrine\ORM\Event\OnFlushEventArgs;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Re-projects the variants a flush created or changed.
@@ -31,7 +32,7 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
  * need a queue, and they are what makes the async projector necessary. A variant write does
  * not, so P0 projects in line.
  */
-final class ProjectionInvalidationListener
+final class ProjectionInvalidationListener implements ResetInterface
 {
     /**
      * Which fields make a projection stale. Deliberately not "any change": a variant's SKU
@@ -88,6 +89,17 @@ final class ProjectionInvalidationListener
      * mid-transaction, which detaches them just as thoroughly.
      */
     public function onClear(): void
+    {
+        $this->pending = [];
+    }
+
+    /**
+     * The same drop as `onClear`, on the boundary the kernel guarantees rather than the one
+     * Doctrine happens to provide: a request that dies between `onFlush` and `postFlush`
+     * reaches neither hook, and its entities would otherwise be drained by whichever
+     * request the worker handled next.
+     */
+    public function reset(): void
     {
         $this->pending = [];
     }
