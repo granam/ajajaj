@@ -352,7 +352,7 @@ final readonly class DoctrineProductSource implements ProductSource
     /**
      * @param list<Sorting> $sorting
      *
-     * @return list<mixed>
+     * @return list<string|\DateTimeImmutable>
      */
     private function decodeCursor(string $cursor, array $sorting): array
     {
@@ -392,9 +392,9 @@ final readonly class DoctrineProductSource implements ProductSource
             $encoded = $values[$index] ?? null;
 
             // Every value the encoder writes is a string, so anything else is crafted. A
-            // nested array reaches the query builder and fails as a datatype mismatch —
-            // a 500 leaking SQL — while a null or an object binds and answers a page that
-            // resumes from nowhere the client asked for.
+            // nested array reaches the query builder and fails there as a 500, while a
+            // null or an object binds and answers a page resuming from nowhere the client
+            // asked for. A *string* out of the engine's range is decodeInstant()'s half.
             if (!\is_string($encoded)) {
                 throw new InvalidCursor('The pagination cursor is not readable.');
             }
@@ -406,6 +406,16 @@ final readonly class DoctrineProductSource implements ProductSource
 
         return $decodedValues;
     }
+
+    /**
+     * The earliest instant this source will bind.
+     *
+     * PHP's calendar has a year zero and PostgreSQL's does not — its era runs 1 BC to
+     * 1 AD — so `0000-01-01` parses perfectly here and raises a datetime-field-overflow
+     * on the way into the query. Refusing it is this class's business rather than the
+     * cursor format's: another engine draws the line elsewhere.
+     */
+    private const int EARLIEST_BINDABLE_YEAR = 1;
 
     /**
      * Reads back exactly what `encodeCursor()` writes, and refuses everything else.
@@ -423,6 +433,10 @@ final readonly class DoctrineProductSource implements ProductSource
         // silently overflows into the next year and parses, so checking only for `false`
         // accepts an instant the encoder could never have written.
         if ($instant === false || ($problems !== false && $problems['warning_count'] > 0)) {
+            throw new InvalidCursor('The pagination cursor is not readable.');
+        }
+
+        if ((int) $instant->format('Y') < self::EARLIEST_BINDABLE_YEAR) {
             throw new InvalidCursor('The pagination cursor is not readable.');
         }
 

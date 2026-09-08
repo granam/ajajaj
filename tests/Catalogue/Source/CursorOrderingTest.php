@@ -104,7 +104,9 @@ final class CursorOrderingTest extends KernelTestCase
      * Anything but the instant `encodeCursor()` writes, which `new \DateTimeImmutable()`
      * would have taken: `now` and `''` evaluate against the wall clock, so the position a
      * cursor names would move between requests and be read from a clock this project
-     * routes through a seam.
+     * routes through a seam. Year zero is the one that is *well formed* — PHP has one and
+     * PostgreSQL does not, so it parses cleanly here and overflows on the way into the
+     * query.
      */
     #[Test]
     #[TestWith(['not-an-instant'])]
@@ -113,6 +115,8 @@ final class CursorOrderingTest extends KernelTestCase
     #[TestWith(['tomorrow'])]
     #[TestWith(['2026-13-45T99:99:99.000+02:00'])]
     #[TestWith(['2026-09-08T22:28:41.000+02:00 and then some'])]
+    #[TestWith(['0000-01-01T00:00:00.000+00:00'])]
+    #[TestWith(['0000-06-15T12:00:00.000+14:00'])]
     public function a_cursor_naming_anything_but_an_encoded_instant_is_unreadable(string $instant): void
     {
         $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['createdAt', 'code'], [$instant, '1560']));
@@ -160,6 +164,23 @@ final class CursorOrderingTest extends KernelTestCase
         $this->expectException(InvalidCursor::class);
 
         $this->productSource->matching($criteria);
+    }
+
+    /**
+     * The earliest year the engine does store, so the range check above refuses year zero
+     * rather than every old instant.
+     */
+    #[Test]
+    public function a_cursor_naming_the_earliest_storable_year_is_read(): void
+    {
+        $criteria = new Criteria(
+            limit: 1,
+            after: $this->reissuedWithValues(['createdAt', 'code'], ['0001-01-01T00:00:00.000+00:00', '0000']),
+        );
+        $criteria->sortBy('createdAt');
+        $criteria->sortBy('code');
+
+        self::assertNotSame([], $this->productSource->matching($criteria)->ids());
     }
 
     /**
