@@ -358,7 +358,13 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         // sorting empty for one of them would give it a second cache key
         // (PipelineCacheKey folds `sorting()` in) and make a hook see two different criteria
         // for the same request.
-        $sortField = $request->query->getString('sort') ?: Criteria::DEFAULT_SORT_FIELD;
+        // Compared against '' rather than written as `?:`, because the question is whether the
+        // client named a field and `?:` asks whether the field is *falsy*. `?sort=0` is a
+        // field we do not have, and the source refuses it — but a falsy test reads it as
+        // "none given" and substitutes the default, turning that refusal into a 200 ordered
+        // by a field the client never asked for.
+        $requestedSort = $request->query->getString('sort');
+        $sortField = $requestedSort !== '' ? $requestedSort : Criteria::DEFAULT_SORT_FIELD;
 
         $criteria->sortBy($sortField, $direction);
 

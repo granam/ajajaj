@@ -355,6 +355,54 @@ final class ProductCollectionEndpointTest extends WebTestCase
     }
 
     /**
+     * The direction acting on `createdAt` itself, rather than only on the `code` tiebreaker
+     * that decides the order while every fixture shares one instant. Without a distinct
+     * timestamp anywhere, the whole default-sort suite would pass against an implementation
+     * that ordered by `code` alone — so this is what makes the field under test the
+     * documented one.
+     *
+     * The three are timestamped *against* their code order, newest carrying the lowest code,
+     * so ordering by `createdAt` and ordering by `code` disagree and neither can stand in for
+     * the other. All three are later than the shared fixture instant, which is what puts them
+     * at the tail of an ascending page and the head of a descending one.
+     */
+    #[Test]
+    public function a_direction_with_no_sort_field_orders_by_created_at_itself(): void
+    {
+        $newestFirstByCode = [
+            '9001' => '2026-05-01 10:00:00',
+            '9002' => '2026-04-01 10:00:00',
+            '9003' => '2026-03-01 10:00:00',
+        ];
+
+        foreach ($newestFirstByCode as $code => $createdAt) {
+            $product = new Product(
+                (string) $code,
+                new Money(11000, 'CZK'),
+                new \DateTimeImmutable($createdAt, new \DateTimeZone('UTC')),
+            );
+            $product->translate('cs', 'Krém ' . $code, 'krem-' . $code, 'Popis.');
+            $this->entityManager->persist($product);
+        }
+
+        $this->entityManager->flush();
+
+        $ascending = \array_column($this->productsOf('/products?limit=100'), 'code');
+        $descending = \array_column($this->productsOf('/products?limit=100&direction=desc'), 'code');
+
+        self::assertSame(
+            ['9003', '9002', '9001'],
+            \array_slice($ascending, -3),
+            'Ascending must end oldest-to-newest, which is the reverse of these codes.',
+        );
+        self::assertSame(
+            ['9001', '9002', '9003'],
+            \array_slice($descending, 0, 3),
+            'Descending must start newest-to-oldest, which is the reverse of ascending.',
+        );
+    }
+
+    /**
      * The two spellings of one question. `createdAt` is the published default, so naming it
      * explicitly must not change the answer — and the bug was exactly that it did, the
      * direction reaching the source only through the branch an explicit field opened.
@@ -427,6 +475,21 @@ final class ProductCollectionEndpointTest extends WebTestCase
     public function an_unknown_sort_field_is_refused(): void
     {
         $this->client->request('GET', '/products?sort=price');
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * `0` is an unknown sort field like any other, and the reason it gets its own test is
+     * that it is the one unknown field a falsy check reads as "none given". Substituting the
+     * default for it would answer 200 in `createdAt` order for a field the client named and
+     * we do not have — the same accepted-then-dropped failure this endpoint refuses, reached
+     * through the value rather than the parameter name.
+     */
+    #[Test]
+    public function a_falsy_sort_field_is_refused_rather_than_replaced_by_the_default(): void
+    {
+        $this->client->request('GET', '/products?sort=0');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
     }
