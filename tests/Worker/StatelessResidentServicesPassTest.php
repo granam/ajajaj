@@ -9,7 +9,10 @@ use Ajajaj\Worker\StatelessResidentServicesPass;
 use Ajajaj\Worker\StatelessService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -97,6 +100,57 @@ final class StatelessResidentServicesPassTest extends TestCase
         $this->process($container);
 
         $this->expectNotToPerformAssertions();
+    }
+
+    /**
+     * The indirect wirings are the ones that matter, because they are how this core's seams
+     * are wired — a pipeline hook is collected by tag, the idempotency store is reached
+     * through a locator. All three were false negatives when this pass was first written:
+     * a private definition reached only that way looked unreachable, so the extension
+     * points a plugin author actually writes were the ones exempt from the rule.
+     */
+    #[Test]
+    public function it_sees_a_service_collected_by_tag(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false)->addTag('ajajaj.test.thing');
+        $container->register('ajajaj.test.consumer', ReadonlySubject::class)
+            ->setPublic(true)
+            ->setArguments([new TaggedIteratorArgument('ajajaj.test.thing')]);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_sees_a_service_held_in_a_locator(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+        $container->register('ajajaj.test.consumer', ReadonlySubject::class)
+            ->setPublic(true)
+            ->setArguments([new ServiceLocatorArgument([
+                'subject' => new Reference('ajajaj.test.subject'),
+            ])]);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_sees_a_service_reached_through_decoration(): void
+    {
+        $container = $this->containerWith(StatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+        $container->register('ajajaj.test.decorator', ReadonlySubject::class)
+            ->setPublic(true)
+            ->setDecoratedService('ajajaj.test.subject');
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
     }
 
     #[Test]

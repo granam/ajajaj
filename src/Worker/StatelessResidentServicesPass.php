@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -104,11 +108,26 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
     /**
      * A definition nothing can reach is a by-product of PSR-4 discovery rather than a
      * service. Public ones are reachable by id, and an alias is how a type-hint reaches a
-     * dotted id — which is exactly how every service in this project is wired.
+     * dotted id — which is how every service in this project is wired.
+     *
+     * The indirect shapes matter more here than the direct ones, because they are how this
+     * core's own seams are wired: a hook reached through a tagged iterator, the idempotency
+     * store reached through a service locator, anything reached through `decorates:`.
+     * Missing them would exempt precisely the extension points a plugin author writes.
      */
     private function isReachable(ContainerBuilder $container, string $serviceId): bool
     {
-        if ($container->getDefinition($serviceId)->isPublic()) {
+        $subject = $container->getDefinition($serviceId);
+
+        if ($subject->isPublic()) {
+            return true;
+        }
+
+        // Only a tag something actually collects, never "has any tag at all". Doctrine tags
+        // every entity for its mapping, so the broader test swept in every entity in the
+        // catalogue and would have failed a downstream build over an entity's own fields —
+        // caught by compiling the real container, having looked right in isolation.
+        if ($this->isCollectedByTag($container, $subject)) {
             return true;
         }
 
@@ -119,14 +138,80 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
         }
 
         foreach ($container->getDefinitions() as $definition) {
-            foreach ($this->referencedIdsOf($definition) as $referenced) {
-                if ($referenced === $serviceId) {
+            if (($definition->getDecoratedService()[0] ?? null) === $serviceId) {
+                return true;
+            }
+
+            if (\in_array($serviceId, $this->referencedIdsOf($definition), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A tagged iterator or locator names the tag it gathers, so the question is whether any
+     * definition asks for one this service carries — which is what "collected" means. A tag
+     * nobody gathers is metadata for something else entirely (Doctrine's entity mapping,
+     * the autoconfigured `container.*` bookkeeping), and says nothing about whether this is
+     * a service anyone fetches.
+     */
+    private function isCollectedByTag(ContainerBuilder $container, Definition $subject): bool
+    {
+        $tags = \array_keys($subject->getTags());
+
+        if ($tags === []) {
+            return false;
+        }
+
+        foreach ($container->getDefinitions() as $definition) {
+            foreach ($this->gatheredTagsOf($definition) as $gathered) {
+                if (\in_array($gathered, $tags, true)) {
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function gatheredTagsOf(Definition $definition): array
+    {
+        $arguments = $definition->getArguments();
+
+        foreach ($definition->getMethodCalls() as $call) {
+            $arguments = \array_merge($arguments, $call[1] ?? []);
+        }
+
+        return $this->gatheredTagsIn($arguments);
+    }
+
+    /**
+     * @param iterable<mixed> $values
+     *
+     * @return list<string>
+     */
+    private function gatheredTagsIn(iterable $values): array
+    {
+        $tags = [];
+
+        foreach ($values as $value) {
+            if ($value instanceof TaggedIteratorArgument) {
+                $tags[] = $value->getTag();
+            } elseif ($value instanceof ServiceLocatorArgument || $value instanceof IteratorArgument) {
+                $tags = \array_merge($tags, $this->gatheredTagsIn($value->getValues()));
+            } elseif ($value instanceof Definition) {
+                $tags = \array_merge($tags, $this->gatheredTagsOf($value));
+            } elseif (\is_iterable($value)) {
+                $tags = \array_merge($tags, $this->gatheredTagsIn($value));
+            }
+        }
+
+        return $tags;
     }
 
     /**
@@ -140,13 +225,34 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
             $arguments = \array_merge($arguments, $call[1] ?? []);
         }
 
+        return $this->referencesIn(\array_merge($arguments, $definition->getProperties()));
+    }
+
+    /**
+     * References hide inside argument *objects* as well as in arrays, and
+     * `array_walk_recursive` does not descend into an object — so a service locator, which
+     * holds its map inside `ServiceLocatorArgument`, would report every service it wires as
+     * unreachable. The idempotency store is reached exactly that way.
+     *
+     * @param iterable<mixed> $values
+     *
+     * @return list<string>
+     */
+    private function referencesIn(iterable $values): array
+    {
         $ids = [];
 
-        \array_walk_recursive($arguments, static function (mixed $argument) use (&$ids): void {
-            if ($argument instanceof \Symfony\Component\DependencyInjection\Reference) {
-                $ids[] = (string) $argument;
+        foreach ($values as $value) {
+            if ($value instanceof Reference) {
+                $ids[] = (string) $value;
+            } elseif ($value instanceof ServiceLocatorArgument || $value instanceof IteratorArgument) {
+                $ids = \array_merge($ids, $this->referencesIn($value->getValues()));
+            } elseif ($value instanceof Definition) {
+                $ids = \array_merge($ids, $this->referencedIdsOf($value));
+            } elseif (\is_iterable($value)) {
+                $ids = \array_merge($ids, $this->referencesIn($value));
             }
-        });
+        }
 
         return $ids;
     }
