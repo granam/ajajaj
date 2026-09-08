@@ -436,6 +436,9 @@ final readonly class DoctrineProductSource implements ProductSource
             throw new InvalidCursor('The pagination cursor is not readable.');
         }
 
+        // The *local* year, which is the one that reaches the database: the column is
+        // `timestamp without time zone`, so Doctrine binds the wall-clock string and drops
+        // the offset. `0001-01-01T00:00:00+14:00` is year zero in UTC and stores fine.
         if ((int) $instant->format('Y') < self::EARLIEST_BINDABLE_YEAR) {
             throw new InvalidCursor('The pagination cursor is not readable.');
         }

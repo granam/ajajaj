@@ -24,6 +24,10 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class CursorOrderingTest extends KernelTestCase
 {
+    private const array PRODUCT_CODES = ['2001', '2002', '2003'];
+
+    private const int CATALOGUE_SIZE = 3;
+
     private ProductSource $productSource;
     private EntityManagerInterface $entityManager;
 
@@ -34,7 +38,7 @@ final class CursorOrderingTest extends KernelTestCase
         $this->productSource = self::getContainer()->get(ProductSource::class);
         $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
-        foreach (['2001', '2002', '2003'] as $code) {
+        foreach (self::PRODUCT_CODES as $code) {
             $this->entityManager->persist(new Product($code, new Money(10000, 'CZK'), FixedClock::instant()));
         }
 
@@ -167,20 +171,30 @@ final class CursorOrderingTest extends KernelTestCase
     }
 
     /**
-     * The earliest year the engine does store, so the range check above refuses year zero
-     * rather than every old instant.
+     * The years the engine does store, so the range check refuses year zero rather than
+     * every old instant. The extreme offset is the boundary worth pinning: it is year zero
+     * once resolved to UTC, and still correct to accept, because the column is `timestamp
+     * without time zone` and Doctrine binds the local wall-clock string.
+     *
+     * Each names the page it should reach rather than "some rows": year 9999 is after every
+     * fixture, so an ascending page from there is legitimately empty, and demanding rows
+     * would fail on a correct answer.
      */
     #[Test]
-    public function a_cursor_naming_the_earliest_storable_year_is_read(): void
+    #[TestWith(['0001-01-01T00:00:00.000+00:00', self::CATALOGUE_SIZE])]
+    #[TestWith(['0001-01-01T00:00:00.000+14:00', self::CATALOGUE_SIZE])]
+    #[TestWith(['1000-01-01T00:00:00.000+00:00', self::CATALOGUE_SIZE])]
+    #[TestWith(['9999-12-31T23:59:59.999+00:00', 0])]
+    public function a_cursor_naming_a_storable_year_pages_from_it(string $instant, int $reached): void
     {
         $criteria = new Criteria(
-            limit: 1,
-            after: $this->reissuedWithValues(['createdAt', 'code'], ['0001-01-01T00:00:00.000+00:00', '0000']),
+            limit: self::CATALOGUE_SIZE,
+            after: $this->reissuedWithValues(['createdAt', 'code'], [$instant, '0000']),
         );
         $criteria->sortBy('createdAt');
         $criteria->sortBy('code');
 
-        self::assertNotSame([], $this->productSource->matching($criteria)->ids());
+        self::assertCount($reached, $this->productSource->matching($criteria)->ids());
     }
 
     /**
