@@ -167,9 +167,9 @@ final class ProductEndpointTest extends WorkerModeWebTestCase
     #[Test]
     public function a_wildcard_is_answered_without_disclosing_a_fallback(): void
     {
-        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => '*']);
+        $product = $this->get('/products/1350', ['HTTP_ACCEPT_LANGUAGE' => '*']);
 
-        self::assertSame('Kolagenový krém', $product['name']);
+        self::assertSame('Liftingový krém', $product['name']);
         self::assertArrayNotHasKey('fallback', $product);
     }
 
@@ -178,13 +178,19 @@ final class ProductEndpointTest extends WorkerModeWebTestCase
      * never a translation to fall back *from*. Asserted at the endpoint rather than only on
      * the negotiator, because the negotiation being right and the response still disclosing
      * are separate failures — this is the one a client would see.
+     *
+     * The half-translated product is the one asserted on, so that what fails is the
+     * disclosure. Product 1560 carries a Czech translation, so a tag wrongly resolving to
+     * a locale it is also translated into is caught by the name instead — the test still
+     * fails, but reports a mismatched name rather than the fallback key it is named for.
+     * Product 1350 exists only in Czech, so any other served locale discloses a fallback.
      */
     #[Test]
     public function a_tag_naming_nothing_served_discloses_no_fallback(): void
     {
-        $product = $this->get('/products/1560', ['HTTP_ACCEPT_LANGUAGE' => 'zz']);
+        $product = $this->get('/products/1350', ['HTTP_ACCEPT_LANGUAGE' => 'zz']);
 
-        self::assertSame('Kolagenový krém', $product['name']);
+        self::assertSame('Liftingový krém', $product['name']);
         self::assertArrayNotHasKey('fallback', $product);
     }
 
