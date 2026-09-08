@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api;
 
+use Ajajaj\Api\Exception\IdempotencyKeyReused;
 use Ajajaj\Api\Idempotency\IdempotencyListener;
 use Ajajaj\Api\Idempotency\IdempotencyRecord;
 use Ajajaj\Api\Idempotency\IdempotencyStore;
 use Ajajaj\Api\Idempotency\IdempotencyStoreUnavailable;
 use Ajajaj\Api\Idempotency\ValkeyIdempotencyStore;
+use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
 use Ajajaj\Tests\ResponseBody;
@@ -20,6 +22,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
@@ -506,6 +509,89 @@ final class IdempotencyTest extends WebTestCase
     }
 
     /**
+     * The storage is replaceable, proved by replacing it rather than by asserting it.
+     *
+     * `IdempotencyStore` is the seam a deployment repoints when it wants a table, or a hosted
+     * key-value service, instead of Valkey — so what matters is that the *behaviour* lives
+     * above the storage. An in-memory implementation written to the interface alone, with no
+     * knowledge of Redis, must produce the same replay and the same refusal.
+     *
+     * This is also the only test that would catch the abstraction rotting: a listener reaching
+     * for something Valkey-specific still passes every other test in this class, because they
+     * all run against the real store.
+     */
+    #[Test]
+    public function another_store_implementation_produces_the_same_behaviour(): void
+    {
+        $inMemory = new class implements IdempotencyStore {
+            /** @var array<string, IdempotencyRecord> */
+            private array $held = [];
+
+            public function reserve(string $key, string $fingerprint): ?IdempotencyRecord
+            {
+                if (isset($this->held[$key])) {
+                    return $this->held[$key];
+                }
+
+                $this->held[$key] = IdempotencyRecord::inFlight($fingerprint);
+
+                return null;
+            }
+
+            public function complete(string $key, IdempotencyRecord $record): bool
+            {
+                if (!isset($this->held[$key]) || !$this->held[$key]->matches($record->fingerprint)) {
+                    return false;
+                }
+
+                $this->held[$key] = $record;
+
+                return true;
+            }
+
+            public function release(string $key, string $fingerprint): bool
+            {
+                if (!isset($this->held[$key]) || !$this->held[$key]->matches($fingerprint)) {
+                    return false;
+                }
+
+                unset($this->held[$key]);
+
+                return true;
+            }
+
+            public function forget(string $key): void
+            {
+                unset($this->held[$key]);
+            }
+        };
+
+        $key = $this->key();
+        $body = (string) \json_encode($this->productBody('Jiné úložiště', 'jine-uloziste'));
+
+        $listener = new IdempotencyListener(
+            $inMemory,
+            self::getContainer()->get('test.api_platform.metadata.resource.metadata_collection_factory'),
+        );
+
+        // First request: the key is free, so nothing is replayed and the answer is recorded.
+        $first = $this->requestThrough($listener, $key, $body, new Response('{"code":"3001"}', 201));
+        self::assertNull($first, 'A free key must let the request through.');
+
+        // Second request, same key and body: replayed, with the original status.
+        $replayed = $this->replayThrough($listener, $key, $body);
+        self::assertNotNull($replayed);
+        self::assertSame(201, $replayed->getStatusCode());
+        self::assertSame('{"code":"3001"}', $replayed->getContent());
+        self::assertSame('true', $replayed->headers->get('Idempotent-Replay'));
+
+        // Same key, different request: refused rather than replayed — the distinction the
+        // contract turns on, reproduced by a store that has never heard of Valkey.
+        $this->expectException(IdempotencyKeyReused::class);
+        $this->replayThrough($listener, $key, '{"price":1}');
+    }
+
+    /**
      * An empty header is no key, and this is sharper than it looks.
      *
      * Treating `Idempotency-Key: ` as a key would make every client sending an empty one share
@@ -680,6 +766,85 @@ final class IdempotencyTest extends WebTestCase
         );
 
         return $listener->fingerprintFor($request);
+    }
+
+    /**
+     * Drives one request through the listener's request half, returning the response it
+     * short-circuited with — or null when it let the request proceed.
+     *
+     * The operation has to be a real one, because the listener reads whether it accepts a key
+     * from the route's own metadata; a hand-built request naming no operation would be ignored
+     * for the right reason and prove nothing.
+     */
+    private function shortCircuit(
+        IdempotencyListener $listener,
+        Request $request,
+    ): ?Response {
+        $event = new RequestEvent(
+            self::getContainer()->get('kernel'),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+        );
+
+        $listener->onKernelRequest($event);
+
+        return $event->getResponse();
+    }
+
+    /**
+     * A request as the router would hand it to the listener — carrying the attributes API
+     * Platform's own router sets, since the listener resolves the operation from those.
+     */
+    private function keyedRequest(string $key, string $body): Request
+    {
+        $request = Request::create(
+            '/products',
+            'POST',
+            server: ['CONTENT_TYPE' => 'application/json', 'HTTP_IDEMPOTENCY_KEY' => $key],
+            content: $body,
+        );
+        $request->attributes->set('_api_resource_class', ProductResource::class);
+        $request->attributes->set('_api_operation_name', '_api_/products_post');
+
+        return $request;
+    }
+
+    /**
+     * A first request: passes through, then has its answer recorded as the response half would.
+     *
+     * The *same* request object goes into both halves, which is the point — the fingerprint the
+     * request half computed and stored on it is the one the response half reads back. Building a
+     * second request here would record an answer under a fingerprint nothing ever reserved.
+     */
+    private function requestThrough(
+        IdempotencyListener $listener,
+        string $key,
+        string $body,
+        Response $answer,
+    ): ?Response {
+        $request = $this->keyedRequest($key, $body);
+        $shortCircuited = $this->shortCircuit($listener, $request);
+
+        if ($shortCircuited !== null) {
+            return $shortCircuited;
+        }
+
+        $listener->onKernelResponse(new ResponseEvent(
+            self::getContainer()->get('kernel'),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $answer,
+        ));
+
+        return null;
+    }
+
+    private function replayThrough(
+        IdempotencyListener $listener,
+        string $key,
+        string $body,
+    ): ?Response {
+        return $this->shortCircuit($listener, $this->keyedRequest($key, $body));
     }
 
     /**

@@ -330,9 +330,21 @@ stopping the container and sending both requests, not by a test.
 
 **Valkey, not a table**, because this is a store with an expiry rather than a column. A table
 needs a sweeper, and a sweeper nobody runs turns the retention window into "forever" — so a key
-reused a year later would replay a response about a product that no longer exists. The seam is
-`IdempotencyStore`, so a deployment wanting durability across a restart, or an operator able to
-read what a client retried, can supply the table without the listener knowing.
+reused a year later would replay a response about a product that no longer exists.
+
+**That is a default, not a commitment.** `IdempotencyStore` is the seam, and swapping it is the
+same one-line change as repointing `ProductSource` at OpenSearch or `EntityIdGenerator` at
+another engine: repoint the alias in `config/services.yaml`. The listener type-hints the
+interface, nothing in `src/` names the Valkey class, and `IdempotencyStoreUnavailable` belongs
+to the interface rather than to Redis — so a replacement inherits the published `503` without
+writing one. The store's own settings live in `config/packages/idempotency_valkey.yaml`, apart
+from the feature's, so replacing it is a matter of not loading that file rather than of editing
+around a datasource no longer in use.
+
+Four methods, all primitive-typed: `reserve`, `complete`, `release`, `forget`. The one
+requirement not visible in the signatures is stated on `reserve()` — **a reservation must expire
+far sooner than a stored answer**, or a request that dies without releasing its key locks out
+every retry for the whole retention window.
 
 **Completing and releasing are compare-and-swap, not blind writes.** A reservation expires and
 Valkey evicts under memory pressure, so a stalled request can finish long after another has

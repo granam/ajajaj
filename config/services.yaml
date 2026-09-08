@@ -341,8 +341,17 @@ services:
             # still compiles — see config/packages/idempotency.yaml.
             $dsn: '%ajajaj.api.idempotency.valkey_url%'
 
-    # A TTL store, not a table: the expiry is the part that would otherwise need building, and
-    # a retention window enforced by a sweeper nobody runs is not a window at all.
+    # The default store, and the seam a deployment replaces: repointing the
+    # `Ajajaj\Api\Idempotency\IdempotencyStore` alias below is the entire swap, because the
+    # listener type-hints that interface and nothing in src/ names this class. A table, or a
+    # hosted key-value service, supplies `reserve`/`complete`/`release`/`forget` and inherits
+    # the published contract — including the 503, which belongs to the interface rather than to
+    # Redis.
+    #
+    # Valkey is the P0 choice because this is a store with an expiry rather than a column: a
+    # table needs a sweeper, and a sweeper nobody runs turns the retention window into
+    # "forever". A deployment that wants durability across a restart, or an operator able to
+    # read what a client retried, is exactly who supplies their own.
     ajajaj.api.idempotency.store:
         class: Ajajaj\Api\Idempotency\ValkeyIdempotencyStore
         arguments:

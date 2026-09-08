@@ -74,6 +74,7 @@ evidence, and the evidence is cited there.
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
 | PATCH is JSON Merge Patch; there is **no PUT**, and no DELETE | [docs/write-api.md](docs/write-api.md) |
 | `Idempotency-Key` is honoured: replay a finished repeat, `423` an in-flight one, `409` a reused key | [docs/write-api.md](docs/write-api.md) |
+| The idempotency store is a **seam**; Valkey is the default, not the contract | [docs/write-api.md](docs/write-api.md) |
 | A request body's failures are 422s addressed by JSON Pointer | [docs/write-api.md](docs/write-api.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | this file, below |
@@ -1028,6 +1029,14 @@ product.
 hash they kept agreeing with the old rule — reporting a reused key where the code correctly
 reported one in flight, wrong while looking right. `IdempotencyListener::fingerprintFor()` is
 public so a test asks rather than reimplements.
+
+**The storage is replaceable, and one test proves it by replacing it.** `IdempotencyStore` is
+four primitive-typed methods with no Redis vocabulary anywhere in the abstraction, so a table or
+a hosted key-value service is an alias repoint — the same shape as `ProductSource`. The store's
+own settings sit in their own config file, so a deployment that swaps it does not inherit a
+Valkey URL it never uses. The one requirement the signatures cannot carry is stated on
+`reserve()`: a reservation must expire far sooner than a stored answer, or a request that dies
+without releasing locks out every retry for the retention window.
 
 **Tests use the real Valkey, not a double**, because the property worth testing is atomicity and
 an array-backed fake implements the very race the store exists to avoid — it would pass hardest

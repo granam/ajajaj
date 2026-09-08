@@ -23,6 +23,13 @@ interface IdempotencyStore
      * would let two concurrent requests both see a free key. The returned record is null
      * when the claim succeeded and the caller may proceed.
      *
+     * **A reservation must expire far sooner than a stored answer**, and an implementation has
+     * to arrange that itself. A request can die without ever reaching `release()` — a fatal, an
+     * OOM kill, a recycled worker, a client disconnect — so a reservation living as long as the
+     * retention window would answer 423 to every retry for the whole of it, which is the
+     * lockout `release()` exists to prevent, reached by the one route that skips it. The
+     * default store gives a claim five minutes and a stored answer the configured window.
+     *
      * @param string $fingerprint what this request is, so a repeat carrying the same key can
      *                            be told from a different request reusing one
      */

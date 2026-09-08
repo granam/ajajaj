@@ -1,0 +1,15 @@
+# The P0 idempotency store's own settings, kept apart from idempotency.yaml so that replacing
+# the storage is a matter of not loading this file — rather than of editing the feature's
+# config to remove a datasource it no longer uses.
+#
+# A deployment supplying its own store (a table, DynamoDB, anything with an expiry) repoints
+# the `Ajajaj\Api\Idempotency\IdempotencyStore` alias in services.yaml, exactly as a port
+# repoints `ajajaj.doctrine.id_generator`. Nothing else changes: the listener type-hints the
+# interface, and `IdempotencyStoreUnavailable` is the failure that interface implies rather
+# than a Redis error, so any implementation gets the same published 503.
+#
+# The URL defaults rather than being required, so a developer who has never set it reaches the
+# container beside them instead of an error.
+parameters:
+    ajajaj.api.idempotency.valkey_url_default: 'redis://valkey:6379'
+    ajajaj.api.idempotency.valkey_url: '%env(default:ajajaj.api.idempotency.valkey_url_default:VALKEY_URL)%'

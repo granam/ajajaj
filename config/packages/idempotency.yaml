@@ -1,16 +1,17 @@
-# Both carry a fallback *parameter* rather than being read bare, for the reason
-# pipeline.yaml states about its own switch: an unset variable must never be a fatal. Read
-# bare, `%env(int:AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS)%` throws EnvNotFoundException while
-# the container compiles — and `make init` copies the template only when there is no .env at
-# all, so every checkout predating this feature would fail to boot. In production that is
-# during a deploy.
+# The retention window is the feature's own configuration — what a key means, not where it is
+# kept — so it stays here while the storage that honours it is swappable
+# (config/packages/idempotency_valkey.yaml holds the P0 store's own settings).
 #
-# The retention window is also *published*: docs/write-api.md names it, because a client
-# cannot design a retry policy without knowing how long a key is remembered. Changing it here
-# means changing it there.
+# It carries a fallback *parameter* rather than being read bare, for the reason pipeline.yaml
+# states about its own switch: an unset variable must never be a fatal. Read bare,
+# `%env(int:AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS)%` throws EnvNotFoundException while the
+# container compiles — and `make init` copies the template only when there is no .env at all,
+# so every checkout predating this feature would fail to boot. In production that is during a
+# deploy.
+#
+# It is also *published*: docs/write-api.md names it, because a client cannot design a retry
+# policy without knowing how long a key is remembered. Changing it here means changing it
+# there.
 parameters:
-    ajajaj.api.idempotency.valkey_url_default: 'redis://valkey:6379'
-    ajajaj.api.idempotency.valkey_url: '%env(default:ajajaj.api.idempotency.valkey_url_default:VALKEY_URL)%'
-
     ajajaj.api.idempotency.retention_seconds_default: 86400
     ajajaj.api.idempotency.retention_seconds: '%env(int:default:ajajaj.api.idempotency.retention_seconds_default:AJAJAJ_IDEMPOTENCY_RETENTION_SECONDS)%'
