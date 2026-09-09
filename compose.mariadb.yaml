@@ -53,7 +53,6 @@ services:
         # sequences nor UUIDv7 and a nextras driver that already exists — the one target
         # where both generator seams are genuinely exercised and nothing else is missing.
         image: mariadb:11.4
-        restart: unless-stopped
         # Same trade as the Postgres service: this database is disposable harness state,
         # so durability is given up for speed.
         command: --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --skip-innodb-adaptive-hash-index

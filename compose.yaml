@@ -13,7 +13,6 @@ services:
                 USER_ID: ${USER_ID:-1000}
                 GROUP_ID: ${GROUP_ID:-1000}
                 WITH_XDEBUG: ${WITH_XDEBUG:-1}
-        restart: unless-stopped
         working_dir: /app
         environment:
             # ":80" rather than a hostname: naming one makes Caddy provision a local
@@ -51,7 +50,6 @@ services:
 
     postgres:
         image: postgres:18-alpine
-        restart: unless-stopped
         # Durability is traded away deliberately: this database is disposable dev
         # state, and fsync off makes migrations and fixture loads markedly faster.
         command: postgres -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c max_locks_per_transaction=256 -c max_connections=200
@@ -72,7 +70,6 @@ services:
 
     valkey:
         image: valkey/valkey:8-alpine
-        restart: unless-stopped
         volumes:
             - valkey-data:/data
 
@@ -82,7 +79,6 @@ services:
     # a constraint we would inherit permanently and cannot undo later.
     opensearch:
         image: opensearchproject/opensearch:2.19.1
-        restart: unless-stopped
         environment:
             discovery.type: single-node
             # Security plugin off for local dev only — production terminates TLS at the
@@ -99,7 +95,6 @@ services:
 
     mailpit:
         image: axllent/mailpit:latest
-        restart: unless-stopped
 
 
 volumes:

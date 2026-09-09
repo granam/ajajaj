@@ -10,6 +10,8 @@ services:
         # Written into .env by deploy.sh, so every plain `docker compose ...` on the
         # server resolves it too — logs and ps must work without the deploy variables.
         image: ${AJAJAJ_IMAGE:-ghcr.io/granam/ajajaj:latest}
+        # Restarts on daemon start as well as on failure, which the dev and CI
+        # stacks deliberately do not: here nobody is watching to bring it back.
         restart: unless-stopped
         environment:
             SERVER_NAME: ':80'
