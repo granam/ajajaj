@@ -368,6 +368,12 @@ revalidates gets a full transfer for its trouble.
 
 Disabling is one key (`cache_headers.etag: false`), reversible, and settles nothing.
 
+**Since settled, in [docs/etag-and-conditional-requests.md](etag-and-conditional-requests.md):
+there is no ETag, and the question reopens only when the shared cache and the tag emitter below
+both exist.** The measurement it asked for says compute dominates transfer at every page size
+served, so a validator derived from the answer cannot pay for itself; and the two cheaper
+candidates each need a column no table has. What follows is the argument that sent it there.
+
 **What a useful ETag is, is a genuinely open question, and bundling it here would answer it by
 accident.** As a correctness mechanism the body hash is fine — it cannot disagree with what was
 sent. As an efficiency mechanism it is self-defeating: everything expensive has already happened
@@ -625,7 +631,7 @@ safety net that catches a hook the declarations got wrong.
 | Shared cache stores the anonymous catalogue? | **Yes** — `public, max-age=0, s-maxage=300`, plus `stale-while-revalidate` and `stale-if-error` |
 | Authenticated responses? | **`private, no-store`**, decided by whether the request is authenticated — not by `Vary: Authorization` |
 | `/health`? | **`no-store`**, exempt like it is exempt from version negotiation |
-| ETag? | **Off** (implemented) — hashed from the rendered body, honoured by nothing; what a useful validator is, is decided separately |
+| ETag? | **Off** (implemented), and **none replaces it** — see [etag-and-conditional-requests.md](etag-and-conditional-requests.md): compute dominates transfer, and every cheaper validator needs a column no table has |
 | Where does the cache live? | **The app's own Caddy (Souin)** — the host Caddy is v1 and cannot host it; no second proxy, no new container |
 | Valkey? | **Not for this.** Application-level caching is a different mechanism for a different problem |
 | ESI? | **Out, permanently** — we publish JSON, composition belongs to the storefront |
@@ -649,9 +655,11 @@ safety net that catches a hook the declarations got wrong.
   so the two should be settled against the same real consumer.
 - **The activation register's own caching**, which `docs/determinism-and-activation.md` already
   lists as open and which is a Valkey question, not an HTTP one.
-- **Whether this API should have an `ETag` at all**, and if so what it is derived from and who
-  answers `304`. Decision 3 only stops paying for the one we have; the replacement needs a
-  measurement and the dimension list that decision 5 settles.
+- ~~**Whether this API should have an `ETag` at all**, and if so what it is derived from and who
+  answers `304`.~~ **Answered** in
+  [etag-and-conditional-requests.md](etag-and-conditional-requests.md): none, until the shared
+  cache and the tag emitter exist. It also found that responses are sent uncompressed, which is
+  a 9× larger saving than a validator and is the transfer work worth doing first.
 
 ## What this implies, as separate work
 
@@ -663,9 +671,9 @@ own issue once the shape is settled:
    is a listener, because `AddHeadersProcessor` cannot branch per request.
 2. ~~Turn the ETag **off**.~~ **Done** — `cache_headers.etag: false`. It was hashed from the
    fully rendered body and no conditional request was ever honoured, so it was cost with no
-   benefit. What a useful validator would be derived from — and whether the application or the
-   shared cache answers `304` — is still open, and worth taking after the cache key and the tag
-   emitter exist, since both produce something cheaper to validate against.
+   benefit. **What replaces it is now settled too: nothing**, until 3 and 5 below both exist —
+   [etag-and-conditional-requests.md](etag-and-conditional-requests.md) measured compute against
+   transfer and found no validator this project can build today pays for itself.
 3. Build Caddy with Souin and give it a bounded cache.
 4. Compute the cacheability of a response from the *declared* determinism of its active hooks,
    rather than latching it as they run.

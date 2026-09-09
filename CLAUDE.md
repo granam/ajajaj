@@ -137,6 +137,7 @@ evidence, and the evidence is cited there.
 | Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
 | Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
 | The anonymous catalogue is **shared-cacheable**; the key is resolver dimensions | [docs/http-caching.md](docs/http-caching.md) |
+| No `ETag` until a shared cache can revalidate one; compress before validating | [docs/etag-and-conditional-requests.md](docs/etag-and-conditional-requests.md) |
 
 ## Symfony: LTS only
 
