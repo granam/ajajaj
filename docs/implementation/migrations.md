@@ -22,9 +22,14 @@ locks its *own* bookkeeping table — so on SQL Server or SQLite nothing could a
 migration, whatever the SQL said. Nextras stays the default and the recommendation for
 PostgreSQL and MySQL; it is simply no longer welded to every caller.
 
-**This alone does not make a port cheap.** The migration files are raw PostgreSQL and nothing
-renders them per platform, so a port still hand-writes the whole set — the larger half of the
-work, and a separate concern. What the seam buys is that the *runner* stops being a fork.
+**That alone did not make a port cheap, and the other half is now done too.** The migration
+files were raw PostgreSQL with nothing rendering them per platform, so a port hand-wrote the
+whole set — the larger half of the work. A **structural** migration now declares what it
+changes and the connected platform spells it, so one file serves every engine DBAL supports;
+see [docs/platform-rendered-migrations.md](../platform-rendered-migrations.md). What a port
+still writes is the frozen history — migrations on `main` are immutable — and the **data**
+migrations, which are engine-bound for a reason rendering cannot remove: `uuidv7()`, `now()`
+and `ON CONFLICT` are not spellings of one thing, and a row is not a schema object.
 
 ```bash
 make migrate                   # apply what is pending  (ajajaj:migrations:continue)

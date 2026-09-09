@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Migrations;
+
+use Nextras\Migrations\Entities\File;
+use Nextras\Migrations\IExtensionHandler;
+
+/**
+ * Runs a `.schema.php` migration: includes the file, renders what it declares, applies it.
+ *
+ * Registered as a nextras extension handler beside `sql` and `php`, so a rendered migration is
+ * discovered, ordered, checksummed and recorded exactly as a `.sql` one is — the whole
+ * mechanism is unchanged and only the spelling of the statements is deferred.
+ *
+ * **The checksum is of the file, not of the SQL**, which is what makes this safe across
+ * engines: nextras hashes the file's bytes, so the same migration carries one checksum
+ * wherever it runs. A checksum over the rendered statements would differ per platform and
+ * every port would report its whole history as tampered with.
+ *
+ * A file returns its migration rather than executing anything itself. That keeps the file
+ * declarative and testable — the returned object can be rendered against any platform in a
+ * test without a database — and it is why {@see PhpHandler}'s "return the number of queries"
+ * contract is not reused: a rendered migration does not know its query count until something
+ * renders it.
+ */
+readonly class SchemaMigrationHandler implements IExtensionHandler
+{
+    public function __construct(private SchemaMigrationRenderer $renderer) {}
+
+    public function execute(File $file): int
+    {
+        $migration = $this->load($file->path);
+
+        return $this->renderer->apply($migration);
+    }
+
+    private function load(string $path): SchemaMigration
+    {
+        // No local variables in scope beyond $path: an included file that accidentally read
+        // one would work here and break the moment this method changed, which is the sort of
+        // coupling an include makes invisible.
+        $returned = require $path;
+
+        if (!$returned instanceof SchemaMigration) {
+            throw new Exception\MigrationIsNotSchemaMigration($path, $returned);
+        }
+
+        return $returned;
+    }
+}

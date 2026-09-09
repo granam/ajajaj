@@ -200,11 +200,15 @@ class MigrationRunnerSeamTest extends KernelTestCase
      * elsewhere — and a hardcoded path would then clean a directory nothing writes to while the
      * real one accumulated stray migrations.
      *
+     * It asks *our* configuration rather than the bundle's, which still exists and still
+     * answers: reading the one the runner does not use would keep this passing while cleaning
+     * a directory nothing wrote to.
+     *
      * @return list<string>
      */
     private static function migrationFiles(): array
     {
-        $configuration = self::getContainer()->get('nextras_migrations.configuration');
+        $configuration = self::getContainer()->get('ajajaj.migrations.configuration');
 
         foreach ($configuration->getGroups() as $group) {
             if ($group->name === 'structures') {

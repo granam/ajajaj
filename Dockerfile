@@ -27,9 +27,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	git \
 	&& rm -rf /var/lib/apt/lists/*
 
-# intl, opcache, pdo_pgsql and zip ship inside the PHP source tree (/usr/src/php/ext)
-# and are compiled from it, so they never contact a registry and track whatever PHP the
-# base image carries. A version on them would pin nothing, so none is written.
+# intl, opcache, the two PDO drivers and zip ship inside the PHP source tree
+# (/usr/src/php/ext) and are compiled from it, so they never contact a registry and track
+# whatever PHP the base image carries. A version on them would pin nothing, so none is
+# written.
+#
+# pdo_mysql is here for the engine-seam harness rather than for this application, which
+# targets PostgreSQL and connects through pdo_pgsql. compose.mariadb.yaml points the app at
+# MariaDB so a port can be verified against it (docs/engine-seam-verification.md), and
+# without the driver that harness cannot open a connection at all — the workflow fails on
+# its first database step with "could not find driver", long before reaching anything it
+# means to test. Found by running it, not by reading the compose file.
 #
 # @composer is a phar download, pinned so a rebuild gets the Composer the last one had.
 RUN set -eux; \
@@ -37,6 +45,7 @@ RUN set -eux; \
 		@composer-2.10.2 \
 		intl \
 		opcache \
+		pdo_mysql \
 		pdo_pgsql \
 		zip \
 	;

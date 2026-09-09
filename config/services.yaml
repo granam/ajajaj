@@ -223,8 +223,35 @@ services:
     # someone implements one. Nextras stays the default; a port repoints this one id.
     ajajaj.migrations.runner:
         class: Ajajaj\Migrations\NextrasMigrationRunner
+        arguments:
+            $configuration: '@ajajaj.migrations.configuration'
     Ajajaj\Migrations\MigrationRunner:
         alias: ajajaj.migrations.runner
+
+    # Ours rather than the bundle's, because a rendered migration needs a handler of its own
+    # and nextras builds its handler list inside a deprecated class with no way to add one.
+    # The groups it declares are identical; only the handler set differs.
+    ajajaj.migrations.configuration:
+        class: Ajajaj\Migrations\AjajajMigrationsConfiguration
+        arguments:
+            $directory: '%env(resolve:AJAJAJ_MIGRATIONS_DIR)%'
+            $driver: '@nextras_migrations.driver'
+            $structureDiffGenerator: '@nextras_migrations.structure_diff_generator'
+    Ajajaj\Migrations\AjajajMigrationsConfiguration:
+        alias: ajajaj.migrations.configuration
+
+    # Turns a declared schema change into statements for whichever platform is connected —
+    # the whole point of a rendered migration, and the reason a port stops hand-writing the
+    # structural half of its set. See docs/platform-rendered-migrations.md.
+    ajajaj.migrations.schema_renderer:
+        class: Ajajaj\Migrations\SchemaMigrationRenderer
+    Ajajaj\Migrations\SchemaMigrationRenderer:
+        alias: ajajaj.migrations.schema_renderer
+
+    ajajaj.migrations.schema_migration_handler:
+        class: Ajajaj\Migrations\SchemaMigrationHandler
+    Ajajaj\Migrations\SchemaMigrationHandler:
+        alias: ajajaj.migrations.schema_migration_handler
 
     ajajaj.catalogue.code_sequences.catalogue:
         class: Ajajaj\Catalogue\Code\CatalogueCodeSequences

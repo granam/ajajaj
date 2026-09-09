@@ -14,8 +14,15 @@ declare(strict_types=1);
  * skip between statements — see $space there. A file consisting only of those runs no
  * query, which is exactly the condition SqlHandler::execute() throws on.
  *
- * Deliberately no vendor/autoload.php: this is one regex, and requiring the container to
- * boot would make a check of static files depend on a working database.
+ * A rendered `.schema.php` migration is asked only whether it returns a SchemaMigration,
+ * because the fuller question needs a database and this check must not. Rendering one to
+ * see whether it declares anything requires the schema the database *currently* has — a
+ * migration changing an existing table throws `TableDoesNotExist` against an empty one —
+ * so "declares nothing" is left to the runner, which prints a query count of 0.
+ *
+ * Deliberately no container: the autoloader is required only when a rendered migration is
+ * present, so this stays a check of static files rather than one needing a working
+ * database.
  */
 
 $directory = $argv[1] ?? null;
@@ -32,14 +39,16 @@ $space = "(?:\\s|/\\*.*\\*/|(?:#|-- )[^\\n]*(?:\\n|\\z)|--(?:\\n|\\z))";
 $nothingButSpace = "~\\A{$space}*\\z~s";
 
 $migrations = \glob($directory . '/*/*.sql');
+$rendered = \glob($directory . '/*/*.schema.php');
 
-if ($migrations === false) {
+if ($migrations === false || $rendered === false) {
     \fwrite(\STDERR, \sprintf("Cannot read migrations from %s\n", $directory));
 
     exit(2);
 }
 
 \sort($migrations);
+\sort($rendered);
 
 $empty = [];
 
@@ -54,6 +63,21 @@ foreach ($migrations as $migration) {
 
     if (\preg_match($nothingButSpace, $sql) === 1) {
         $empty[] = $migration;
+    }
+}
+
+if ($rendered !== []) {
+    require __DIR__ . '/../vendor/autoload.php';
+
+    foreach ($rendered as $migration) {
+        // Included rather than parsed, because what has to be true is that the file *returns*
+        // the migration — the one thing a half-written one gets wrong, and PHP hands back `1`
+        // from a bare require, which no amount of reading the source would reveal.
+        $declared = require $migration;
+
+        if (!$declared instanceof Ajajaj\Migrations\SchemaMigration) {
+            $empty[] = $migration;
+        }
     }
 }
 

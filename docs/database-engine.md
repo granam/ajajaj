@@ -44,6 +44,13 @@ portability buys less than it appears to.
 Three things — plus, on an engine the migration runner does not already drive, a fourth. This
 list is the promise.
 
+**The first of them has since shrunk, and the change is
+[platform-rendered-migrations.md](platform-rendered-migrations.md).** A *structural* migration
+now declares what it changes and lets the connected platform spell it, so one file serves every
+engine DBAL supports — proved by applying the same migration to PostgreSQL and MariaDB rather
+than by reading it. What a port still writes for itself is the frozen history and the data
+migrations, for the reasons under that heading below.
+
 **The fourth was found by checking rather than by reading, and it is why the count is not simply
 three.** `Nextras\Migrations` ships exactly two drivers, `MySqlDriver` and `PgSqlDriver`, and the
 bundle resolves `nextras_migrations.driver` against a compile-time map holding only `mysql` and
@@ -60,12 +67,22 @@ stays the default and remains the recommendation for PostgreSQL and MySQL; imple
 `IDriver` is still open to a port that wants to keep nextras' engine, and is now a choice
 rather than the only door.
 
-### 1. Its own migration set
+### 1. Its own migration set — for the frozen history, and the data
 
-Migrations are raw SQL under `migrations/structures/`, containing `UUID`,
-`TIMESTAMP(0) WITHOUT TIME ZONE`, `BOOLEAN` and `NOT DEFERRABLE`. None of that is portable,
-and unlike PHP-based Doctrine migrations there is no per-platform rendering. So a port needs
-its own set rather than a translation of ours.
+**Structural migrations render per platform now**
+([platform-rendered-migrations.md](platform-rendered-migrations.md)), so every new one costs a
+port nothing. Two things still do not travel, and both are decisions rather than gaps.
+
+**The five committed `.sql` migrations stay frozen**, because a migration on `main` is
+immutable — it has already run on every database. They contain `UUID`,
+`TIMESTAMP(0) WITHOUT TIME ZONE`, `BOOLEAN` and `NOT DEFERRABLE`, none of it portable, so a
+port hand-writes an initial set covering that history and gains rendering from there on.
+
+**Data migrations stay raw SQL and stay engine-bound.** `basic-data` inserts the `super-admin`
+role with `uuidv7()`, `now()` and `ON CONFLICT DO NOTHING`: the first is a function MariaDB
+does not have, the third has different semantics under its MySQL spelling, and there is no
+schema object for a row. A port supplies its own `basic-data`, which is a handful of inserts
+rather than a schema.
 
 ```dotenv
 AJAJAJ_MIGRATIONS_DIR='/srv/my-mysql-port/migrations'

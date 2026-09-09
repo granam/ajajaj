@@ -91,6 +91,7 @@ evidence, and the evidence is cited there.
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Version is negotiated on every route; format only where API Platform does not | [content-negotiation.md](docs/implementation/content-negotiation.md) |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | [migrations.md](docs/implementation/migrations.md) |
+| A *structural* migration renders per platform; a *data* migration stays engine-bound | [docs/platform-rendered-migrations.md](docs/platform-rendered-migrations.md) |
 | The migration runner is a **seam**; nextras is the default, not the contract | [docs/database-engine.md](docs/database-engine.md) |
 | Code sequences are **declared and migrated**, never filtered or ignored | [migrations.md](docs/implementation/migrations.md) |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |

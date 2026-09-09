@@ -24,6 +24,11 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product')]
+// `createdAt` is a published sort field, and the default one, so an unindexed listing sorts
+// the whole table on every request. Declared here as well as built by a migration because
+// SchemaTool compares against the mapping: an index the database has and the entity does not
+// is proposed for dropping on the next diff, which fails `make check-missing-migrations`.
+#[ORM\Index(fields: ['createdAt'], name: 'idx_product_created_at')]
 // Validated in PHP before the write, not left to the unique index. A generated code can
 // collide with one a merchant or an import supplied — the sequence behind the generator
 // counts on its own and never inspects this table — and the difference between the two
