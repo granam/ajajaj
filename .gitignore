@@ -13,6 +13,9 @@
 /config/reference.php
 # Console logs and page snapshots the Playwright MCP server drops where it is run.
 /.playwright-mcp/
+# Per-developer Claude Code settings. Only the local override is ignored: a committed
+# .claude/settings.json and .claude/skills/ are shared project config.
+/.claude/settings.local.json
 /vendor/
 /node_modules/
 /public/bundles/

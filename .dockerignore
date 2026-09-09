@@ -30,6 +30,7 @@
 **/.editorconfig
 **/.idea
 **/.vscode
+**/.claude
 **/*.md
 
 **/.phpunit.cache
