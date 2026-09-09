@@ -217,6 +217,15 @@ services:
     Ajajaj\Catalogue\Code\CodeGenerator:
         alias: ajajaj.catalogue.code_generator
 
+    # The migration runner is a seam because `nextras/migrations` ships drivers for `mysql`
+    # and `pgsql` only, and its bundle resolves the driver against a compile-time map holding
+    # just those two — so an engine outside that map cannot apply a migration at all until
+    # someone implements one. Nextras stays the default; a port repoints this one id.
+    ajajaj.migrations.runner:
+        class: Ajajaj\Migrations\NextrasMigrationRunner
+    Ajajaj\Migrations\MigrationRunner:
+        alias: ajajaj.migrations.runner
+
     ajajaj.catalogue.code_sequences.catalogue:
         class: Ajajaj\Catalogue\Code\CatalogueCodeSequences
     Ajajaj\Catalogue\Code\CatalogueCodeSequences:

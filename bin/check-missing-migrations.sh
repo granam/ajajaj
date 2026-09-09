@@ -9,8 +9,8 @@ IFS=$'\n\t'
 
 cd "$(dirname "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)")"
 
-php bin/console --env=test migrations:reset --no-interaction
-generated="$(php bin/console --env=test migrations:create structures 'ci-check' | tail -1)"
+php bin/console --env=test ajajaj:migrations:reset --no-interaction
+generated="$(php bin/console --env=test ajajaj:migrations:create structures 'ci-check' | tail -1)"
 
 # The command prints the path it wrote; keep the file only long enough to read it.
 trap 'rm -f "${generated}"' EXIT

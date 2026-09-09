@@ -48,9 +48,17 @@ list is the promise.
 three.** `Nextras\Migrations` ships exactly two drivers, `MySqlDriver` and `PgSqlDriver`, and the
 bundle resolves `nextras_migrations.driver` against a compile-time map holding only `mysql` and
 `pgsql`. That driver is not about your migrations — it is how the runner creates and locks **its
-own bookkeeping table** — so an engine outside that map needs an `IDriver` implementation before a
-single migration of yours can run. MySQL and MariaDB are inside it and need nothing; SQL Server and
-SQLite are not. See [engine-seam-verification.md](engine-seam-verification.md).
+own bookkeeping table** — so an engine outside that map could not run a single migration of yours.
+MySQL and MariaDB are inside it and need nothing; SQL Server and SQLite are not. See
+[engine-seam-verification.md](engine-seam-verification.md).
+
+**That fourth is now a seam rather than a fork.** It used to mean implementing nextras'
+`IDriver` — its contract, its bookkeeping, its assumptions — because nextras was welded to
+every caller. The runner is now reached through `Ajajaj\Migrations\MigrationRunner`, so an
+engine nextras does not drive supplies *its own runner* and repoints one service id. Nextras
+stays the default and remains the recommendation for PostgreSQL and MySQL; implementing
+`IDriver` is still open to a port that wants to keep nextras' engine, and is now a choice
+rather than the only door.
 
 ### 1. Its own migration set
 
@@ -157,16 +165,31 @@ the codes come from sequences: an engine without them has no orphan sequence for
 The interesting part is not the wiring but the guarantee, above — whatever replaces `nextval`
 has to say what it does about two concurrent creates.
 
-### 4. A migration-runner driver, but only off the beaten map
+### 4. A migration runner, but only off the beaten map
 
 Nothing to do on MySQL or MariaDB: `nextras_migrations.driver: mysql` is already in the map, and the
 port changes that one line as described above.
 
-On SQL Server or SQLite there is no driver to name. A port there implements
-`Nextras\Migrations\IDriver` — `setupConnection`, `emptyDatabase`, the transaction and lock
-methods, and the bookkeeping-table queries — and registers it, or replaces the migration runner
-altogether. Worth knowing before costing such a port: it is a materially larger piece of work than
-the two generators above, which are one method each.
+On SQL Server or SQLite there is no driver to name, and the port picks one of two doors:
+
+```yaml
+# The whole substitution: everything that migrates goes through this id.
+ajajaj.migrations.runner:
+    class: My\Port\SqlServerMigrationRunner
+```
+
+**Implement `Ajajaj\Migrations\MigrationRunner`** — `continue()`, `reset()` and
+`diff()` — and bring whatever tool you like behind it. The three console commands
+(`ajajaj:migrations:continue`, `:reset`, `:create`), `tests/bootstrap.php`, `make migrate` and
+`make check-missing-migrations` all resolve through that id, so none of them is edited.
+
+**Or implement `Nextras\Migrations\IDriver`** — `setupConnection`, `emptyDatabase`, the
+transaction and lock methods, and the bookkeeping-table queries — and keep nextras' engine with
+its bookkeeping table. Narrower, and the better choice when the engine is close to one nextras
+already drives.
+
+Either is materially more work than the two generators above, which are one method each. What
+the seam changes is that it is *your* work rather than a fork of ours.
 
 ## Everything else is already clean, and was checked
 

@@ -24,4 +24,4 @@ $console = \sprintf('php "%s/bin/console" --env=test --quiet', dirname(__DIR__))
 passthru($console . ' doctrine:database:create --if-not-exists');
 // migrations:reset drops the schema and replays every migration onto it, so the two
 // steps Doctrine needed are one command here.
-passthru($console . ' migrations:reset --no-interaction');
+passthru($console . ' ajajaj:migrations:reset --no-interaction');

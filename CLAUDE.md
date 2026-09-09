@@ -122,6 +122,7 @@ evidence, and the evidence is cited there.
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Version is negotiated on every route; format only where API Platform does not | this file, below |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | this file, below |
+| The migration runner is a **seam**; nextras is the default, not the contract | [docs/database-engine.md](docs/database-engine.md) |
 | Code sequences are **declared and migrated**, never filtered or ignored | this file, below |
 | One `User` holds credentials; `AdminUser` and `Customer` are separate profiles | [docs/auth.md](docs/auth.md) |
 | Permissions are **code**, roles are **data**; an endpoint never names a role | [docs/auth.md](docs/auth.md) |
@@ -168,8 +169,24 @@ again. Verified on 7.4.16, not assumed.
 `dummy-data/` is unused. The same stack as other projects the author works on, so the workflow
 transfers.
 
+**Everything that migrates goes through `Ajajaj\Migrations\MigrationRunner`, and nextras is
+one implementation of it.** The commands are ours — `ajajaj:migrations:continue`, `:reset`,
+`:create` — so `tests/bootstrap.php`, the Makefile and `bin/check-missing-migrations.sh` all
+resolve through `ajajaj.migrations.runner`, and a port repoints that one id.
+
+The reason is narrower than "abstraction is good": nextras ships drivers for `mysql` and
+`pgsql` only, and its bundle resolves the driver against a **compile-time map** holding just
+those two. That driver is not about anyone's migrations — it is how the runner creates and
+locks its *own* bookkeeping table — so on SQL Server or SQLite nothing could apply a single
+migration, whatever the SQL said. Nextras stays the default and the recommendation for
+PostgreSQL and MySQL; it is simply no longer welded to every caller.
+
+**This alone does not make a port cheap.** The migration files are raw PostgreSQL and nothing
+renders them per platform, so a port still hand-writes the whole set — the larger half of the
+work, and a separate concern. What the seam buys is that the *runner* stops being a fork.
+
 ```bash
-make migrate                   # apply what is pending          (migrations:continue)
+make migrate                   # apply what is pending  (ajajaj:migrations:continue)
 make migrations-diff           # write a migration for entity changes, then rename it
 make check-missing-migrations   # fail if an entity change has no migration
 ```
@@ -257,7 +274,7 @@ long comment headers, so a size or line-count check would be wrong in both direc
 `bin/list-empty-migrations.php` therefore reuses the `$space` pattern from Nextras'
 `BaseDriver::loadFile()` verbatim rather than inventing a second definition, and a file consisting
 only of that runs no query. Verified against the runner: a comment-only migration is flagged by this
-check *and* rejected by `migrations:reset`, and the comment-headed real migration in
+check *and* rejected by `ajajaj:migrations:reset`, and the comment-headed real migration in
 `migrations/structures/` passes both.
 
 It reads files and nothing else — no database, no container — which is why it is a separate target
@@ -287,7 +304,7 @@ surrounding transaction rolls back. MySQL has neither, so a port there gives up 
 which is a decision for whoever makes it, not one to pre-emptively take on their behalf.
 
 **The migration set moves by env var; its driver moves by config.** `AJAJAJ_MIGRATIONS_DIR`
-replaces the whole set — verified, `migrations:reset` then runs only what it finds there — but
+replaces the whole set — verified, `ajajaj:migrations:reset` then runs only what it finds there — but
 `nextras_migrations.driver` must stay a literal, because the bundle resolves it against a
 compile-time map of driver classes and an env-var placeholder fails container compilation
 outright. The two must move together, or the runner builds its own bookkeeping table in the
@@ -1219,7 +1236,7 @@ a client, a test or a `vary` header changing.
 **The first administrator is `ajajaj:admin:create`; the `super-admin` role is a `basic-data`
 migration.** That split is the code/data line applied to bootstrapping: a role is data every
 environment needs identically, a credential is a secret that must not live in a file. A
-migration would bake one password hash into a history `migrations:reset` replays on every
+migration would bake one password hash into a history `ajajaj:migrations:reset` replays on every
 developer machine and every CI run, and cannot prompt for a better one; a fixture cannot do it
 at all, since `DoctrineFixturesBundle` is registered for dev and test only. It fails closed — a
 fresh production database serves 401 on every write until someone runs the command.
@@ -1635,7 +1652,7 @@ DoctrineTestBundle**, with fixtures loaded through a console command.
 transaction and rolls it back, so each test still sees a clean database without paying for a rebuild.
 Bootstrap runs **migrations**, not `schema:create` — a migration that only works against a freshly
 generated schema is one that fails on deploy, and running them here is what catches that.
-`migrations:reset` drops the schema and replays every migration onto it, so that is one command
+`ajajaj:migrations:reset` drops the schema and replays every migration onto it, so that is one command
 rather than the drop-then-migrate pair Doctrine needed.
 
 Fixtures live in `src/<Module>/DataFixtures/` and load via plain `doctrine:fixtures:load`.

@@ -128,7 +128,7 @@ jobs:
             # says which assertion failed — the point of the exercise is which seam gave
             # way, not a red tick.
             - name: Migrations apply from nothing
-              run: ./bin/sf --env=test doctrine:database:create --if-not-exists && ./bin/sf --env=test migrations:reset --no-interaction
+              run: ./bin/sf --env=test doctrine:database:create --if-not-exists && ./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 
             - name: Mapping matches the schema
               run: ./bin/sf --env=test doctrine:schema:validate
@@ -155,7 +155,7 @@ jobs:
               run: ./bin/php vendor/bin/phpunit
 
             # Last, and that ordering is load-bearing rather than cosmetic. tests/bootstrap.php
-            # runs `migrations:reset` on every PHPUnit invocation, which drops the schema and
+            # runs `ajajaj:migrations:reset` on every PHPUnit invocation, which drops the schema and
             # replays it — so fixtures loaded before the test steps are destroyed by them, and
             # the step would assert nothing beyond "the command exited 0". Running it after the
             # last PHPUnit invocation is what makes the loaded rows survive to be the result.

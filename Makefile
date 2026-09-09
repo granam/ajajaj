@@ -111,7 +111,7 @@ ci: clean-cache build init-test test static check-missing-migrations check-empty
 # where the error is harder to read.
 init-test:
 	./bin/sf --env=test doctrine:database:create --if-not-exists
-	./bin/sf --env=test migrations:reset --no-interaction
+	./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 	./bin/sf --env=test doctrine:fixtures:load --no-interaction
 
 # Warms the production container last. It is the one environment nothing else exercises,
@@ -124,7 +124,7 @@ prod-cache:
 	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup'
 
 migrate:
-	./bin/sf migrations:continue
+	./bin/sf ajajaj:migrations:continue
 
 # Writes a migration holding the difference between the entities and a fully-migrated
 # database, then deletes it again when that difference is empty — an empty file is the
@@ -134,8 +134,8 @@ migrate:
 # database that is behind the migrations would describe the gap between the entities and
 # whatever state the dev database happens to be in.
 migrations-diff:
-	./bin/sf --env=test migrations:reset --no-interaction
-	./bin/sf --env=test migrations:create structures rename-me
+	./bin/sf --env=test ajajaj:migrations:reset --no-interaction
+	./bin/sf --env=test ajajaj:migrations:create structures rename-me
 	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -exec echo 'No entity changes; removing empty {}' \;
 	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -delete
 
