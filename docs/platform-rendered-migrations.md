@@ -74,30 +74,28 @@ upserts per platform, which is a second ORM, for six rows.
 
 The most useful thing verification produced, and the reason the scope has a third clause.
 
-`MariaDBPlatform::supportsSequences()` is `false`, and rendering a `Schema` that contains one
-throws:
-
-```
-Doctrine\DBAL\Platforms\Exception\NotSupported:
-Operation "AbstractPlatform::getCreateSequenceSQL" is not supported by platform.
-```
-
-That is not a spelling this design can paper over. `product_code_seq` exists because
+`MariaDBPlatform::supportsSequences()` is `false`. `product_code_seq` exists because
 `SequenceCodeGenerator` draws codes from it, relying on `nextval` never returning a value twice
 *even when the surrounding transaction rolls back* — the guarantee
-[database-engine.md](database-engine.md) already says a port cannot inherit.
+[database-engine.md](database-engine.md) already says a port cannot inherit. That is not a
+spelling this design can paper over.
 
-So the rule is: **a rendered migration declares the schema objects the platform supports, and a
-port that replaces a generator drops the declaration behind it.** Concretely, a sequence enters
-the rendered schema only when the platform supports one, and a port on MariaDB supplies a
-`CodeGenerator` that needs no sequence and therefore has none to declare. Nothing here weakens
-the guarantee: it makes the *absence* of the guarantee explicit at render time, where today it
-would be a `CREATE SEQUENCE` statement that simply fails on apply.
+**DBAL does not protect you here, and assuming it does is the trap.** It looks as though the
+library refuses an object the platform lacks, and from `Schema::toSql()` it does — `NotSupported`,
+naming `getCreateSequenceSQL`. But the renderer calls `AbstractPlatform::getAlterSchemaSQL()`,
+which wraps every sequence branch in `if ($this->supportsSequences())` and therefore **omits the
+object in silence**. Measured on `MariaDBPlatform`: zero statements where `toSql()` throws.
 
-The throw is worth keeping rather than catching. A schema that silently dropped an unsupported
-object would produce a database missing something the mapping expects, and
-`doctrine:schema:validate` would then fail on every port — which is the exact failure the code
-sequences were declared to remove.
+A silent omission is the worst outcome available. The migration is recorded as executed, the
+database is missing something the mapping expects, and `doctrine:schema:validate` then fails on
+every port — the exact failure declaring the code sequences removed.
+
+So the refusal is ours: `PlatformSchema::createSequence()` throws `SequencesNotSupported` on a
+platform that has none, turning the silent omission into a named failure at the moment the
+migration declares it. The rule that follows is **a rendered migration declares the schema
+objects the platform supports, and a port that replaces a generator drops the declaration behind
+it** — a migration serving both engines asks `supportsSequences()` first, and a port on MariaDB
+supplies a `CodeGenerator` needing no sequence and so has none to declare.
 
 ## Writing one: declare conditionally
 
@@ -156,9 +154,40 @@ SQL does not exist until apply time. Both guards keep working, and the re-scopin
   behind it — and still validates only the engine it runs against. Rendering does not let it
   speak for another engine, and claiming otherwise would be the most dangerous thing this
   document could say.
-- **`check-empty-migrations` extends to rendered migrations**, which are empty when they declare
-  no schema change. Its reason is unchanged: nextras records an empty migration as executed and
-  then skips it forever, so it must fail on the pull request rather than the deploy.
+- **`check-empty-migrations` extends to rendered migrations**, but asks a narrower question:
+  whether the file returns a `SchemaMigration` at all. The fuller "declares no schema change"
+  needs the schema the database currently has, which that check deliberately does not have — and
+  at runtime it is indistinguishable from a guard that is simply satisfied, so nothing refuses it
+  there either. What is caught is the mistake actually made: a file committed before it was
+  filled in, which returns `1` from a bare `require`.
+
+## What is left open, deliberately
+
+Two gaps found in review. Both are real, both are recorded rather than quietly fixed, because
+each is a decision rather than an oversight.
+
+**`make migrations-diff` still writes `.sql`, so the rendered form is opt-in by hand.**
+`StructureDiffGenerator::getExtension()` returns `'sql'`, the Makefile globs `*-rename-me.sql`,
+and `check-missing-migrations` tells the author to rename the generated file and commit it. A
+developer adding an entity column therefore follows that instruction and commits exactly the
+frozen-PostgreSQL file this change set out to stop producing.
+
+Left as it is because generating the rendered form means generating *code* — a `Schema`
+mutation reconstructed from a `SchemaDiff` — and a generator emitting PHP that must then be
+hand-edited is a different piece of work from the mechanism itself. The mechanism has to exist
+before it can be worth generating into. Until then a rendered migration is written by hand,
+which for a schema change is a few lines.
+
+**A port does not yet inherit these migrations.** `AJAJAJ_MIGRATIONS_DIR` replaces the whole
+set rather than adding to it, so the MariaDB harness pointed at `/app/var/port/migrations` never
+sees `migrations/structures/*.schema.php`. What this change delivers is that a rendered
+migration *can* serve both engines; what it does not deliver is a mechanism by which a port
+receives ours. Inheriting would need the rendered files kept as a group the port composes with,
+which changes what "replaces ours rather than adding a group beside it" means and belongs with
+whoever writes the first real port.
+
+So the honest claim, and the one made everywhere else in this change: a *new structural
+migration is portable*, where before it was PostgreSQL. Not that a port is now free.
 
 ## Out of scope
 

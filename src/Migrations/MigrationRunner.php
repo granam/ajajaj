@@ -18,10 +18,10 @@ namespace Ajajaj\Migrations;
  * default and the recommendation, and a port supplies its own implementation and repoints
  * `ajajaj.migrations.runner`.
  *
- * A port hand-writes far less of its migration set than it used to: a structural migration
- * declares what it changes and the connected platform spells it ({@see SchemaMigration}), so
- * one file serves every engine DBAL supports. What is left is the frozen `.sql` history,
- * which is immutable, and the data migrations, which are engine-bound by nature.
+ * A structural migration is now portable rather than PostgreSQL: it declares what it changes
+ * and the connected platform spells it ({@see SchemaMigration}), so one file serves every
+ * engine DBAL supports. Not portable: the frozen `.sql` history, which is immutable, and the
+ * data migrations, which are engine-bound by nature.
  */
 interface MigrationRunner
 {

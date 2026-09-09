@@ -10,6 +10,7 @@ parameters:
     level: 9
     paths:
         - bin
+        - migrations
         - src
         - tests
 

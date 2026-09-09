@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Migrations;
 
+use Ajajaj\Migrations\Exception\SequencesNotSupported;
 use Ajajaj\Migrations\PlatformSchema;
 use Ajajaj\Migrations\SchemaMigration;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -119,29 +120,104 @@ class SchemaMigrationRenderingTest extends TestCase
     }
 
     /**
-     * A sequence is not a dialect difference, and this is the boundary of what rendering can
-     * do. `MariaDBPlatform` has none, so a migration declaring one unconditionally could never
-     * apply there — and the throw is what surfaces that at render time rather than as a failed
-     * statement halfway through a deploy.
+     * DBAL drops an unsupported object **silently** on the path the renderer actually takes,
+     * which is the opposite of what its API suggests and the reason PlatformSchema refuses.
      *
-     * Kept rather than caught deliberately: a schema that silently dropped the object would
-     * build a database the mapping expects more of, and `doctrine:schema:validate` would then
-     * fail on every port — the exact noise declaring the code sequences removed.
+     * `Schema::toSql()` throws `NotSupported`; `AbstractPlatform::getAlterSchemaSQL()` wraps
+     * every sequence branch in `if supportsSequences()` and returns nothing. An earlier version
+     * of this test asserted the throwing method — which the renderer never calls — so it passed
+     * while production did the opposite. Pinning the *quiet* behaviour is what stops that
+     * happening again, and it is why the guard below cannot be left to the library.
      */
     #[Test]
-    public function a_platform_without_sequences_refuses_to_render_one(): void
+    public function dbal_drops_an_unsupported_object_without_a_word(): void
     {
-        $schema = new Schema();
-        $schema->createTable('product')->addColumn('id', Types::GUID);
+        $before = new Schema();
+        $before->createTable('product')->addColumn('id', Types::GUID);
+
+        $after = clone $before;
+        $after->createSequence('product_code_seq');
+
+        foreach ([[new PostgreSQLPlatform(), 1], [new MariaDBPlatform(), 0]] as [$platform, $expected]) {
+            $difference = new Comparator($platform)->compareSchemas($before, $after);
+
+            self::assertCount(
+                $expected,
+                $platform->getAlterSchemaSQL($difference),
+                $platform::class . ' renders the sequence, or drops it in silence.',
+            );
+        }
+    }
+
+    /**
+     * So the schema a migration is handed refuses it instead, turning a silent omission into a
+     * named failure at the moment the migration declares it.
+     *
+     * Without this, a migration declaring a sequence on MariaDB renders zero statements, the
+     * runner records it as executed, and the database is left missing an object the mapping
+     * expects — with `doctrine:schema:validate` failing on every port afterwards.
+     */
+    #[Test]
+    public function declaring_a_sequence_where_the_platform_has_none_is_refused(): void
+    {
+        $schema = new PlatformSchema(new Schema(), new MariaDBPlatform());
+
+        $this->expectException(SequencesNotSupported::class);
         $schema->createSequence('product_code_seq');
+    }
 
-        self::assertNotEmpty(
-            $schema->toSql(new PostgreSQLPlatform()),
-            'PostgreSQL has sequences, so this renders.',
-        );
+    /**
+     * Dropping one is guarded the same way, because `getAlterSchemaSQL()` puts created, altered
+     * and dropped sequences inside a single `if supportsSequences()` — an unguarded drop is
+     * omitted just as quietly, leaving the object in place and the migration recorded as done.
+     */
+    #[Test]
+    public function dropping_a_sequence_where_the_platform_has_none_is_refused(): void
+    {
+        $schema = new PlatformSchema(new Schema(), new MariaDBPlatform());
 
-        $this->expectException(\Doctrine\DBAL\Platforms\Exception\NotSupported::class);
-        $schema->toSql(new MariaDBPlatform());
+        $this->expectException(SequencesNotSupported::class);
+        $schema->dropSequence('product_code_seq');
+    }
+
+    /**
+     * An empty render is not an error, and this pins the reason — it is a regression test for a
+     * fix that broke the very case the design mandates.
+     *
+     * Refusing zero statements looks right: it is what `SqlHandler` does for an empty file, and
+     * it stops a migration being recorded as executed having done nothing. But a rendered
+     * migration produces none whenever its guard is satisfied, which is the normal case on the
+     * database a port migrates first — so the refusal aborted correct migrations. The two are
+     * indistinguishable at runtime: both leave the schema untouched, as this asserts, so no
+     * check at that point can separate them.
+     */
+    #[Test]
+    public function a_satisfied_guard_and_an_empty_migration_cannot_be_told_apart(): void
+    {
+        $platform = new PostgreSQLPlatform();
+
+        $declaresNothing = new class implements SchemaMigration {
+            public function changeSchema(PlatformSchema $schema): void {}
+        };
+
+        $guardSatisfied = require \dirname(__DIR__, 2)
+            . '/migrations/structures/2026-09-09-161500-product-created-at-index.schema.php';
+
+        foreach ([$declaresNothing, $guardSatisfied] as $migration) {
+            $before = new Schema();
+            $product = $before->createTable('product');
+            $product->addColumn('id', Types::GUID);
+            $product->addColumn('created_at', Types::DATETIME_IMMUTABLE);
+            $product->addIndex(['created_at'], 'idx_product_created_at');
+
+            $after = clone $before;
+            $migration->changeSchema(new PlatformSchema($after, $platform));
+
+            self::assertEquals($before, $after, 'Neither touches the schema, so neither can be refused.');
+            self::assertSame([], $platform->getAlterSchemaSQL(
+                new Comparator($platform)->compareSchemas($before, $after),
+            ));
+        }
     }
 
     /**

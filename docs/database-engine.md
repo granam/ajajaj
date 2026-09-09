@@ -70,8 +70,10 @@ rather than the only door.
 ### 1. Its own migration set — for the frozen history, and the data
 
 **Structural migrations render per platform now**
-([platform-rendered-migrations.md](platform-rendered-migrations.md)), so every new one costs a
-port nothing. Two things still do not travel, and both are decisions rather than gaps.
+([platform-rendered-migrations.md](platform-rendered-migrations.md)), so a new one is portable
+rather than PostgreSQL — though a port pointing `AJAJAJ_MIGRATIONS_DIR` elsewhere still
+replaces the whole set rather than receiving ours, which that document records as open. Two
+things do not travel at all, and both are decisions rather than gaps.
 
 **The five committed `.sql` migrations stay frozen**, because a migration on `main` is
 immutable — it has already run on every database. They contain `UUID`,

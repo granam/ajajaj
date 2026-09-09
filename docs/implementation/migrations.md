@@ -29,7 +29,9 @@ changes and the connected platform spells it, so one file serves every engine DB
 see [docs/platform-rendered-migrations.md](../platform-rendered-migrations.md). What a port
 still writes is the frozen history — migrations on `main` are immutable — and the **data**
 migrations, which are engine-bound for a reason rendering cannot remove: `uuidv7()`, `now()`
-and `ON CONFLICT` are not spellings of one thing, and a row is not a schema object.
+and `ON CONFLICT` are not spellings of one thing, and a row is not a schema object. The claim
+is that a new structural migration is *portable*, not that a port inherits ours: pointing
+`AJAJAJ_MIGRATIONS_DIR` elsewhere still replaces the whole set.
 
 ```bash
 make migrate                   # apply what is pending  (ajajaj:migrations:continue)

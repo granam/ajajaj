@@ -15,10 +15,16 @@ declare(strict_types=1);
  * query, which is exactly the condition SqlHandler::execute() throws on.
  *
  * A rendered `.schema.php` migration is asked only whether it returns a SchemaMigration,
- * because the fuller question needs a database and this check must not. Rendering one to
- * see whether it declares anything requires the schema the database *currently* has — a
- * migration changing an existing table throws `TableDoesNotExist` against an empty one —
- * so "declares nothing" is left to the runner, which prints a query count of 0.
+ * because the fuller question needs a database and this check must not: rendering one to see
+ * whether it declares anything requires the schema the database *currently* has, and a
+ * migration changing an existing table throws `TableDoesNotExist` against an empty one.
+ *
+ * That half is genuinely not covered anywhere, and it is worth saying so rather than implying
+ * otherwise: at runtime a migration declaring nothing and one whose guard is already satisfied
+ * both render zero statements and both leave the schema untouched, so nothing can separate
+ * them there either. Refusing an empty render would abort correct migrations — the satisfied
+ * guard is the normal case on the database a port migrates first. What is caught here is the
+ * mistake actually made: a file committed before it was filled in.
  *
  * Deliberately no container: the autoloader is required only when a rendered migration is
  * present, so this stays a check of static files rather than one needing a working

@@ -21,9 +21,9 @@ use Nextras\Migrations\IExtensionHandler;
  *
  * A file returns its migration rather than executing anything itself. That keeps the file
  * declarative and testable — the returned object can be rendered against any platform in a
- * test without a database — and it is why {@see PhpHandler}'s "return the number of queries"
- * contract is not reused: a rendered migration does not know its query count until something
- * renders it.
+ * test without a database — and it is why the "return the number of queries" contract of
+ * {@see \Nextras\Migrations\Extensions\PhpHandler} is not reused: a rendered migration does
+ * not know its query count until something renders it.
  */
 readonly class SchemaMigrationHandler implements IExtensionHandler
 {
@@ -33,7 +33,14 @@ readonly class SchemaMigrationHandler implements IExtensionHandler
     {
         $migration = $this->load($file->path);
 
-        return $this->renderer->apply($migration);
+        // Zero statements is allowed, unlike SqlHandler's empty file, and the asymmetry is the
+        // point: a rendered migration produces none whenever its guard is already satisfied —
+        // the index present, the sequence belonging to an engine that has none — which is the
+        // normal case on the database a port migrates first. That is indistinguishable at
+        // runtime from a migration that declared nothing at all, since both leave the schema
+        // untouched, so refusing here would abort correct migrations to catch a mistake
+        // bin/check-empty-migrations.sh already catches before it is committed.
+        return $this->renderer->execute($this->renderer->render($migration));
     }
 
     private function load(string $path): SchemaMigration

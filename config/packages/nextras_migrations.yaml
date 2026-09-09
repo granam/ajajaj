@@ -3,12 +3,12 @@ nextras_migrations:
     #
     # The committed `.sql` files are raw PostgreSQL — UUID, TIMESTAMP(0) WITHOUT TIME ZONE,
     # NOT DEFERRABLE — and stay that way, because a migration on main is immutable. A
-    # `.schema.php` migration renders per platform instead, so a port inherits every new
-    # structural one rather than hand-writing it; see docs/platform-rendered-migrations.md.
+    # `.schema.php` migration renders per platform instead, so a structural migration is
+    # portable where it used to be PostgreSQL; see docs/platform-rendered-migrations.md.
     #
-    # A port pointing this elsewhere replaces ours rather than adding a group beside it.
-    # The two schemas are not compatible, so running both would build a database neither
-    # set describes.
+    # A port pointing this elsewhere replaces ours rather than adding a group beside it, so it
+    # does not *receive* our rendered migrations either — that document records the gap. The
+    # two schemas are not compatible, so running both would build a database neither describes.
     #
     # This value is read by our own configuration (ajajaj.migrations.configuration), not by
     # the bundle's, which the runner no longer uses — a rendered migration needs a handler

@@ -64,15 +64,22 @@ readonly class AjajajMigrationsConfiguration implements IConfiguration
      * than an omission.
      *
      * The Finder matches an extension by suffix and throws when two match one file, so
-     * `…-init.schema.php` is refused as ambiguous while both are registered — in either
-     * order, verified rather than assumed, so this cannot be resolved by listing one first.
-     * The alternatives were an extension plain `php` cannot match, which means a file full of
-     * PHP that PHPStan, ECS and Rector no longer see, or dropping the handler nothing uses.
+     * `…-init.schema.php` is refused as ambiguous while both are registered — in either order,
+     * verified rather than assumed, so this cannot be resolved by listing one first. The
+     * alternatives were an extension plain `php` cannot match, or dropping the handler nothing
+     * uses.
      *
      * Nothing uses it: there is no `.php` migration in the set, and a *data* migration is
      * `.sql` by this design's own scope rule (docs/platform-rendered-migrations.md), since
      * rows are what a rendered migration deliberately cannot express. A shop that wants
      * arbitrary PHP in a migration registers the handler back under an extension of its own.
+     *
+     * Keeping the `.php` suffix is what lets PHPStan analyse a rendered migration, which
+     * `migrations` in `phpstan.dist.neon` now asks it to do — worth more here than elsewhere,
+     * since these files carry the conditionals that decide whether a migration applies.
+     *
+     * The trap this leaves: any file named `*.php` under a migrations directory now fails
+     * *every* run with "No extension matched", rather than only its own.
      *
      * @return array<string, IExtensionHandler>
      */
