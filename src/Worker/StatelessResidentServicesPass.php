@@ -78,7 +78,15 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
 
         $class = $definition->getClass();
 
-        if ($class === null || !\str_starts_with($class, 'Ajajaj\\') || !\class_exists($class)) {
+        if ($class === null || !\str_starts_with($class, 'Ajajaj\\')) {
+            return null;
+        }
+
+        // Tolerates a class whose parent is not installed (a fixture without the dev packages),
+        // which loading directly, as class_exists() does, turns into a fatal error.
+        $reflection = $container->getReflectionClass($class, false);
+
+        if ($reflection === null) {
             return null;
         }
 
@@ -90,8 +98,6 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
         if (!$this->isReachable($container, $serviceId)) {
             return null;
         }
-
-        $reflection = new \ReflectionClass($class);
 
         if ($reflection->isReadOnly() || $reflection->implementsInterface(ResetInterface::class)) {
             return null;

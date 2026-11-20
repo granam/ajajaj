@@ -237,6 +237,72 @@ final class StatelessResidentServicesPassTest extends TestCase
         $this->expectNotToPerformAssertions();
     }
 
+    /**
+     * The production image installs without dev packages, so a class whose parent lives in
+     * one cannot even be loaded there. Doctrine's `Fixture` is the real case: autowiring
+     * still registers every fixture, and loading it from this pass failed the image build.
+     */
+    #[Test]
+    public function it_ignores_a_class_whose_parent_is_not_installed(): void
+    {
+        $this->withClassWhoseParentIsMissing(function (string $class): void {
+            $this->process($this->containerWith($class));
+        });
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_goes_on_checking_the_other_services_past_a_class_it_cannot_load(): void
+    {
+        $this->withClassWhoseParentIsMissing(function (string $class): void {
+            $container = new ContainerBuilder();
+            $container->register('ajajaj.test.orphan', $class)->setPublic(true);
+            $container->register('ajajaj.test.subject', StatefulSubject::class)->setPublic(true);
+
+            try {
+                $this->process($container);
+                self::fail('Expected the pass to refuse the stateful service.');
+            } catch (StatefulResidentService $refusal) {
+                self::assertStringContainsString('ajajaj.test.subject', $refusal->getMessage());
+                self::assertStringNotContainsString('ajajaj.test.orphan', $refusal->getMessage());
+            }
+        });
+    }
+
+    /**
+     * The class exists only for the duration of the callback, through an autoloader that
+     * reads a throwaway file. A checked-in class extending something absent would be
+     * reported by every analyser that scans `tests/`.
+     *
+     * @param callable(string): void $run
+     */
+    private function withClassWhoseParentIsMissing(callable $run): void
+    {
+        $shortName = 'OrphanedFromItsParent' . \bin2hex(\random_bytes(4));
+        $class = 'Ajajaj\\Tests\\Worker\\' . $shortName;
+        $file = \sys_get_temp_dir() . '/' . $shortName . '.php';
+        $source = '<?php namespace Ajajaj\\Tests\\Worker; class ' . $shortName . ' extends NoSuchParentAnywhere {}';
+
+        if (\file_put_contents($file, $source) === false) {
+            throw new \RuntimeException(\sprintf('Cannot write %s for the test class.', $file));
+        }
+
+        $loader = static function (string $name) use ($class, $file): void {
+            if ($name === $class) {
+                require $file;
+            }
+        };
+        \spl_autoload_register($loader);
+
+        try {
+            $run($class);
+        } finally {
+            \spl_autoload_unregister($loader);
+            \unlink($file);
+        }
+    }
+
     #[Test]
     public function it_names_every_offender_rather_than_only_the_first(): void
     {
