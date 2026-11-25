@@ -404,7 +404,8 @@ submission from a genuine one while reading logs.
 ## Auth: these endpoints now require a permission
 
 **Closed.** Both write endpoints require `catalogue.product:write`; the reads stayed public.
-The model is `docs/auth.md` and what enforces it is described in `CLAUDE.md` under
+The model is `docs/auth.md` and what enforces it is described in
+[implementation/authorization.md](implementation/authorization.md) under
 "Authorization: an endpoint names a permission, and the answer is a row".
 
 This section previously recorded the gap — the endpoints shipped open, which was correct while

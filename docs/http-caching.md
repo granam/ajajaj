@@ -482,8 +482,8 @@ reduces to using it.** It was written after this document and settles what the p
 were reaching for: `PipelineCacheKey::forContext()` folds in the locale, the currency, the
 viewer and the whole of `Criteria` — limit, cursor, count mode, filters, resolved filters and
 sorting — computed at Build, where the criteria are final and nothing has been queried yet.
-`CLAUDE.md` carries its rationale under *The pipeline knows who is asking, and the cache key
-says so*.
+[implementation/pipeline-cache-key.md](implementation/pipeline-cache-key.md) carries its
+rationale under *The pipeline knows who is asking, and the cache key says so*.
 
 So the instruction for whoever ships decision 2 is narrow: **derive the shared cache's key from
 `PipelineCacheKey`, and do not assemble a second one from coordinates.** An HTTP key built from

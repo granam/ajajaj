@@ -1,0 +1,128 @@
+# Errors
+
+Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these rules.
+**Read this before changing an exception that reaches a client, or the problem schema.**
+
+## Errors: RFC 9457, a problem plus its `metadata`
+
+Every error is a problem details body. Four standard members, plus **`metadata`** carrying
+whatever that problem type publishes:
+
+```json
+{
+  "type": "/errors/unknown-sort-field",
+  "title": "Unknown sort field",
+  "status": 400,
+  "detail": "Cannot sort products by \"price\". Available: code, createdAt.",
+  "metadata": {
+    "given": { "parameter": "sort", "value": "price" },
+    "expected": { "allowed": ["code", "createdAt"] }
+  }
+}
+```
+
+**`metadata` names its two halves.** `given` is where the offending input came from and what
+it was; `expected` is what would have been accepted. Flat, a reader had to know each member
+name to know its role — `parameter`, `value`, `allowed` and `minimum` sat side by side saying
+nothing about which described the request and which the rule. The location key inside `given`
+names its *kind* — `parameter`, `header`, or `pointer` for a request body field — so a
+client can tell a query parameter from a body field without guessing, which is the same
+distinction the research found every vendor blurs. Data that is neither input nor rule — a
+product's `code`, which identifies what was looked for rather than a value that failed —
+stays outside both halves.
+
+**`type` is the contract; `detail` is prose.** A client branches on the type URI and never
+string-matches the message, which is free to be reworded. Exceptions describe themselves by
+implementing `ProvidesApiProblem` — not a central mapping table, which goes stale the first
+time someone adds an exception and forgets the entry.
+
+**Domain data goes in `metadata`, never at the top level.** RFC 9457's own examples put
+extensions beside `status` (`balance`, `accounts`), and we deliberately do not: a product's
+`code` sitting next to an HTTP `status` reads as a response code. Nesting also makes
+collision with a standard member impossible by construction.
+
+**Qualify an ambiguous name by nesting an object, not by decorating the name.** A bare `code`
+is ambiguous, so it becomes `product: { code: "9999" }` — not `productCode`, and not
+`product.code` as a flat key. Three reasons, in order of weight: a real object gives a path
+that works in every client (`metadata.product.code`), while a dotted key is
+bracket-access-only forever and *looks* like a nesting that is not there; `metadata` already
+contains genuine objects (`given`, `expected`), so a punctuated key sits among them saying
+the same thing in a different language; and RFC 9457 §4 asks extension names to comprise only
+ALPHA, DIGIT and `_`, *"so that it can be serialized in formats other than JSON"* — a dot is
+outside that set, and the reason it gives applies wherever the name lives; the published
+schema carries that rule as `propertyNames`. A prefix (`productCode`) is merely the weakest
+of the three: correct, but it spells out a relationship the structure could express.
+
+**`errors` carries several distinct failures, and nothing else.** RFC 9457 defines it as
+*"an array that describes the details of each validation error"*, so it appears only when a
+request genuinely failed in more than one place — `?limit=5000&count=maybe` reports both.
+Each member is a **whole problem**: its own `type`, `title`, `status`, `detail` and
+`metadata`, read exactly as a single-error body is read, with no reduced variant to learn.
+
+This is why `expected` never needs a multi-parameter form, and the answer to the obvious
+alternative — keying `given`/`expected` by parameter name inside one problem. That shape
+fails three ways: it makes the client join two maps to learn one fact; it has nowhere to put
+a failure with no parameter (a header, a body pointer); and decisively, the envelope's `type`
+identifies *the* problem, so two parameters failing for different reasons could only ever be
+named by one of them. Plurality belongs one level up, where the RFC already put it.
+
+**A single failure is never wrapped.** One problem stays one problem, or every client unwraps
+a one-element array forever for the common case. The multi-failure envelope's own type is
+deliberately generic — `invalid-request`, meaning "read `errors`" — and its `metadata` is
+empty, since duplicating any member's circumstances there would invite branching on the
+envelope and missing the rest.
+
+A location is named through `ProblemMetadata`'s factories (`forParameter()`, `forHeader()`,
+`forPointer()`), so a producer cannot invent a second spelling of the same location kind. The
+constructor is for what they cannot express, such as `extra`.
+
+**Core documents the vocabulary; a module documents its own problem types.** `ProblemSchema`
+describes the envelope and `given`/`expected` — the members every problem type uses
+identically — and nothing else. It must never name a domain concept: `product` in a core file
+is the catalogue's word in the wrong module, it would be a central list going stale the first
+time an exception is added without an entry, and since that same definition documents the
+envelope *and* every member of `errors`, it would tell a client that a bad `limit` may carry
+a product.
+
+A module implements `DocumentsProblemType` next to the exception it describes; the interface
+is the whole registration (`_instanceof` tags it), and the factory publishes each as its own
+component — `product-not-found` → `ProblemProductNotFound`, an `allOf` of the base schema
+plus its own `metadata` members.
+
+What keeps that honest for a client is the base schema saying openness is **expected and
+bounded**: `additionalProperties: true` (RFC 9457 §3.2's MUST-ignore rule, in schema) plus
+`propertyNames` carrying §4's naming rule. Note that `league/openapi-psr7-validator` ignores
+`propertyNames` — verified, not assumed — so the contract test does not enforce it; it is
+asserted directly instead.
+
+Responses still reference the generic `Problem`. Pointing each operation at its specific type
+needs a per-operation declaration of what it can throw, which is not derivable and is not
+worth inventing for one type.
+
+`given.parameter` follows the SmartBear problems-registry convention. The RFC itself defines
+only `pointer`, a JSON Pointer into a request body — wrong for query parameters, and the
+reason the two live under different keys rather than one overloaded member: a client must
+never have to guess which addressing scheme it received. When the write API validates request
+bodies, `given.pointer` is that member.
+
+**`type` is a relative reference, and deployment-independent.** It was built from a
+configurable base URL, which gave one error kind a different identifier per environment —
+and RFC 9457 §3.1.1 makes a changed type URI a *new problem type*, so stage and production
+were publishing what a client had to read as two unrelated errors. `/errors/<slug>` is the
+whole value, identical everywhere. The RFC permits it: `type` is a URI **reference**, and
+§3.1.1 tells consumers not to dereference it automatically, so it need not resolve. If
+per-deployment documentation is ever wanted, it belongs in a member of its own — the
+`doc_url`/`more_info` split Stripe and Twilio use, keeping a stable identifier apart from a
+movable link.
+
+**Debug is production plus members — never minus one, never altered.** The `exception` block
+(class and source line) is debug-only and purely additive, so one published schema describes
+both builds and a body valid in one environment is valid in the other. `metadata` is always
+present, `{}` when the problem has no circumstances to report, so nobody has to wonder
+whether a build stripped it.
+
+`detail` is the single member that differs, and only because RFC 9457 defines it as prose
+consumers must not parse: a 5xx outside debug is reduced to a generic line, since an
+unexpected exception's message can carry a DSN with credentials. That reduction is the point
+— it is why the rule is stated about members a client *branches on* rather than about bytes.
+All of it is tested, including the additive rule itself — see `tests/Api/`.
