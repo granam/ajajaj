@@ -156,6 +156,36 @@ class WorkerStateGuardPassTest extends TestCase
         $container->compile();
     }
 
+    /**
+     * Symfony keeps no record that its tag moved on, and it stays fetchable by its own id.
+     */
+    #[Test]
+    public function it_refuses_a_stateful_inner_one_of_two_decorators_of_one_id(): void
+    {
+        $container = $this->compilingAsTheFrameworkDoes(autoconfigured: true);
+        $this->decorate($container, 'ajajaj.test.inner_decorator', 'ajajaj.test.subject', 1)
+            ->setClass(StatefulDecoratorSubject::class);
+        $this->decorate($container, 'ajajaj.test.outer_decorator', 'ajajaj.test.subject');
+
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/StatefulDecoratorSubject/');
+
+        $container->compile();
+    }
+
+    #[Test]
+    public function it_accepts_a_stateful_decorator_that_is_itself_decorated(): void
+    {
+        $container = $this->compilingAsTheFrameworkDoes(autoconfigured: true);
+        $this->decorate($container, 'ajajaj.test.first', 'ajajaj.test.subject')
+            ->setClass(StatefulDecoratorSubject::class);
+        $this->decorate($container, 'ajajaj.test.second', 'ajajaj.test.first');
+
+        $container->compile();
+
+        $this->addToAssertionCount(1);
+    }
+
     private function decoratedTwice(bool $autoconfigured): ContainerBuilder
     {
         $container = $this->compilingAsTheFrameworkDoes($autoconfigured);
@@ -690,6 +720,19 @@ readonly class ResettableDecoratorSubject implements ResetInterface
 
     public function reset(): void
     {
+        $this->inner->reset();
+    }
+}
+
+class StatefulDecoratorSubject implements ResetInterface
+{
+    public ?string $lastSeen = null;
+
+    public function __construct(private readonly ResetInterface $inner) {}
+
+    public function reset(): void
+    {
+        $this->lastSeen = null;
         $this->inner->reset();
     }
 }

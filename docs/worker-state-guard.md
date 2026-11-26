@@ -34,8 +34,9 @@ it look at any other.
 The kernel calls `reset()` only on a service that was built, so a static written without one stays.
 Decorating a service by its id moves its tag to the decorator, and decorating that one moves it on.
 The guard accepts the tag on the shared decorator left holding it. The kernel resets that one, so
-every decorator from there down has to pass `reset()` on, which the guard cannot see. A decorator
-in between loses its own tag the same way and is refused if it keeps state.
+every decorator from there down has to pass `reset()` on, which the guard cannot see. **With two
+decorators on the same id, the inner one is refused if it keeps state**, even when the outer one
+does reset it: its tag moves out and Symfony records nothing about it. Mark or exclude its state.
 
 The attribute says that you decided any following request can safely reuse what is kept. It is
 taken at its word, so whatever is still there must be safe for another customer's request to read.
