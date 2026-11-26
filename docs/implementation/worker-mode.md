@@ -35,22 +35,34 @@ request, or the build.
 
 ### The rule is enforced at compile time, not left to reviewers
 
-`StatelessResidentServicesPass` refuses any **shared** service holding a mutable property unless
-it is `readonly`, implements `ResetInterface`, or carries `#[StatelessService(because: '…')]`. It
-runs at `TYPE_BEFORE_REMOVING`, so it sees the container a deployment actually gets. It checks only
-classes under `Ajajaj\`, so a plugin in another namespace is not covered. It also misses static
-properties, those declared outside `Ajajaj\`, and a parent class's `private` ones. Verified by
-reverting the locale-cache fix: the build fails and names the service, so the defect that
-prompted all of this could not ship again.
+`StatelessResidentServicesPass` refuses mutable state that could outlive its request: an instance
+property of a **shared** service, unless the service is `readonly` or implements `ResetInterface`,
+and a **static** property of any concrete class the container registers. A parent's properties
+count, `private` ones included. `#[StatelessService(because: '…')]` exempts a whole class and
+`#[SafeToKeepBetweenRequests]` one property. `AjajajStateGuardBundle` runs it at
+`TYPE_BEFORE_REMOVING`, so it sees the container a deployment actually gets. Verified by reverting
+the locale-cache fix: the build fails and names the service, so the defect that prompted all of
+this could not ship again.
+
+**It checks the project's own code:** anything under `Ajajaj\`, plus any class file outside
+`vendor/`, so a shop's services are covered whatever their namespace, with nothing to set up. A
+library's classes, and the properties they declare under a project's class, are left out. The
+`ajajaj_state_guard` configuration brings code in, such as a plugin installed under `vendor/`, or
+takes it out, by directory, namespace, class or property. The rules, which one wins and what the
+guard cannot see are in [worker-state-guard.md](../worker-state-guard.md).
 
 Prefer `readonly` over the interface. PHP then enforces it at every call site rather than a check
 doing it here, and it is why most of `src/` is already safe. `#[StatelessService]` costs a written
 reason on purpose — there are two, and whoever adds a third should have to argue for it.
+`#[SafeToKeepBetweenRequests]` is a bare flag, like `#[Override]`: it says the property is safe to
+leave unreset. The check takes it at its word, so what the property holds must be safe for the next
+customer's request to read.
 
-**Only shared services are checked**, and only ones something can actually reach. Autowiring
-registers every class under the PSR-4 root as a candidate definition, so entities and DTOs sit in
-the container without ever being fetched from it; reporting an entity's own fields as worker state
-would make the rule absurd and train people to annotate their way past it.
+**Instance properties are checked only on shared services**, and only ones something can actually
+reach. Autowiring registers every class under the PSR-4 root as a candidate definition, so entities
+and DTOs sit in the container without ever being fetched from it; reporting an entity's own fields
+as worker state would make the rule absurd and train people to annotate their way past it. A static
+property belongs to the class, so neither condition applies to it.
 
 ### Tests do not reboot the kernel between requests
 

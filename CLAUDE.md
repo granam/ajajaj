@@ -497,11 +497,15 @@ Full text: [tests.md](docs/implementation/tests.md)
 
 ### The rule is enforced at compile time, not left to reviewers
 
-`StatelessResidentServicesPass` refuses a reachable shared service, **with a class under
-`Ajajaj\`**, that holds a mutable property, unless the property or class is `readonly`, the class
-implements `ResetInterface`, or it carries `#[StatelessService(because: '…')]`. Prefer `readonly`.
-It does **not** see static properties, properties declared outside `Ajajaj\`, or a parent class's
-`private` ones.
+`StatelessResidentServicesPass` fails the build over a mutable instance property of a reachable
+shared service, and a mutable **static** property of any concrete class the container registers, a
+parent's `private` ones included. `readonly` passes (prefer it), and so does a reachable shared
+service implementing `ResetInterface`. `#[SafeToKeepBetweenRequests]` exempts one property,
+`#[StatelessService(because: '…')]` a whole class.
+
+It checks the **project's own code**: anything under `Ajajaj\`, plus any class file outside
+`vendor/`. The `ajajaj_state_guard` configuration includes or excludes more. Which rule wins and
+what the guard cannot see: [worker-state-guard.md](docs/worker-state-guard.md).
 
 ### Tests do not reboot the kernel between requests
 

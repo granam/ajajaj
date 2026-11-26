@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Worker;
 
+use Ajajaj\Worker\SafeToKeepBetweenRequests;
 use Ajajaj\Worker\StatefulResidentService;
 use Ajajaj\Worker\StatelessResidentServicesPass;
 use Ajajaj\Worker\StatelessService;
@@ -25,6 +26,8 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 final class StatelessResidentServicesPassTest extends TestCase
 {
+    use DeclaresTemporaryClasses;
+
     private function containerWith(string $class): ContainerBuilder
     {
         $container = new ContainerBuilder();
@@ -73,8 +76,8 @@ final class StatelessResidentServicesPassTest extends TestCase
     }
 
     /**
-     * A new instance per injection cannot carry anything between requests, so the whole
-     * concern is absent and the rule must not invent one.
+     * A new instance per injection cannot carry its own state between requests, so the rule
+     * must not invent a concern about it. A static property is another matter, below.
      */
     #[Test]
     public function it_ignores_a_service_that_is_not_shared(): void
@@ -224,17 +227,202 @@ final class StatelessResidentServicesPassTest extends TestCase
     }
 
     /**
+     * PHP lists a parent's public and protected properties on the child and leaves out the
+     * private ones, which made `private` on a base class a way past the rule.
+     */
+    #[Test]
+    public function it_refuses_private_state_a_service_inherits(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/privatelyInherited \(from .*ParentWithPrivateState\)/');
+
+        $this->process($this->containerWith(ChildOfPrivatelyStatefulSubject::class));
+    }
+
+    #[Test]
+    public function it_refuses_private_state_inherited_from_further_up(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/privatelyInherited \(from .*ParentWithPrivateState\)/');
+
+        $this->process($this->containerWith(GrandchildOfPrivatelyStatefulSubject::class));
+    }
+
+    #[Test]
+    public function it_accepts_private_readonly_state_a_service_inherits(): void
+    {
+        $this->process($this->containerWith(ChildOfPrivateReadonlySubject::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_refuses_a_static_property(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/static rememberedByClass/');
+
+        $this->process($this->containerWith(StaticallyStatefulSubject::class));
+    }
+
+    #[Test]
+    public function it_refuses_a_static_property_on_a_service_that_is_not_shared(): void
+    {
+        $container = $this->containerWith(StaticallyStatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setShared(false);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_refuses_a_static_property_on_a_class_nothing_can_reach(): void
+    {
+        $container = $this->containerWith(StaticallyStatefulSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setPublic(false);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_refuses_a_private_static_property_a_class_inherits(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/static calls \(from .*ParentWithPrivateStaticState\)/');
+
+        $this->process($this->containerWith(ChildOfStaticallyStatefulParent::class));
+    }
+
+    #[Test]
+    public function it_reports_only_the_static_state_of_a_service_that_is_not_shared(): void
+    {
+        $container = $this->containerWith(StaticAndInstanceSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setShared(false);
+
+        try {
+            $this->process($container);
+            self::fail('Expected the pass to refuse the static property.');
+        } catch (StatefulResidentService $refusal) {
+            self::assertStringContainsString('static perClass', $refusal->getMessage());
+            self::assertStringNotContainsString('perInstance', $refusal->getMessage());
+        }
+    }
+
+    #[Test]
+    public function it_accepts_a_static_property_of_a_service_that_can_reset_itself(): void
+    {
+        $this->process($this->containerWith(ResettableStaticSubject::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    /**
+     * The kernel resets only the instances the container keeps, so `reset()` on any other
+     * class is never called between requests.
+     */
+    #[Test]
+    public function it_refuses_a_static_property_that_nothing_will_reset(): void
+    {
+        $container = $this->containerWith(ResettableStaticSubject::class);
+        $container->getDefinition('ajajaj.test.subject')->setShared(false);
+
+        $this->expectException(StatefulResidentService::class);
+
+        $this->process($container);
+    }
+
+    #[Test]
+    public function it_accepts_properties_marked_safe_to_keep_between_requests(): void
+    {
+        $this->process($this->containerWith(SafeStateSubject::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_accepts_a_parents_private_property_marked_safe(): void
+    {
+        $this->process($this->containerWith(ChildOfSafeStateParent::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_accepts_a_promoted_constructor_property_marked_safe(): void
+    {
+        $this->process($this->containerWith(PromotedSafeSubject::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_still_refuses_an_unmarked_property_beside_a_marked_one(): void
+    {
+        try {
+            $this->process($this->containerWith(PartlyMarkedSubject::class));
+            self::fail('Expected the pass to refuse the unmarked property.');
+        } catch (StatefulResidentService $refusal) {
+            self::assertStringContainsString('leftUnmarked', $refusal->getMessage());
+            self::assertStringNotContainsString('markedOne', $refusal->getMessage());
+        }
+    }
+
+    /**
+     * A shop's own code is checked wherever it lives and whatever it is called, with nothing
+     * to set up: the core's namespace says nothing about it.
+     */
+    #[Test]
+    public function it_refuses_a_shop_service_outside_the_core_namespace(): void
+    {
+        $class = $this->declareClass('Cart\\CartMemo', '{ public ?string $lastCustomer = null; }');
+
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/lastCustomer/');
+
+        $this->process($this->containerWith($class));
+    }
+
+    /**
      * A vendor base class is not ours to make readonly or resettable, so demanding it would
      * leave a downstream shop unable to build with an ordinary library class. Doctrine's
      * `AbstractFixture` is the real case: it declares `$referenceRepository`, and every
      * fixture in this project inherits it.
      */
     #[Test]
-    public function it_ignores_state_inherited_from_outside_the_core(): void
+    public function it_ignores_state_inherited_from_php_itself(): void
     {
         $this->process($this->containerWith(ExtendsVendorState::class));
 
         $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_reports_only_a_shops_own_state_on_top_of_a_library_class(): void
+    {
+        $class = $this->declareClass(
+            'ShopParameters',
+            'extends \\Symfony\\Component\\DependencyInjection\\ParameterBag\\ParameterBag { public ?string $lastCustomer = null; }',
+        );
+
+        try {
+            $this->process($this->containerWith($class));
+            self::fail('Expected the pass to refuse the shop property.');
+        } catch (StatefulResidentService $refusal) {
+            self::assertStringContainsString('lastCustomer', $refusal->getMessage());
+            self::assertStringNotContainsString('resolved', $refusal->getMessage());
+        }
+    }
+
+    #[Test]
+    public function it_names_every_way_out_when_it_refuses(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/readonly.*ResetInterface.*SafeToKeepBetweenRequests.*ajajaj_state_guard/s');
+
+        $this->process($this->containerWith(StatefulSubject::class));
     }
 
     /**
@@ -367,11 +555,113 @@ class ParentWithState
 }
 
 /**
- * Stands in for a vendor base class: `ArrayObject` declares its own mutable state outside
- * `Ajajaj\`, which is what makes it the right shape for this test.
- *
- * @extends \ArrayObject<string, string>
+ * Stands in for a vendor base class: `\Exception` declares mutable properties outside
+ * `Ajajaj\`, protected and private. `\ArrayObject` has none that reflection can see.
  */
-final class ExtendsVendorState extends \ArrayObject {}
+class ExtendsVendorState extends \Exception {}
 
 final class ChildOfStatefulSubject extends ParentWithState {}
+
+class ParentWithPrivateState
+{
+    /** @var array<string, string>|null */
+    private ?array $privatelyInherited = null;
+
+    /**
+     * @return array<string, string>
+     */
+    public function remembered(): array
+    {
+        return $this->privatelyInherited ??= ['cs' => 'cs'];
+    }
+}
+
+class ChildOfPrivatelyStatefulSubject extends ParentWithPrivateState {}
+
+class MiddleWithoutState extends ParentWithPrivateState {}
+
+class GrandchildOfPrivatelyStatefulSubject extends MiddleWithoutState {}
+
+class ParentWithPrivateReadonlyState
+{
+    public function __construct(private readonly string $configured = 'cs') {}
+
+    public function configured(): string
+    {
+        return $this->configured;
+    }
+}
+
+class ChildOfPrivateReadonlySubject extends ParentWithPrivateReadonlyState {}
+
+class StaticallyStatefulSubject
+{
+    public static ?string $rememberedByClass = null;
+}
+
+class ParentWithPrivateStaticState
+{
+    private static int $calls = 0;
+
+    public function count(): int
+    {
+        return ++self::$calls;
+    }
+}
+
+class ChildOfStaticallyStatefulParent extends ParentWithPrivateStaticState {}
+
+class StaticAndInstanceSubject
+{
+    public ?string $perInstance = null;
+
+    public static ?string $perClass = null;
+}
+
+class ResettableStaticSubject implements ResetInterface
+{
+    public static ?string $cleared = null;
+
+    public function reset(): void
+    {
+        self::$cleared = null;
+    }
+}
+
+class SafeStateSubject
+{
+    #[SafeToKeepBetweenRequests]
+    public ?string $safeOnInstance = null;
+
+    #[SafeToKeepBetweenRequests]
+    public static ?string $safeOnClass = null;
+}
+
+class ParentWithSafeState
+{
+    #[SafeToKeepBetweenRequests]
+    private ?string $safeInParent = null;
+
+    public function kept(): string
+    {
+        return $this->safeInParent ??= 'cs';
+    }
+}
+
+class ChildOfSafeStateParent extends ParentWithSafeState {}
+
+class PromotedSafeSubject
+{
+    public function __construct(
+        #[SafeToKeepBetweenRequests]
+        public string $compiledOnce = 'cs',
+    ) {}
+}
+
+class PartlyMarkedSubject
+{
+    #[SafeToKeepBetweenRequests]
+    public ?string $markedOne = null;
+
+    public ?string $leftUnmarked = null;
+}

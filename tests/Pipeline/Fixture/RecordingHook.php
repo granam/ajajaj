@@ -7,6 +7,7 @@ namespace Ajajaj\Tests\Pipeline\Fixture;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineHook;
 use Ajajaj\Pipeline\PipelineStage;
+use Ajajaj\Worker\SafeToKeepBetweenRequests;
 
 /**
  * A hook that records that its stage ran, and optionally alters the criteria.
@@ -19,12 +20,15 @@ use Ajajaj\Pipeline\PipelineStage;
 final class RecordingHook implements PipelineHook
 {
     /** @var list<string> */
+    #[SafeToKeepBetweenRequests]
     public static array $stagesRun = [];
 
     /** @var \Closure(PipelineContext): void|null */
+    #[SafeToKeepBetweenRequests]
     public static ?\Closure $onBuild = null;
 
     /** @var \Closure(PipelineContext): void|null */
+    #[SafeToKeepBetweenRequests]
     public static ?\Closure $onRender = null;
 
     public function __construct(

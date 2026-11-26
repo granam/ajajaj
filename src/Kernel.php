@@ -8,9 +8,7 @@ use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 use Ajajaj\Authorization\Permission\PermissionVocabularyPass;
 use Ajajaj\Ordering\OrderedDecoratorPass;
 use Ajajaj\Ordering\OrderedListenerPass;
-use Ajajaj\Worker\StatelessResidentServicesPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
-use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
@@ -65,13 +63,5 @@ class Kernel extends BaseKernel
         // FrameworkBundle registers RegisterListenersPass at TYPE_BEFORE_REMOVING, two stages
         // after this default one, so a tag added here is still picked up.
         $container->addCompilerPass(new OrderedListenerPass());
-
-        // Last, at TYPE_BEFORE_REMOVING, so it sees the container a shop actually gets:
-        // decoration is resolved and every plugin's services are registered by then, and a
-        // stateful service reaching production is exactly what this refuses.
-        $container->addCompilerPass(
-            new StatelessResidentServicesPass(),
-            PassConfig::TYPE_BEFORE_REMOVING,
-        );
     }
 }

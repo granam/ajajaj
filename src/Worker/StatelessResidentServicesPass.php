@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * A shared service may not hold mutable state unless it can be reset.
+ * No state may outlive its request unless something resets it or the project says it is safe.
  *
  * Production runs FrankenPHP in worker mode, so a shared service is one instance for the
  * life of the worker: anything it writes to a property outlives the request that wrote it
@@ -28,13 +28,16 @@ use Symfony\Contracts\Service\ResetInterface;
  * that, implement {@see ResetInterface} — `autoconfigure` adds `kernel.reset`, and the
  * kernel clears the service between requests. {@see StatelessService} is the escape hatch
  * for state derived from the build rather than the request, and it costs a written reason.
+ * {@see SafeToKeepBetweenRequests} marks one property as safe and leaves the others checked.
  *
  * Checked at compile time so it fails a build rather than a request, and so it holds for a
- * shop built *on* this core: a plugin registering a stateful service into the container
- * meets the same rule as a core one, without its author having to know the rule exists.
+ * shop built *on* this core: the shop's own services meet the same rule as the core's,
+ * without their author having to know it exists. {@see StateGuardRules} decides what is
+ * looked at, and {@see AjajajStateGuardBundle} registers this pass.
  *
- * Only *shared* services are checked. A non-shared one is constructed per injection, so it
- * cannot carry anything between requests, and the whole class of concern is absent.
+ * Instance properties are checked only on a *shared* service: a non-shared one is constructed
+ * per injection and carries none of them over. A static property belongs to the class, so it
+ * is checked on every class the container registers, shared, reachable or neither.
  *
  * The check sees properties, not what they point at, so a `readonly` class holding a
  * mutable collaborator still passes. That is a deliberate floor rather than an oversight:
@@ -45,10 +48,11 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
+        $rules = StateGuardRules::fromContainer($container);
         $offences = [];
 
         foreach ($container->getDefinitions() as $serviceId => $definition) {
-            $offence = $this->offenceIn($container, $serviceId, $definition);
+            $offence = $this->offenceIn($container, $rules, $serviceId, $definition);
 
             if ($offence !== null) {
                 $offences[] = $offence;
@@ -60,25 +64,33 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
         }
 
         throw new StatefulResidentService(\sprintf(
-            "%d shared service(s) keep mutable state that would outlive their request under "
-            . "worker mode:\n\n%s\n\nMake the class readonly, or implement %s, or — if the state "
-            . 'is derived from the build rather than the request — declare #[%s(because: \'…\')].',
+            "%d class(es) keep mutable state that would outlive their request under worker "
+            . "mode:\n\n%s\n\nMake the class readonly, or implement %s (on a shared service), or "
+            . '— if the state is derived from the build rather than the request — declare '
+            . '#[%s(because: \'…\')]. Mark a single property that is safe to leave unreset #[%s]. '
+            . 'For code you cannot change, add an exclude rule under ajajaj_state_guard '
+            . '(docs/worker-state-guard.md).',
             \count($offences),
             \implode("\n", $offences),
             ResetInterface::class,
             StatelessService::class,
+            SafeToKeepBetweenRequests::class,
         ));
     }
 
-    private function offenceIn(ContainerBuilder $container, string $serviceId, Definition $definition): ?string
-    {
-        if (!$definition->isShared() || $definition->isAbstract() || $definition->isSynthetic()) {
+    private function offenceIn(
+        ContainerBuilder $container,
+        StateGuardRules $rules,
+        string $serviceId,
+        Definition $definition,
+    ): ?string {
+        if ($definition->isAbstract() || $definition->isSynthetic()) {
             return null;
         }
 
         $class = $definition->getClass();
 
-        if ($class === null || !\str_starts_with($class, 'Ajajaj\\')) {
+        if ($class === null) {
             return null;
         }
 
@@ -90,30 +102,37 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
             return null;
         }
 
-        // Autowiring registers every class under the PSR-4 root as a candidate definition,
-        // so entities, DTOs and exceptions are all in here — none of them are ever fetched
-        // as a service. Checking them would report an entity's own fields as worker state
-        // and make the rule absurd, so the question asked is whether anything actually
-        // resolves this id.
-        if (!$this->isReachable($container, $serviceId)) {
+        if ($reflection->isReadOnly() || $reflection->getAttributes(StatelessService::class) !== []) {
             return null;
         }
 
-        if ($reflection->isReadOnly() || $reflection->implementsInterface(ResetInterface::class)) {
-            return null;
-        }
-
-        if ($reflection->getAttributes(StatelessService::class) !== []) {
-            return null;
-        }
-
-        $mutable = $this->mutablePropertiesOf($reflection);
+        $mutable = $this->mutablePropertiesOf($reflection, $rules);
 
         if ($mutable === []) {
             return null;
         }
 
-        return \sprintf('  %s (%s): %s', $serviceId, $class, \implode(', ', $mutable));
+        // Autowiring registers every class under the PSR-4 root, entities and DTOs included.
+        // Their fields are not worker state, so instance properties count only where
+        // something actually resolves this id.
+        $keepsInstance = $definition->isShared() && $this->isReachable($container, $serviceId);
+
+        // The kernel resets only an instance it keeps.
+        if ($keepsInstance && $reflection->implementsInterface(ResetInterface::class)) {
+            return null;
+        }
+
+        if (!$keepsInstance) {
+            $mutable = \array_filter($mutable, static fn(\ReflectionProperty $property): bool => $property->isStatic());
+        }
+
+        if ($mutable === []) {
+            return null;
+        }
+
+        $names = \array_map(fn(\ReflectionProperty $property): string => $this->nameOf($property, $reflection), $mutable);
+
+        return \sprintf('  %s (%s): %s', $serviceId, $class, \implode(', ', $names));
     }
 
     /**
@@ -293,35 +312,59 @@ final class StatelessResidentServicesPass implements CompilerPassInterface
      * nothing and passed: `abstract class CachingResolver { protected ?array $memo; }` with
      * a service extending it is exactly the leak this exists to catch.
      *
-     * State inherited from *outside* `Ajajaj\` is excluded, because it is not ours to fix.
+     * State a library class declares is left out by default, because it is not ours to fix.
      * A Doctrine fixture inherits `$referenceRepository` from `AbstractFixture`, and no
      * amount of readonly or reset on our subclass changes that — demanding it would leave a
      * downstream shop unable to build with an ordinary vendor base class.
      *
      * @param \ReflectionClass<object> $reflection
      *
-     * @return list<string>
+     * @return list<\ReflectionProperty>
      */
-    private function mutablePropertiesOf(\ReflectionClass $reflection): array
+    private function mutablePropertiesOf(\ReflectionClass $reflection, StateGuardRules $rules): array
     {
         $mutable = [];
 
-        foreach ($reflection->getProperties() as $property) {
-            if ($property->isStatic() || $property->isReadOnly()) {
+        foreach ($this->propertiesOf($reflection) as $property) {
+            if ($property->isReadOnly() || $property->getAttributes(SafeToKeepBetweenRequests::class) !== []) {
                 continue;
             }
 
-            $declaredBy = $property->getDeclaringClass()->getName();
-
-            if (!\str_starts_with($declaredBy, 'Ajajaj\\')) {
-                continue;
+            if ($rules->covers($reflection, $property)) {
+                $mutable[] = $property;
             }
-
-            $mutable[] = $declaredBy === $reflection->getName()
-                ? $property->getName()
-                : $property->getName() . ' (from ' . $declaredBy . ')';
         }
 
         return $mutable;
+    }
+
+    /**
+     * `getProperties()` leaves out a parent's private properties, so each parent is asked
+     * for its own.
+     *
+     * @param \ReflectionClass<object> $reflection
+     *
+     * @return list<\ReflectionProperty>
+     */
+    private function propertiesOf(\ReflectionClass $reflection): array
+    {
+        $properties = $reflection->getProperties();
+
+        for ($parent = $reflection->getParentClass(); $parent !== false; $parent = $parent->getParentClass()) {
+            $properties = [...$properties, ...$parent->getProperties(\ReflectionProperty::IS_PRIVATE)];
+        }
+
+        return $properties;
+    }
+
+    /**
+     * @param \ReflectionClass<object> $reflection
+     */
+    private function nameOf(\ReflectionProperty $property, \ReflectionClass $reflection): string
+    {
+        $declaredBy = $property->getDeclaringClass()->getName();
+        $name = ($property->isStatic() ? 'static ' : '') . $property->getName();
+
+        return $declaredBy === $reflection->getName() ? $name : $name . ' (from ' . $declaredBy . ')';
     }
 }
