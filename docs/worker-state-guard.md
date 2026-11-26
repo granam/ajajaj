@@ -31,6 +31,10 @@ it look at any other.
 | `#[SafeToKeepBetweenRequests]` on a property | that one property |
 | `#[SafeToKeepBetweenRequests]` on a class | all of the class, inherited properties and ones added later included |
 
+The kernel calls `reset()` only on a service that was built, so a static written without one stays.
+Decorating a service moves its tag to the decorators, so the guard accepts it on any of them. The
+kernel then resets the outermost one, whose `reset()` has to pass the call on.
+
 The attribute says that you decided any following request can safely reuse what is kept. It is
 taken at its word, so whatever is still there must be safe for another customer's request to read.
 It keeps and clears nothing itself. It takes an optional `because: '…'`, which nothing requires.
@@ -133,13 +137,14 @@ singular: `<guard:include><guard:namespace>…</guard:namespace></guard:include>
 For what the guard looks at:
 
 1. A property rule. For an inherited property, the rule naming the class nearest to the service,
-   on the way up to the class that declares it. A class that has a `private` property of the same
-   name hides the one above: a rule naming that class, or one below it, means its own.
+   on the way up to the class that declares it. A `private` property is hidden by a class below
+   it that has its own property of that name: a rule naming that class, or one below it, means
+   the new one.
 2. A class rule.
 3. Namespace and directory rules: the longer namespace and the deeper directory win. When a
-   namespace rule and a directory rule disagree about a class, neither is more specific. If the
-   guard has to decide about that class, because it has a property that is neither `readonly` nor
-   marked, or a flag to ask for, the build stops and asks for a class rule.
+   namespace rule and a directory rule disagree about a class, neither is more specific. Where
+   the answer decides whether a property is checked, or whether a flag is asked for, the build
+   stops and asks for a class rule.
 4. The default above.
 
 Without a property rule, **an inherited property is checked only when both the service's class and
@@ -165,7 +170,7 @@ cannot name a trait or an interface.
 - a class with both attributes, or a class rule that contradicts its attribute;
 - the same entry under both `include` and `exclude`, or under both flags;
 - a namespace rule and a directory rule that disagree about a class's flag, or about whether to
-  look at a class the guard has to decide about (see above);
+  look at a class where the answer matters (see above);
 - a rule that would do nothing: no such directory, class or property, or one that reaches no
   registered class and no parent of one. Otherwise an `include` that is misspelled, or names a
   class that is no service, would leave code unchecked in silence.

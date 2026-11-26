@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -88,6 +89,49 @@ class WorkerStateGuardPassTest extends TestCase
         $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
 
         $this->process($this->containerWith(ResettableSubject::class));
+    }
+
+    /**
+     * Compiled by Symfony's own passes, which move a decorated service's tags to its decorator,
+     * so no tag here is added by hand.
+     */
+    #[Test]
+    public function it_accepts_a_resettable_service_whose_reset_moved_to_its_decorators(): void
+    {
+        $this->decoratedTwice(autoconfigured: true)->compile();
+
+        $this->addToAssertionCount(1);
+    }
+
+    #[Test]
+    public function it_refuses_a_decorated_service_when_no_decorator_is_tagged_either(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
+
+        $this->decoratedTwice(autoconfigured: false)->compile();
+    }
+
+    private function decoratedTwice(bool $autoconfigured): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+        // As FrameworkBundle sets both up.
+        $container->setParameter('container.behavior_describing_tags', ['kernel.reset']);
+        $container->registerForAutoconfiguration(ResetInterface::class)->addTag('kernel.reset', ['method' => 'reset']);
+        $container->register('ajajaj.test.subject', ResettableSubject::class)
+            ->setAutoconfigured($autoconfigured)
+            ->setPublic(true);
+
+        foreach (['ajajaj.test.inner_decorator' => 1, 'ajajaj.test.outer_decorator' => 0] as $decorator => $priority) {
+            $container->register($decorator, ResettableDecoratorSubject::class)
+                ->setDecoratedService('ajajaj.test.subject', priority: $priority)
+                ->addArgument(new Reference('.inner'))
+                ->setAutoconfigured($autoconfigured);
+        }
+
+        $container->addCompilerPass(new WorkerStateGuardPass(), PassConfig::TYPE_BEFORE_REMOVING, -16);
+
+        return $container;
     }
 
     #[Test]
@@ -582,6 +626,16 @@ class ResettableSubject implements ResetInterface
     public function reset(): void
     {
         $this->memoised = null;
+    }
+}
+
+readonly class ResettableDecoratorSubject implements ResetInterface
+{
+    public function __construct(private ResetInterface $inner) {}
+
+    public function reset(): void
+    {
+        $this->inner->reset();
     }
 }
 

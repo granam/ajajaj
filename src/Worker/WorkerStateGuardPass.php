@@ -27,7 +27,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * PHP enforces the property at every call site rather than a check doing it here. Failing
  * that, implement {@see ResetInterface} on a service tagged `kernel.reset`, which
  * `autoconfigure` adds: the kernel then clears it between requests. It passes whole, statics
- * included, so `reset()` has to clear those too. Or say that keeping it is fine, with
+ * included, so `reset()` has to clear those too, though it runs only on an instance that was
+ * built. Or say that keeping it is fine, with
  * {@see SafeToKeepBetweenRequests} on one property, or on a class for all of them. A class
  * below one flagged that way must say whether it holds there too, so it fails the build until
  * it is flagged itself, safe or {@see NotSafeToKeepBetweenRequests}.
@@ -93,8 +94,8 @@ class WorkerStateGuardPass implements CompilerPassInterface
         throw new StatefulResidentService(\sprintf(
             "%d class(es) keep mutable state that would outlive their request under worker "
             . "mode:\n\n%s\n\nMake the class readonly, or implement %s on a shared service tagged "
-            . 'kernel.reset, as autoconfigure tags it. Neither helps a static property of a class '
-            . 'nothing resets: remove it. If any following request can safely reuse what is kept, '
+            . 'kernel.reset, as autoconfigure tags it; neither helps a static property of a class '
+            . 'the kernel does not reset. If any following request can safely reuse what is kept, '
             . 'mark the property or the class #[%s]. For code you cannot change, add an exclude '
             . 'rule under ajajaj_state_guard (docs/worker-state-guard.md).',
             \count($offences),
@@ -149,11 +150,11 @@ class WorkerStateGuardPass implements CompilerPassInterface
         // something actually resolves this id.
         $keepsInstance = $definition->isShared() && $this->isReachable($container, $serviceId);
 
-        // The kernel resets only an instance it keeps, and only if the tag tells it to.
+        // The kernel resets only an instance it keeps, and only if a tag tells it to.
         if (
             $keepsInstance
-            && $definition->hasTag('kernel.reset')
             && $reflection->implementsInterface(ResetInterface::class)
+            && $this->isTaggedForReset($container, $serviceId)
         ) {
             return null;
         }
@@ -169,6 +170,36 @@ class WorkerStateGuardPass implements CompilerPassInterface
         $names = \array_map(fn(\ReflectionProperty $property): string => $this->nameOf($property, $reflection), $mutable);
 
         return \sprintf('  %s (%s): %s', $serviceId, $definition->getClass(), \implode(', ', $names));
+    }
+
+    /**
+     * Decoration moves a service's tags outward, so the tag may sit on any of its decorators.
+     * The kernel then resets the outermost one, which has to pass the call on.
+     */
+    private function isTaggedForReset(ContainerBuilder $container, string $serviceId): bool
+    {
+        if ($container->getDefinition($serviceId)->hasTag('kernel.reset')) {
+            return true;
+        }
+
+        foreach ($container->getDefinitions() as $decoratorId => $definition) {
+            $decorated = $definition->innerServiceId;
+
+            if ($decorated === null) {
+                continue;
+            }
+
+            // From the second decorator on, the id it calls its inner service by is an alias.
+            while ($container->hasAlias($decorated)) {
+                $decorated = (string) $container->getAlias($decorated);
+            }
+
+            if ($decorated === $serviceId) {
+                return $this->isTaggedForReset($container, $decoratorId);
+            }
+        }
+
+        return false;
     }
 
     /**

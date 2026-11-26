@@ -71,7 +71,8 @@ reach. Autowiring registers every class under the PSR-4 root as a candidate defi
 and DTOs sit in the container without ever being fetched from it; reporting an entity's own fields
 as worker state would make the rule absurd and train people to annotate their way past it. A static
 property belongs to the class, so neither condition applies to it. A service the kernel resets
-passes whole, statics included, so its `reset()` has to clear those too.
+passes whole, statics included, so its `reset()` has to clear those too, and it runs only on an
+instance that was built.
 
 ### Tests do not reboot the kernel between requests
 
