@@ -16,7 +16,7 @@ use Ajajaj\Worker\StatelessService;
  */
 #[StatelessService(because: 'the resolved hook order is derived from the compiled service '
     . 'graph, which cannot change while the worker lives')]
-final class OrderedPipeline implements Pipeline
+class OrderedPipeline implements Pipeline
 {
     /** @var array<string, list<PipelineHook>> */
     private array $orderedByStage = [];

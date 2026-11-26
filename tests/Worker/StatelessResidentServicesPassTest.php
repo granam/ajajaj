@@ -24,7 +24,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * application container proves only that today's services pass; these prove the rule still
  * refuses what it is meant to refuse.
  */
-final class StatelessResidentServicesPassTest extends TestCase
+class StatelessResidentServicesPassTest extends TestCase
 {
     use DeclaresTemporaryClasses;
 
@@ -507,23 +507,23 @@ final class StatelessResidentServicesPassTest extends TestCase
     }
 }
 
-final class StatefulSubject
+class StatefulSubject
 {
     /** @var array<string, string>|null */
     public ?array $memoised = null;
 }
 
-final class AnotherStatefulSubject
+class AnotherStatefulSubject
 {
     public ?string $lastSeen = null;
 }
 
-final readonly class ReadonlySubject
+readonly class ReadonlySubject
 {
     public function __construct(public string $configured = 'cs') {}
 }
 
-final class ResettableSubject implements ResetInterface
+class ResettableSubject implements ResetInterface
 {
     /** @var array<string, string>|null */
     private ?array $memoised = null;
@@ -543,7 +543,7 @@ final class ResettableSubject implements ResetInterface
 }
 
 #[StatelessService(because: 'a test fixture standing in for a build-derived cache')]
-final class DeclaredStatelessSubject
+class DeclaredStatelessSubject
 {
     /** @var array<string, string> */
     public array $memoised = [];
@@ -560,7 +560,7 @@ class ParentWithState
  */
 class ExtendsVendorState extends \Exception {}
 
-final class ChildOfStatefulSubject extends ParentWithState {}
+class ChildOfStatefulSubject extends ParentWithState {}
 
 class ParentWithPrivateState
 {

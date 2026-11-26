@@ -62,7 +62,7 @@ use Symfony\Component\Serializer\Encoder\EncoderInterface;
 #[StatelessService(because: 'the memoised lookup is keyed by resource class and answers from '
     . 'compiled API Platform metadata, so the same class always yields the same list — nothing '
     . 'of one request can reach the next')]
-final class ContentNegotiationListener
+class ContentNegotiationListener
 {
     /** Request attribute carrying the version this listener negotiated. */
     public const string NEGOTIATED_VERSION = '_ajajaj_api_version';

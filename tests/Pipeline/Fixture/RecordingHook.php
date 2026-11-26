@@ -17,7 +17,7 @@ use Ajajaj\Worker\SafeToKeepBetweenRequests;
  * single-request and per-test, and it is the only way to observe a hook the container
  * built rather than one the test constructed.
  */
-final class RecordingHook implements PipelineHook
+class RecordingHook implements PipelineHook
 {
     /** @var list<string> */
     #[SafeToKeepBetweenRequests]

@@ -44,7 +44,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * nothing at compile time can see inside an injected object, and guessing would refuse
  * ordinary services. This catches the shape the defect actually took.
  */
-final class StatelessResidentServicesPass implements CompilerPassInterface
+class StatelessResidentServicesPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
