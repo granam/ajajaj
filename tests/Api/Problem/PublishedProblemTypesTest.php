@@ -51,7 +51,7 @@ class PublishedProblemTypesTest extends KernelTestCase
         ], $published);
     }
 
-    /** Without its own entry an error cannot be rendered, or takes its parent's type unnoticed. */
+    /** Without its own entry an error is published under its parent's type, or one made from its status. */
     #[Test]
     public function every_exception_a_client_can_receive_has_its_own_type(): void
     {

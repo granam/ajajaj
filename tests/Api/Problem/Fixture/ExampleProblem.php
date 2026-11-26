@@ -11,13 +11,16 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class ExampleProblem extends BadRequestHttpException implements ProvidesApiProblem
 {
-    public function __construct(private readonly ?ProblemMetadata $metadata = null)
-    {
+    /** @param int $status what apiProblem() says, whatever the HTTP exception around it says */
+    public function __construct(
+        private readonly ?ProblemMetadata $metadata = null,
+        private readonly int $status = 400,
+    ) {
         parent::__construct('Something is wrong.');
     }
 
     public function apiProblem(): ApiProblem
     {
-        return new ApiProblem(400, $this->metadata);
+        return new ApiProblem($this->status, $this->metadata);
     }
 }

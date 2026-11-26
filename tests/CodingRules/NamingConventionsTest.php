@@ -84,7 +84,9 @@ class NamingConventionsTest extends KernelTestCase
         $thrownFrom = [];
 
         foreach (self::exceptions() as $class) {
-            $thrownFrom[$class->getName()] = [];
+            if (!$class->isAbstract() && !$class->isInterface()) {
+                $thrownFrom[$class->getName()] = [];
+            }
         }
 
         foreach (self::phpFiles('src') as $file) {

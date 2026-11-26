@@ -60,7 +60,8 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
     }
 
     /**
-     * Its own entry, not a parent's: under an inherited type one schema would replace the other.
+     * Its own entry, not a parent's: under an inherited type, this schema would be published as
+     * the parent's.
      *
      * @param class-string<ProvidesApiProblem> $exception
      */

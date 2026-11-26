@@ -56,7 +56,7 @@ someone adds an exception and forgets the entry. That cannot pass unnoticed here
   `type` and `title` out of it.
 - An exception with no declared parent either, which only code outside `src/` can ship, is
   published with a type made from its status, and logged as an error. The renderer runs inside
-  `kernel.exception`, where throwing would cost the client the whole problem body.
+  `kernel.exception`, where throwing would replace the client's error with one of its own.
 
 A plugin that raises its own problem declares it in its own `DeclaresProblemTypes`, tagged
 `ajajaj.api.problem_type_declaration`.

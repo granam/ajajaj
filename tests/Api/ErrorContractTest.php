@@ -18,8 +18,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * The published error contract, end to end.
  *
  * `type` is the member a client branches on, so these assertions are the contract itself:
- * changing a slug here breaks every client that switched on it. They also hold each error to its
- * type, which the published list in PublishedProblemTypesTest does not.
+ * changing a slug here breaks every client that switched on it. With the other tests that expect
+ * a `type`, they say which error publishes which, as PublishedProblemTypesTest's list does not.
  */
 class ErrorContractTest extends WorkerModeWebTestCase
 {

@@ -119,8 +119,8 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
     }
 
     /**
-     * Never throws: this runs inside kernel.exception, where a throw loses the whole answer. An
-     * exception without a declared type gets one from its status, and the omission is logged.
+     * A missing entry must not throw: inside kernel.exception that would replace the client's
+     * error with one of the renderer's own. The type comes from the status, and is logged.
      */
     private function declaredTypeOf(ProvidesApiProblem&\Throwable $failure, int $status): ProblemType
     {
