@@ -22,7 +22,7 @@ class ProblemSchemaOpenApiFactoryTest extends TestCase
 {
     /**
      * A subclass is published as its parent. Documented under that type, its schema would take
-     * the parent's component name, silently replacing the parent's own where there is one.
+     * the parent's component name, and one of the two would silently replace the other.
      */
     #[Test]
     public function documenting_an_exception_that_has_no_type_of_its_own_is_refused(): void

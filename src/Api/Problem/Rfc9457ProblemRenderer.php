@@ -120,7 +120,7 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
 
     /**
      * A missing entry must not throw: inside kernel.exception that would replace the client's
-     * error with one of the renderer's own. The type comes from the status, and is logged.
+     * error. With no entry of its own or a parent's, the type comes from the status, and is logged.
      */
     private function declaredTypeOf(ProvidesApiProblem&\Throwable $failure, int $status): ProblemType
     {

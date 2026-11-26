@@ -58,7 +58,8 @@ Importing two classes with one short name has its own rule in CLAUDE.md, *Aliase
   holding them all, which shows it is more general than any of them. `AuthenticationRequired`
   is thrown in `Authorization/` and `Identity/`, so it is in `src/Exceptions/`. Catching it
   elsewhere moves nothing. The test sees where an exception is created (`new`, or a static call on
-  it) rather than thrown, and fails on one it sees created nowhere.
+  it) rather than thrown. It fails on a concrete one it sees created nowhere, and does not place an
+  abstract class or an interface.
 - ✔ No `Exception` suffix.
 - **A name reads as what happened or what is wrong, never as a thing or an enum:**
   `SortFieldUnknown`, not `UnknownSortField`, which reads as one kind of sort field.

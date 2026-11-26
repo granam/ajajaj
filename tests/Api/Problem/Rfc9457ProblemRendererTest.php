@@ -50,18 +50,20 @@ class Rfc9457ProblemRendererTest extends TestCase
         $renderer = new Rfc9457ProblemRenderer(new DeclaredProblemTypeRegistry([]), $logger);
 
         $body = $renderer->render(
-            new RequestHasSeveralProblems([new ExampleProblem(status: 404), new ExampleProblem(status: 503)]),
+            new RequestHasSeveralProblems([new ExampleProblem(status: 404), new ExampleProblem(status: 409)]),
             includeInternals: false,
         );
 
         self::assertSame('/errors/bad-request', $body['type']);
         self::assertIsArray($body['errors']);
         self::assertSame(
-            ['/errors/not-found', '/errors/service-unavailable'],
+            ['/errors/not-found', '/errors/conflict'],
             \array_column($body['errors'], 'type'),
         );
-        // The envelope and each of its two members.
         self::assertSame([LogLevel::ERROR, LogLevel::ERROR, LogLevel::ERROR], $logger->levels);
+        self::assertStringContainsString(RequestHasSeveralProblems::class, $logger->messages[0]);
+        self::assertStringContainsString(ExampleProblem::class, $logger->messages[1]);
+        self::assertStringContainsString(ExampleProblem::class, $logger->messages[2]);
     }
 
     /** @return AbstractLogger&object{levels: list<mixed>, messages: list<string>} */
