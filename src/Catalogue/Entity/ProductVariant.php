@@ -57,7 +57,7 @@ class ProductVariant
      * Defaults to true: a variant created without an opinion is one a merchant means to
      * sell, and defaulting to false would hide every imported product until someone noticed.
      */
-    #[ORM\Column(options: ['default' => true])]
+    #[ORM\Column(name: 'is_available', options: ['default' => true])]
     private bool $available;
 
     public function __construct(

@@ -25,7 +25,7 @@ produces the whole schema — 11 tables, every index, every foreign key — corr
 |---|---|---|
 | `id` | `UUID` | `BINARY(16)` |
 | `created_at` | `TIMESTAMP(0) WITHOUT TIME ZONE` | `DATETIME` |
-| `available` | `BOOLEAN DEFAULT true` | `TINYINT DEFAULT 1` |
+| `is_available` | `BOOLEAN DEFAULT true` | `TINYINT DEFAULT 1` |
 | `description` | `TEXT` | `LONGTEXT` |
 | indexes | separate `CREATE INDEX` | folded into `CREATE TABLE` |
 | foreign keys | `… NOT DEFERRABLE` | `…` |

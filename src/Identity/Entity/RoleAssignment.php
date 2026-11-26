@@ -29,7 +29,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'role_assignment')]
-#[ORM\UniqueConstraint(name: 'user_role_scope', columns: ['user_id', 'role_id', 'scope'])]
+#[ORM\UniqueConstraint(name: 'uniq_role_assignment_user_role_scope', columns: ['user_id', 'role_id', 'scope'])]
 // Mirrors the index, so granting the same role twice reaches an admin as a message rather
 // than as a driver exception. Note PostgreSQL treats NULLs as distinct in a unique index, so
 // the database does not enforce the unscoped case at all — assign() is what keeps that one

@@ -410,7 +410,7 @@ Full text: [pipeline-cache-key.md](docs/implementation/pipeline-cache-key.md)
 - It names states (`?availability=in_stock,on_backorder`), several are a union, and **there is no
   default filter**. One unknown state refuses the whole filter; a valid state that matches nothing
   is an empty page.
-- It filters the **projection**, never `product_variant.available`, which is why it needed no
+- It filters the **projection**, never `product_variant.is_available`, which is why it needed no
   migration and no new resolver.
 
 Full text: [stock.md](docs/implementation/stock.md)

@@ -20,8 +20,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product_translation')]
-#[ORM\UniqueConstraint(name: 'product_locale', columns: ['product_id', 'locale'])]
-#[ORM\UniqueConstraint(name: 'locale_slug', columns: ['locale', 'slug'])]
+#[ORM\UniqueConstraint(name: 'uniq_product_translation_product_locale', columns: ['product_id', 'locale'])]
+#[ORM\UniqueConstraint(name: 'uniq_product_translation_locale_slug', columns: ['locale', 'slug'])]
 // Both indexes validated in PHP as well, the same trade Product::$code makes: a slug is an
 // address, so two products claiming one is an ordinary merchant mistake rather than a
 // programming error, and it deserves a named field and a message instead of SQLSTATE[23505]

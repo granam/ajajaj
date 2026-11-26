@@ -199,7 +199,7 @@ was a write endpoint nothing could supply one either. The bound therefore belong
 allowed, because a giveaway is priced at nothing and that is a price.
 
 **A duplicate slug was a 500, because the constraint lived only in the database.** Two
-products cannot share an address, and the `locale_slug` index said so — but nothing said it in
+products cannot share an address, and the `uniq_product_translation_locale_slug` index said so — but nothing said it in
 PHP, so a collision came back as `SQLSTATE[23505]`. `Product::$code` and `ProductVariant::$sku`
 had carried `UniqueEntity` for exactly this reason since before there was a write endpoint;
 the translation's two indexes had not. They do now, with `errorPath` pointing the violation at

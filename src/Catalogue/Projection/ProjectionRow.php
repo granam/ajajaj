@@ -33,8 +33,8 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'product_projection')]
-#[ORM\Index(name: 'idx_projection_filter', columns: ['field', 'coordinates', 'numeric_value'])]
-#[ORM\Index(name: 'idx_projection_text', columns: ['field', 'coordinates', 'text_value'])]
+#[ORM\Index(name: 'idx_product_projection_numeric_value', columns: ['field', 'coordinates', 'numeric_value'])]
+#[ORM\Index(name: 'idx_product_projection_text_value', columns: ['field', 'coordinates', 'text_value'])]
 class ProjectionRow
 {
     /**

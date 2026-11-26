@@ -48,7 +48,7 @@ unsellable rows is a trap for every export and integration that never thinks to 
 it is not being shown, and it makes "how many products are there" quietly unanswerable. A
 storefront wanting sellable-only asks.
 
-**It filters the projection, never `product_variant.available`.** The provider builds a
+**It filters the projection, never `product_variant.is_available`.** The provider builds a
 `ResolvedFilter::anyOf(ProjectedField::Availability, …)`, so the listing agrees with the
 product page by construction rather than by both happening to read the same column while
 `FlagAvailabilityResolver` is a passthrough. Nothing new materialises it: the projector
