@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Exception\UnsupportedApiVersion;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

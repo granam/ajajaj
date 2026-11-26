@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Pipeline;
+namespace Ajajaj\Pipeline\Exception;
 
 /**
  * Render reshapes the DTOs a page is made of; it does not decide which products are on it.

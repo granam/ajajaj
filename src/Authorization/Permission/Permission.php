@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization\Permission;
 
+use Ajajaj\Authorization\Permission\Exception\MalformedPermission;
+
 /**
  * One thing someone may be allowed to do, named `module.resource:operation`.
  *
@@ -85,7 +87,7 @@ readonly class Permission
     }
 
     /**
-     * @throws MalformedPermission
+     * @throws \Ajajaj\Authorization\Permission\Exception\MalformedPermission
      */
     public static function fromName(string $name): self
     {
@@ -166,7 +168,7 @@ readonly class Permission
     }
 
     /**
-     * @throws MalformedPermission
+     * @throws \Ajajaj\Authorization\Permission\Exception\MalformedPermission
      */
     private static function component(string $value, string $part, ?string $name = null): string
     {

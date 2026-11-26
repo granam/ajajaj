@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Write;
 
 use Ajajaj\Api\Exception\InvalidRequestField;
+use Ajajaj\Api\Exception\MultipleProblems;
 use Ajajaj\Api\MergePatch\MergePatchDocument;
 use Ajajaj\Api\MergePatch\PatchedValues;
-use Ajajaj\Api\Problem\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\Problem\ViolationProblems;
 use Ajajaj\Catalogue\Code\ProductFactory;

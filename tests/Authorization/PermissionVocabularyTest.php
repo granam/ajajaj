@@ -6,10 +6,10 @@ namespace Ajajaj\Tests\Authorization;
 
 use Ajajaj\Authorization\Permission\CrudPermissions;
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
-use Ajajaj\Authorization\Permission\DuplicatePermission;
+use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
+use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
 use Ajajaj\Authorization\Permission\Permission;
 use Ajajaj\Authorization\Permission\PermissionVocabulary;
-use Ajajaj\Authorization\Permission\UndeclaredPermission;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 

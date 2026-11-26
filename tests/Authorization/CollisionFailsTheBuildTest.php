@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Authorization;
 
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
-use Ajajaj\Authorization\Permission\DuplicatePermission;
+use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
 use Ajajaj\Authorization\Permission\PermissionVocabularyPass;
 use Ajajaj\Tests\Authorization\Fixture\PluginPermissions;
 use PHPUnit\Framework\Attributes\Test;

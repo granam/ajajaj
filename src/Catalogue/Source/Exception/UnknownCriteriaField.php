@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Catalogue\Source;
+namespace Ajajaj\Catalogue\Source\Exception;
 
 /**
  * A client asked to sort or filter by something this source does not offer.

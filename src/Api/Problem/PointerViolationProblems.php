@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 use Ajajaj\Api\Exception\InvalidRequestField;
+use Ajajaj\Api\Exception\MultipleProblems;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 

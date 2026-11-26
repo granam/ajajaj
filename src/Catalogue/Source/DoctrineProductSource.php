@@ -7,6 +7,8 @@ namespace Ajajaj\Catalogue\Source;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Catalogue\Projection\ProjectionRow;
+use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
+use Ajajaj\Catalogue\Source\Exception\UnknownCriteriaField;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Exception\MultipleProblems;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 

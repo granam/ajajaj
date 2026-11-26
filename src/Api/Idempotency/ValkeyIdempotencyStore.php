@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Idempotency;
 
+use Ajajaj\Api\Exception\IdempotencyStoreUnavailable;
 use Psr\Container\ContainerInterface;
 
 /**

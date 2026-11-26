@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api;
 
 use Ajajaj\Api\Exception\IdempotencyKeyReused;
+use Ajajaj\Api\Exception\IdempotencyStoreUnavailable;
 use Ajajaj\Api\Idempotency\IdempotencyListener;
 use Ajajaj\Api\Idempotency\IdempotencyRecord;
 use Ajajaj\Api\Idempotency\IdempotencyStore;
-use Ajajaj\Api\Idempotency\IdempotencyStoreUnavailable;
 use Ajajaj\Api\Idempotency\ValkeyIdempotencyStore;
 use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;

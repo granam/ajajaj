@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use Ajajaj\Api\Problem\MultipleProblems;
+use Ajajaj\Api\Exception\MultipleProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
@@ -22,12 +22,12 @@ use Ajajaj\Catalogue\Projection\ProjectedField;
 use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
-use Ajajaj\Catalogue\Source\InvalidCursor;
+use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
+use Ajajaj\Catalogue\Source\Exception\UnknownCriteriaField;
 use Ajajaj\Catalogue\Source\ProductSource;
 use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
 use Ajajaj\Catalogue\Source\SortDirection;
-use Ajajaj\Catalogue\Source\UnknownCriteriaField;
 use Ajajaj\Catalogue\Translation\RequestedLocale;
 use Ajajaj\Pipeline\Pipeline;
 use Ajajaj\Pipeline\PipelineContext;

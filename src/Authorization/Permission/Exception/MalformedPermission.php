@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Authorization\Permission;
+namespace Ajajaj\Authorization\Permission\Exception;
+
+use Ajajaj\Authorization\Permission\Permission;
+use Ajajaj\Authorization\Permission\PermissionVerb;
+use Ajajaj\Authorization\Permission\PermissionVocabulary;
 
 /**
  * A permission name that is not one.

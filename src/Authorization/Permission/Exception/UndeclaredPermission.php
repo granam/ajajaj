@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Authorization\Permission;
+namespace Ajajaj\Authorization\Permission\Exception;
+
+use Ajajaj\Authorization\Permission\DeclaresPermissions;
 
 /**
  * A permission nobody declared.

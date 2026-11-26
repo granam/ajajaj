@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Exception\UnsupportedApiFormat;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;

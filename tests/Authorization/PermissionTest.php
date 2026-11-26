@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Authorization;
 
-use Ajajaj\Authorization\Permission\MalformedPermission;
+use Ajajaj\Authorization\Permission\Exception\MalformedPermission;
 use Ajajaj\Authorization\Permission\Permission;
 use Ajajaj\Authorization\Permission\PermissionVerb;
 use PHPUnit\Framework\Attributes\DataProvider;

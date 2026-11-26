@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization\Permission;
 
+use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
+use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
+
 /**
  * Every permission this application knows, as the union of what its modules declared.
  *
@@ -30,7 +33,7 @@ readonly class PermissionVocabulary
     /**
      * @param iterable<DeclaresPermissions> $declarations
      *
-     * @throws DuplicatePermission when two modules claim one name
+     * @throws \Ajajaj\Authorization\Permission\Exception\DuplicatePermission when two modules claim one name
      */
     public function __construct(iterable $declarations = [])
     {
@@ -74,7 +77,7 @@ readonly class PermissionVocabulary
     }
 
     /**
-     * @throws UndeclaredPermission
+     * @throws \Ajajaj\Authorization\Permission\Exception\UndeclaredPermission
      */
     public function named(string $name): Permission
     {

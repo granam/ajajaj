@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Api\QueryParameter;
+namespace Ajajaj\Api\QueryParameter\Exception;
+
+use Ajajaj\Api\QueryParameter\OperationName;
+use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 
 /**
  * Two modules claiming one parameter name on one operation.

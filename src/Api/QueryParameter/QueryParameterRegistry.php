@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\QueryParameter;
 
+use Ajajaj\Api\QueryParameter\Exception\DuplicateQueryParameter;
+
 /**
  * The union of every module's declarations, asked per operation.
  *
@@ -26,7 +28,7 @@ readonly class QueryParameterRegistry
     /**
      * @param iterable<DeclaresQueryParameters> $declarations
      *
-     * @throws DuplicateQueryParameter when two modules claim one name on one operation
+     * @throws \Ajajaj\Api\QueryParameter\Exception\DuplicateQueryParameter when two modules claim one name on one operation
      */
     public function __construct(iterable $declarations = [])
     {

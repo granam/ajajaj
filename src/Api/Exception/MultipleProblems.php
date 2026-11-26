@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Api\Problem;
+namespace Ajajaj\Api\Exception;
 
+use Ajajaj\Api\Problem\ApiProblem;
+use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**

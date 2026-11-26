@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Authorization\Permission;
+namespace Ajajaj\Authorization\Permission\Exception;
 
 /**
  * Two modules declared one permission name.

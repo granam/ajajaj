@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Catalogue\Source;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Source\Criteria;
-use Ajajaj\Catalogue\Source\InvalidCursor;
+use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
 use Ajajaj\Catalogue\Source\ProductSource;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Tests\FixedClock;

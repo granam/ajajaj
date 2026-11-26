@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\DeclaresQueryParameters;
-use Ajajaj\Api\QueryParameter\DuplicateQueryParameter;
+use Ajajaj\Api\QueryParameter\Exception\DuplicateQueryParameter;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameter;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;

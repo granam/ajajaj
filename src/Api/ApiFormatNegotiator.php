@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Exception\UnsupportedApiFormat;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -45,7 +46,7 @@ readonly class ApiFormatNegotiator
     }
 
     /**
-     * @throws UnsupportedApiFormat when nothing this API can produce is acceptable
+     * @throws \Ajajaj\Api\Exception\UnsupportedApiFormat when nothing this API can produce is acceptable
      */
     public function negotiate(Request $request): void
     {
