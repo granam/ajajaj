@@ -648,65 +648,65 @@ services:
     Ajajaj\Api\Problem\IdempotencyStoreUnavailableDocumentation:
         alias: ajajaj.api.idempotency_store_unavailable_documentation
 
-    ajajaj.api.invalid_request_field_documentation:
-        class: Ajajaj\Api\Problem\InvalidRequestFieldDocumentation
-    Ajajaj\Api\Problem\InvalidRequestFieldDocumentation:
-        alias: ajajaj.api.invalid_request_field_documentation
+    ajajaj.api.request_field_invalid_documentation:
+        class: Ajajaj\Api\Problem\RequestFieldInvalidDocumentation
+    Ajajaj\Api\Problem\RequestFieldInvalidDocumentation:
+        alias: ajajaj.api.request_field_invalid_documentation
 
     ajajaj.api.request_already_in_flight_documentation:
         class: Ajajaj\Api\Problem\RequestAlreadyInFlightDocumentation
     Ajajaj\Api\Problem\RequestAlreadyInFlightDocumentation:
         alias: ajajaj.api.request_already_in_flight_documentation
 
-    ajajaj.api.unreadable_request_body_documentation:
-        class: Ajajaj\Api\Problem\UnreadableRequestBodyDocumentation
-    Ajajaj\Api\Problem\UnreadableRequestBodyDocumentation:
-        alias: ajajaj.api.unreadable_request_body_documentation
+    ajajaj.api.request_body_unreadable_documentation:
+        class: Ajajaj\Api\Problem\RequestBodyUnreadableDocumentation
+    Ajajaj\Api\Problem\RequestBodyUnreadableDocumentation:
+        alias: ajajaj.api.request_body_unreadable_documentation
 
-    ajajaj.api.unsupported_api_format_documentation:
-        class: Ajajaj\Api\Problem\UnsupportedApiFormatDocumentation
-    Ajajaj\Api\Problem\UnsupportedApiFormatDocumentation:
-        alias: ajajaj.api.unsupported_api_format_documentation
+    ajajaj.api.format_not_supported_documentation:
+        class: Ajajaj\Api\Problem\ApiFormatNotSupportedDocumentation
+    Ajajaj\Api\Problem\ApiFormatNotSupportedDocumentation:
+        alias: ajajaj.api.format_not_supported_documentation
 
-    ajajaj.api.unsupported_api_version_documentation:
-        class: Ajajaj\Api\Problem\UnsupportedApiVersionDocumentation
-    Ajajaj\Api\Problem\UnsupportedApiVersionDocumentation:
-        alias: ajajaj.api.unsupported_api_version_documentation
+    ajajaj.api.version_not_supported_documentation:
+        class: Ajajaj\Api\Problem\ApiVersionNotSupportedDocumentation
+    Ajajaj\Api\Problem\ApiVersionNotSupportedDocumentation:
+        alias: ajajaj.api.version_not_supported_documentation
 
-    ajajaj.api.unsupported_request_media_type_documentation:
-        class: Ajajaj\Api\Problem\UnsupportedRequestMediaTypeDocumentation
-    Ajajaj\Api\Problem\UnsupportedRequestMediaTypeDocumentation:
-        alias: ajajaj.api.unsupported_request_media_type_documentation
+    ajajaj.api.request_media_type_not_supported_documentation:
+        class: Ajajaj\Api\Problem\RequestMediaTypeNotSupportedDocumentation
+    Ajajaj\Api\Problem\RequestMediaTypeNotSupportedDocumentation:
+        alias: ajajaj.api.request_media_type_not_supported_documentation
 
-    ajajaj.api.unusable_idempotency_key_documentation:
-        class: Ajajaj\Api\Problem\UnusableIdempotencyKeyDocumentation
-    Ajajaj\Api\Problem\UnusableIdempotencyKeyDocumentation:
-        alias: ajajaj.api.unusable_idempotency_key_documentation
+    ajajaj.api.idempotency_key_unusable_documentation:
+        class: Ajajaj\Api\Problem\IdempotencyKeyUnusableDocumentation
+    Ajajaj\Api\Problem\IdempotencyKeyUnusableDocumentation:
+        alias: ajajaj.api.idempotency_key_unusable_documentation
 
     ajajaj.authorization.permission_denied_documentation:
         class: Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation
     Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation:
         alias: ajajaj.authorization.permission_denied_documentation
 
-    ajajaj.catalogue.misshapen_query_parameter_documentation:
-        class: Ajajaj\Catalogue\Api\Problem\MisshapenQueryParameterDocumentation
-    Ajajaj\Catalogue\Api\Problem\MisshapenQueryParameterDocumentation:
-        alias: ajajaj.catalogue.misshapen_query_parameter_documentation
+    ajajaj.catalogue.query_parameter_has_wrong_shape_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\QueryParameterHasWrongShapeDocumentation
+    Ajajaj\Catalogue\Api\Problem\QueryParameterHasWrongShapeDocumentation:
+        alias: ajajaj.catalogue.query_parameter_has_wrong_shape_documentation
 
     ajajaj.catalogue.product_not_found_documentation:
         class: Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation
     Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation:
         alias: ajajaj.catalogue.product_not_found_documentation
 
-    ajajaj.catalogue.unknown_filter_field_documentation:
-        class: Ajajaj\Catalogue\Api\Problem\UnknownFilterFieldDocumentation
-    Ajajaj\Catalogue\Api\Problem\UnknownFilterFieldDocumentation:
-        alias: ajajaj.catalogue.unknown_filter_field_documentation
+    ajajaj.catalogue.filter_field_unknown_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\FilterFieldUnknownDocumentation
+    Ajajaj\Catalogue\Api\Problem\FilterFieldUnknownDocumentation:
+        alias: ajajaj.catalogue.filter_field_unknown_documentation
 
-    ajajaj.catalogue.unknown_query_parameter_documentation:
-        class: Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation
-    Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation:
-        alias: ajajaj.catalogue.unknown_query_parameter_documentation
+    ajajaj.catalogue.query_parameter_unknown_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\QueryParameterUnknownDocumentation
+    Ajajaj\Catalogue\Api\Problem\QueryParameterUnknownDocumentation:
+        alias: ajajaj.catalogue.query_parameter_unknown_documentation
 
     ajajaj.identity.authentication_required_documentation:
         class: Ajajaj\Identity\Api\Problem\AuthenticationRequiredDocumentation

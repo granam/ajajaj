@@ -101,7 +101,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
     {
         $problem = $this->jsonFor('/products?customerGrup=wholesale');
 
-        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-unknown', $problem['type']);
         self::assertSame('customerGrup', self::givenParameter($problem));
     }
 
@@ -140,7 +140,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
         // with the bracketed one as the remedy.
         $problem = $this->jsonFor('/products?warehouse=brno');
 
-        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type']);
         self::assertSame('warehouse', self::givenParameter($problem));
 
         $metadata = $problem['metadata'];
@@ -179,7 +179,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
     {
         $problem = $this->jsonFor('/products/1560?customerGroup=wholesale');
 
-        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-unknown', $problem['type']);
         self::assertSame(['currency'], self::allowedNames($problem));
     }
 

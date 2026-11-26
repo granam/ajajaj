@@ -39,8 +39,8 @@ class IdempotencyKeyUnusable extends BadRequestHttpException implements Provides
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unusable-idempotency-key',
-            title: 'Unusable idempotency key',
+            type: 'idempotency-key-unusable',
+            title: 'Idempotency key unusable',
             status: $this->getStatusCode(),
             metadata: ProblemMetadata::forHeader(
                 $this->header,

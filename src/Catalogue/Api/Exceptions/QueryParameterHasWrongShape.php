@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * accepting `?availability=in_stock` beside `?availability[]=in_stock` would publish one
  * name describing two shapes, and leave a client guessing which the endpoint meant.
  *
- * A type of its own rather than an `invalid-query-parameter`, because the remedy differs:
+ * A type of its own rather than a `query-parameter-invalid`, because the remedy differs:
  * the value is not wrong, its shape is, and a client fixing this changes how it encodes the
  * request rather than what it asks for. It is also the one parameter problem with no
  * `given.value` — an array has no scalar form — and `QueryParameterInvalid` publishes that
@@ -55,8 +55,8 @@ class QueryParameterHasWrongShape extends BadRequestHttpException implements Pro
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'misshapen-query-parameter',
-            title: 'Misshapen query parameter',
+            type: 'query-parameter-has-wrong-shape',
+            title: 'Query parameter has wrong shape',
             status: 400,
             // No `given.value`: half the cases carry an array, and there is no scalar that
             // faithfully stands for one. Omitted in both directions rather than published for

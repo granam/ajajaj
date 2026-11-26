@@ -143,7 +143,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         $body = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request', $body['type']);
+        self::assertSame('/errors/request-has-several-problems', $body['type']);
         self::assertArrayHasKey('errors', $body);
 
         $pointers = self::pointersOf($body);
@@ -159,7 +159,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
 
         foreach ($body['errors'] as $problem) {
             self::assertIsArray($problem);
-            self::assertSame('/errors/invalid-request-field', $problem['type']);
+            self::assertSame('/errors/request-field-invalid', $problem['type']);
             self::assertSame(422, $problem['status']);
         }
     }
@@ -224,7 +224,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         $body = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request-field', $body['type']);
+        self::assertSame('/errors/request-field-invalid', $body['type']);
         // One problem stays one problem. Wrapping it would make every client unwrap a
         // one-element array forever, for what is by far the common case.
         self::assertArrayNotHasKey('errors', $body);
@@ -247,7 +247,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         // 400, not 422: the endpoint could not read the request at all, which is a different
         // remedy from a value that broke a rule.
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/unreadable-request-body', $body['type']);
+        self::assertSame('/errors/request-body-unreadable', $body['type']);
         self::assertSame('', self::pointerOf($body));
     }
 
@@ -263,7 +263,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/unreadable-request-body',
+            '/errors/request-body-unreadable',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -278,7 +278,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         // Accepting it quietly would answer 200 having stored nothing, and the client would
         // believe it saved — the same failure an unknown query parameter is refused for.
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request-field', $body['type']);
+        self::assertSame('/errors/request-field-invalid', $body['type']);
         self::assertSame('/desciption', self::pointerOf($body));
         // The value the client sent, not null: `given.value` means "what you sent" on every
         // problem type, and a typo'd field is exactly where someone needs to see what reached
@@ -535,8 +535,8 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         $body = $this->patch('1560', ['translations' => ['zh-cmn-Hans-CN' => ['name' => 'n', 'slug' => 'nnn']]]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request-field', $body['type']);
-        // The pointer, not just the type: `invalid-request-field` is what a bad slug and a
+        self::assertSame('/errors/request-field-invalid', $body['type']);
+        // The pointer, not just the type: `request-field-invalid` is what a bad slug and a
         // blank name answer too, so without this the test would still pass on some *other*
         // failure if the length constraint were removed.
         self::assertSame('/translations/zh-cmn-Hans-CN/locale', self::pointerOf($body));
@@ -690,7 +690,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         ]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request-field', $created['type']);
+        self::assertSame('/errors/request-field-invalid', $created['type']);
 
         // And a patch moving an existing product onto a taken slug, which is the same
         // collision reached from the other side.
@@ -705,7 +705,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         $patched = $this->patch('7777', ['translations' => ['cs' => ['slug' => 'kolagenovy-krem']]]);
 
         self::assertSame(422, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/invalid-request-field', $patched['type']);
+        self::assertSame('/errors/request-field-invalid', $patched['type']);
     }
 
     #[Test]
@@ -764,7 +764,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         // The media type is what tells a client the omission rule without reading prose.
         // Accepting plain JSON would let one send a merge patch believing PUT semantics.
         self::assertSame(415, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/unsupported-request-media-type', $body['type']);
+        self::assertSame('/errors/request-media-type-not-supported', $body['type']);
         self::assertSame('Content-Type', self::given($body, 'header'));
         self::assertSame(
             [self::MERGE_PATCH],

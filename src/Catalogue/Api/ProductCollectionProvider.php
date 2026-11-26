@@ -259,13 +259,13 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // Asked before any getString()/getInt() below, which is what the check is for: those
         // throw on a non-scalar value, so an array reaching one of them would end the request
         // in the framework's vocabulary before this endpoint could name a remedy.
-        $misshapen = $this->parameterShapes->refuseMisshapenValues(
+        $wrongShapeProblems = $this->parameterShapes->refuseValuesOfWrongShape(
             $request->query->all(),
             OperationName::ProductCollection,
         );
 
         /** @var list<ProvidesApiProblem&\Throwable> $problems */
-        $problems = \array_merge($this->unknownParameters($request), $misshapen);
+        $problems = \array_merge($this->unknownParameters($request), $wrongShapeProblems);
 
         // Raised as soon as any value arrived in the wrong shape, rather than collected
         // onwards with the rest. Every check below reads a value, and a value of the wrong
@@ -274,7 +274,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // problems. An unknown *name* does not block coercion and so is not raised here: it
         // travels with the value failures, which is what lets `?priceMin=6&priceMax=3&bogus=1`
         // report the inverted band and the typo together.
-        if ($misshapen !== []) {
+        if ($wrongShapeProblems !== []) {
             $this->raise($problems);
         }
 

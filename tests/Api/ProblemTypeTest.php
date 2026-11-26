@@ -53,8 +53,8 @@ class ProblemTypeTest extends WorkerModeWebTestCase
     {
         $problem = $this->problemFor('/products?sort=price');
 
-        self::assertSame('/errors/unknown-sort-field', $problem['type']);
-        self::assertSame('Unknown sort field', $problem['title']);
+        self::assertSame('/errors/sort-field-unknown', $problem['type']);
+        self::assertSame('Sort field unknown', $problem['title']);
         self::assertSame(400, $problem['status']);
         self::assertSame('sort', $problem['metadata']['given']['parameter']);
         self::assertSame('price', $problem['metadata']['given']['value']);
@@ -72,7 +72,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
         $badCursor = $this->problemFor('/products?after=not-a-cursor');
         $badSort = $this->problemFor('/products?sort=price');
 
-        self::assertSame('/errors/unreadable-cursor', $badCursor['type']);
+        self::assertSame('/errors/cursor-unreadable', $badCursor['type']);
         self::assertSame('after', $badCursor['metadata']['given']['parameter']);
         self::assertNotSame($badSort['type'], $badCursor['type']);
     }
@@ -82,7 +82,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
     {
         $problem = $this->problemFor('/products?limit=5000');
 
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
         self::assertSame('limit', $problem['metadata']['given']['parameter']);
         self::assertSame(5000, $problem['metadata']['given']['value']);
         self::assertSame(1, $problem['metadata']['expected']['minimum']);
@@ -120,7 +120,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
         ] as $uri => [$expectedParameter, $expectedAllowed]) {
             $problem = $this->problemFor($uri);
 
-            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $uri);
+            self::assertSame('/errors/query-parameter-unknown', $problem['type'], $uri);
             self::assertSame(400, $problem['status'], $uri);
             self::assertSame($expectedParameter, $problem['metadata']['given']['parameter'], $uri);
             self::assertContains($expectedAllowed, $problem['metadata']['expected']['allowed'], $uri);
@@ -136,7 +136,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
     {
         $problem = $this->problemFor('/products/9999?nonsense=1');
 
-        self::assertSame('/errors/unknown-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-unknown', $problem['type']);
     }
 
     /**
@@ -147,7 +147,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
     {
         $problem = $this->problemFor('/products?nonsense=1&alsoWrong=2');
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
         self::assertSame(
             ['nonsense', 'alsoWrong'],
             \array_map(
@@ -310,7 +310,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
     {
         $problem = $this->problemFor('/products?limit=5000&countMode=maybe&direction=sideways');
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
         self::assertSame(400, $problem['status']);
         self::assertCount(3, $problem['errors']);
 
@@ -353,7 +353,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
         $problem = $this->problemFor('/products?limit=5000');
 
         self::assertArrayNotHasKey('errors', $problem);
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
     }
 
     /**

@@ -7,13 +7,13 @@ namespace Ajajaj\Catalogue\Api\Problem;
 use Ajajaj\Api\Problem\DocumentsProblemType;
 
 /**
- * What an `unknown-filter-field` body carries beyond the standard members.
+ * What a `filter-field-unknown` body carries beyond the standard members.
  */
-readonly class UnknownFilterFieldDocumentation implements DocumentsProblemType
+readonly class FilterFieldUnknownDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'unknown-filter-field';
+        return 'filter-field-unknown';
     }
 
     public function metadataProperties(): array

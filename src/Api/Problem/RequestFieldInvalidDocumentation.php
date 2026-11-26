@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 /**
- * What an `invalid-request-field` body carries beyond the standard members.
+ * What a `request-field-invalid` body carries beyond the standard members.
  *
  * Core rather than a module's, for the same reason as the version and format types: a field
  * of a request body failing a rule is the API's own concern and addresses itself in RFC
@@ -16,11 +16,11 @@ namespace Ajajaj\Api\Problem;
  * is added here. Declared anyway so the type appears in the published components with its
  * description, since a client can receive it from every write endpoint.
  */
-readonly class InvalidRequestFieldDocumentation implements DocumentsProblemType
+readonly class RequestFieldInvalidDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'invalid-request-field';
+        return 'request-field-invalid';
     }
 
     public function metadataProperties(): array

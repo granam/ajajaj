@@ -19,7 +19,7 @@ namespace Ajajaj\Api\Problem;
 readonly class ApiProblem
 {
     /**
-     * @param string               $type     slug, e.g. 'unknown-sort-field'
+     * @param string               $type     slug, e.g. 'sort-field-unknown'
      * @param string               $title    short, human-readable, and *stable* — a client may
      *                                       display it, so it must not vary with the instance
      * @param ProblemMetadata|null $metadata the machine-readable circumstances of this problem —

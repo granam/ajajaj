@@ -518,7 +518,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/unreadable-cursor',
+            '/errors/cursor-unreadable',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -572,7 +572,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             );
 
             $problem = ResponseBody::json($this->client->getResponse());
-            self::assertSame('/errors/invalid-query-parameter', $problem['type'], $malformed);
+            self::assertSame('/errors/query-parameter-invalid', $problem['type'], $malformed);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -614,7 +614,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
         $problem = ResponseBody::json($this->client->getResponse());
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -637,7 +637,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
 
         $problem = ResponseBody::json($this->client->getResponse());
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -673,7 +673,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsArray($errors);
@@ -827,7 +827,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1102,7 +1102,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1138,7 +1138,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             );
 
             $problem = ResponseBody::json($this->client->getResponse());
-            self::assertSame('/errors/invalid-query-parameter', $problem['type'], $malformed);
+            self::assertSame('/errors/query-parameter-invalid', $problem['type'], $malformed);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1164,7 +1164,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsList($errors);
@@ -1282,7 +1282,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsList($errors);
@@ -1295,11 +1295,11 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         }
 
         self::assertContains(
-            '/errors/invalid-query-parameter',
+            '/errors/query-parameter-invalid',
             $types,
             'The inverted band must be reported even when another parameter also failed.',
         );
-        self::assertContains('/errors/unknown-query-parameter', $types);
+        self::assertContains('/errors/query-parameter-unknown', $types);
     }
 
     /**
@@ -1348,7 +1348,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-invalid', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1381,7 +1381,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/invalid-query-parameter',
+            '/errors/query-parameter-invalid',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -1491,7 +1491,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/unknown-query-parameter',
+            '/errors/query-parameter-unknown',
             ResponseBody::json($this->client->getResponse())['type'],
         );
 
@@ -1501,7 +1501,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/unknown-query-parameter',
+            '/errors/query-parameter-unknown',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -1551,7 +1551,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1586,7 +1586,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1625,7 +1625,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/misshapen-query-parameter', $problem['type'], $wrong);
+            self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type'], $wrong);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1651,7 +1651,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
+            self::assertSame('/errors/query-parameter-unknown', $problem['type'], $query);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1670,7 +1670,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
      * one round trip rather than two.
      */
     #[Test]
-    public function several_misshapen_parameters_are_reported_together(): void
+    public function several_parameters_of_the_wrong_shape_are_reported_together(): void
     {
         $this->client->request('GET', '/products?availability=in_stock&limit[]=5');
 
@@ -1678,7 +1678,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsList($errors);
@@ -1687,7 +1687,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         foreach ($errors as $error) {
             self::assertIsArray($error);
-            self::assertSame('/errors/misshapen-query-parameter', $error['type']);
+            self::assertSame('/errors/query-parameter-has-wrong-shape', $error['type']);
 
             $metadata = $error['metadata'];
             self::assertIsArray($metadata);
@@ -1705,7 +1705,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
      * client's to fix — reporting only one would send it back for the other.
      */
     #[Test]
-    public function a_misshapen_value_and_an_unknown_name_are_reported_together(): void
+    public function a_value_of_the_wrong_shape_and_an_unknown_name_are_reported_together(): void
     {
         $this->client->request('GET', '/products?limit[]=5&bogus=1');
 
@@ -1713,7 +1713,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsList($errors);
@@ -1725,8 +1725,8 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             $types[] = $error['type'];
         }
 
-        self::assertContains('/errors/misshapen-query-parameter', $types);
-        self::assertContains('/errors/unknown-query-parameter', $types);
+        self::assertContains('/errors/query-parameter-has-wrong-shape', $types);
+        self::assertContains('/errors/query-parameter-unknown', $types);
     }
 
     /**
@@ -1743,14 +1743,14 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
      * recognising a name reads no value.
      */
     #[Test]
-    public function a_misshapen_value_defers_the_other_value_checks_but_not_the_name_check(): void
+    public function a_value_of_the_wrong_shape_defers_the_other_value_checks_but_not_the_name_check(): void
     {
         $this->client->request('GET', '/products?availability=in_stock&limit=5000');
 
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshapen-query-parameter',
+            '/errors/query-parameter-has-wrong-shape',
             $problem['type'],
             'A value that was never read cannot be reported as invalid.',
         );
@@ -1759,7 +1759,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/invalid-request', $problem['type']);
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
 
         $errors = $problem['errors'];
         self::assertIsList($errors);
@@ -1772,7 +1772,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         }
 
         self::assertSame(
-            ['/errors/unknown-query-parameter', '/errors/misshapen-query-parameter'],
+            ['/errors/query-parameter-unknown', '/errors/query-parameter-has-wrong-shape'],
             $types,
             'The unknown name is reported beside the shape; the unread limit still is not.',
         );
@@ -1785,14 +1785,14 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
      * cast to nought.
      */
     #[Test]
-    public function a_misshapen_value_is_not_also_reported_as_an_invalid_value(): void
+    public function a_value_of_the_wrong_shape_is_not_also_reported_as_an_invalid_value(): void
     {
         $this->client->request('GET', '/products?limit[]=5');
 
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshapen-query-parameter',
+            '/errors/query-parameter-has-wrong-shape',
             $problem['type'],
             'One mistake is one problem: the value was never read, so there is nothing to report as invalid.',
         );
@@ -1818,7 +1818,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/misshapen-query-parameter', $problem['type'], $query);
+            self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type'], $query);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1847,7 +1847,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshapen-query-parameter',
+            '/errors/query-parameter-has-wrong-shape',
             $problem['type'],
             'One mistake stays one problem rather than being wrapped in an envelope.',
         );
@@ -1860,7 +1860,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
      * `availability[][]` are different mistakes that must not be reported as one.
      */
     #[Test]
-    public function a_misshapen_name_is_reported_as_the_client_spelled_it(): void
+    public function a_name_of_the_wrong_shape_is_reported_as_the_client_spelled_it(): void
     {
         foreach (
             [
@@ -1920,7 +1920,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             );
 
             self::assertSame(
-                '/errors/misshapen-query-parameter',
+                '/errors/query-parameter-has-wrong-shape',
                 ResponseBody::json($this->client->getResponse())['type'],
                 $query,
             );
@@ -1951,7 +1951,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
+            self::assertSame('/errors/query-parameter-unknown', $problem['type'], $query);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);

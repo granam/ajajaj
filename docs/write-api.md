@@ -86,22 +86,22 @@ sub-resource, not a second whole-API convention.
 
 ```json
 {
-  "type": "/errors/invalid-request",
-  "title": "Invalid request",
+  "type": "/errors/request-has-several-problems",
+  "title": "Request has several problems",
   "status": 422,
   "detail": "2 problems with this request.",
   "metadata": {},
   "errors": [
     {
-      "type": "/errors/invalid-request-field",
-      "title": "Invalid request field",
+      "type": "/errors/request-field-invalid",
+      "title": "Request field invalid",
       "status": 422,
       "detail": "A slug may contain only lower-case letters, digits and single hyphens.",
       "metadata": { "given": { "pointer": "/translations/cs/slug", "value": "Kolagen_XL" } }
     },
     {
-      "type": "/errors/invalid-request-field",
-      "title": "Invalid request field",
+      "type": "/errors/request-field-invalid",
+      "title": "Request field invalid",
       "status": 422,
       "detail": "A product needs a code.",
       "metadata": { "given": { "pointer": "/code", "value": "" } }

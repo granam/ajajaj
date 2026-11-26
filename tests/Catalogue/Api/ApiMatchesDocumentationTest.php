@@ -299,7 +299,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
     public function the_unknown_filter_field_problem_documents_the_field_it_names(): void
     {
         $published = \json_encode(
-            $this->publishedSchemas()['ProblemUnknownFilterField'] ?? null,
+            $this->publishedSchemas()['ProblemFilterFieldUnknown'] ?? null,
             \JSON_THROW_ON_ERROR,
         );
 

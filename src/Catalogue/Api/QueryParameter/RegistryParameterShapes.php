@@ -14,7 +14,7 @@ readonly class RegistryParameterShapes implements ParameterShapes
         private QueryParameterRegistry $queryParameters,
     ) {}
 
-    public function refuseMisshapenValues(array $query, OperationName $operation): array
+    public function refuseValuesOfWrongShape(array $query, OperationName $operation): array
     {
         $allowed = $this->queryParameters->acceptedNames($operation);
         $problems = [];

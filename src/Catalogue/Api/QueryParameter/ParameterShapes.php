@@ -41,7 +41,7 @@ interface ParameterShapes
      *
      * @return list<QueryParameterHasWrongShape>
      */
-    public function refuseMisshapenValues(array $query, OperationName $operation): array;
+    public function refuseValuesOfWrongShape(array $query, OperationName $operation): array;
 
     /**
      * How the client spelled one parameter, as a name it would recognise.

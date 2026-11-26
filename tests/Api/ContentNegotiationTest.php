@@ -20,7 +20,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * One unsupported version, one error — on every route.
  *
  * The failure this exists to prevent was silent to a client branching on `status`: both
- * routes answered 406, but only the entrypoint published `unsupported-api-version` with the
+ * routes answered 406, but only the entrypoint published `api-version-not-supported` with the
  * supported media types in `metadata`. The catalogue routes are API Platform operations,
  * whose own content negotiation ran first and threw a bare `NotAcceptableHttpException`, so
  * the richer error was reachable on exactly the route a client is least likely to call.
@@ -128,7 +128,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         foreach (['/', '/products', '/products/1560'] as $uri) {
             $problem = $this->problemFor($uri, 'application/vnd.ajajaj.v9+json');
 
-            self::assertSame('/errors/unsupported-api-version', $problem['type'], $uri);
+            self::assertSame('/errors/api-version-not-supported', $problem['type'], $uri);
             self::assertSame(406, $problem['status'], $uri);
         }
     }
@@ -170,7 +170,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         foreach (['/', '/products', '/products/1560'] as $uri) {
             $problem = $this->problemFor($uri, 'text/csv');
 
-            self::assertNotSame('/errors/unsupported-api-version', $problem['type'], $uri);
+            self::assertNotSame('/errors/api-version-not-supported', $problem['type'], $uri);
             self::assertSame(406, $problem['status'], $uri);
         }
     }
@@ -187,7 +187,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         foreach (['/', '/products', '/products/1560'] as $uri) {
             $problem = $this->problemFor($uri, 'text/csv');
 
-            self::assertSame('/errors/unsupported-api-format', $problem['type'], $uri);
+            self::assertSame('/errors/api-format-not-supported', $problem['type'], $uri);
             self::assertSame(406, $problem['status'], $uri);
 
             $given = $this->givenOf($uri, 'text/csv');
@@ -211,7 +211,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     {
         foreach (['/', '/products', '/products/1560'] as $uri) {
             self::assertSame(
-                '/errors/unsupported-api-version',
+                '/errors/api-version-not-supported',
                 $this->problemFor($uri, 'application/vnd.ajajaj.v9+json')['type'],
                 $uri,
             );
@@ -274,8 +274,8 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     /**
      * Both types must be findable in the documentation, or a client cannot learn that the two
      * 406s exist, let alone which one tells it to change the version and which the media type.
-     * Neither was published before: `unsupported-api-version` had no DocumentsProblemType at
-     * all, and `unsupported-api-format` did not exist.
+     * Neither was published before: `api-version-not-supported` had no DocumentsProblemType at
+     * all, and `api-format-not-supported` did not exist.
      *
      * `properties` is asserted to be an *object* because an empty PHP array encodes as `[]`,
      * which OpenAPI rejects — `properties` must be a map. Both of these declare no metadata of
@@ -292,7 +292,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         $schemas = $schemas['schemas'] ?? null;
         self::assertIsArray($schemas);
 
-        foreach (['ProblemUnsupportedApiVersion', 'ProblemUnsupportedApiFormat'] as $component) {
+        foreach (['ProblemApiVersionNotSupported', 'ProblemApiFormatNotSupported'] as $component) {
             self::assertArrayHasKey($component, $schemas, $component);
 
             $allOf = $schemas[$component]['allOf'] ?? null;
@@ -447,7 +447,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
                 $problem = $this->problemFor($uri, $accept);
 
                 self::assertSame(
-                    '/errors/unsupported-api-version',
+                    '/errors/api-version-not-supported',
                     $problem['type'],
                     \sprintf('%s with Accept: %s', $uri, $accept),
                 );
@@ -489,7 +489,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             $problem = ResponseBody::json($this->client->getResponse());
 
             self::assertSame(406, $this->client->getResponse()->getStatusCode(), $accept);
-            self::assertSame('/errors/unsupported-api-version', $problem['type'], $accept);
+            self::assertSame('/errors/api-version-not-supported', $problem['type'], $accept);
 
             $this->client->request(
                 'POST',
@@ -504,7 +504,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             $problem = ResponseBody::json($this->client->getResponse());
 
             self::assertSame(406, $this->client->getResponse()->getStatusCode(), $accept);
-            self::assertSame('/errors/unsupported-api-version', $problem['type'], $accept);
+            self::assertSame('/errors/api-version-not-supported', $problem['type'], $accept);
         }
     }
 
@@ -545,8 +545,8 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
      * `application/merge-patch+json` is an *input* format — the response to a patch is an
      * ordinary product representation — so a client that mirrors its `Content-Type` into
      * `Accept` is asking for a type this route cannot produce. That is a plausible mistake
-     * rather than an exotic one, and it answers `unsupported-api-format`, not
-     * `unsupported-api-version`: the remedies differ, which is the whole reason those are two
+     * rather than an exotic one, and it answers `api-format-not-supported`, not
+     * `api-version-not-supported`: the remedies differ, which is the whole reason those are two
      * types. Pinned because it was previously emergent behaviour nothing had decided.
      */
     #[Test]
@@ -565,7 +565,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(406, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/unsupported-api-format', $problem['type']);
+        self::assertSame('/errors/api-format-not-supported', $problem['type']);
 
         // A wildcard beside it is a genuine alternative the route can serve, so the same
         // client adding `*/*` gets its patch applied rather than a second refusal.
@@ -637,8 +637,8 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
      * One header, one answer, across every route that serves the resource formats — the
      * property this change could most easily have broken. `/validation_errors/{id}` did break
      * it: the waiver and the format negotiator were gated on different signals, so that route
-     * fell between them and answered `unsupported-api-format` where the others answered
-     * `unsupported-api-version`. Both are 406, so only the `type` shows it.
+     * fell between them and answered `api-format-not-supported` where the others answered
+     * `api-version-not-supported`. Both are 406, so only the `type` shows it.
      *
      * Deliberately *not* every route. `text/html` is a type API Platform's own routes can serve
      * and ours cannot, so it waives there and refuses here — `/docs` and `/errors/{status}`
@@ -652,7 +652,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
         foreach (['/', '/products', '/products/1560', '/validation_errors/abc'] as $uri) {
             $problem = $this->problemFor($uri, 'application/vnd.ajajaj.v9+json, text/html');
 
-            self::assertSame('/errors/unsupported-api-version', $problem['type'], $uri);
+            self::assertSame('/errors/api-version-not-supported', $problem['type'], $uri);
             self::assertSame(406, $problem['status'], $uri);
         }
     }
@@ -756,7 +756,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             // one that would let a route silently answer the wrong `type`.
             if ($expected === 406) {
                 self::assertSame(
-                    '/errors/unsupported-api-version',
+                    '/errors/api-version-not-supported',
                     ResponseBody::json($this->client->getResponse())['type'],
                     $where,
                 );

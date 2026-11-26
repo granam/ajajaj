@@ -37,7 +37,7 @@ class ProblemMetadataTest extends TestCase
 
             public function apiProblem(): ApiProblem
             {
-                return new ApiProblem('invalid-query-parameter', 'Invalid query parameter', 400, $this->metadata);
+                return new ApiProblem('query-parameter-invalid', 'Query parameter invalid', 400, $this->metadata);
             }
         };
 

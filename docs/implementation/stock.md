@@ -57,7 +57,7 @@ listener already re-projects when the flag changes ([docs/projection.md](../proj
 That is why this filter needed no migration and no new resolver — the whole cost was paid by
 the projection, which is what that mechanism exists for.
 
-An unknown state is refused with `invalid-query-parameter` rather than ignored, and one bad
+An unknown state is refused with `query-parameter-invalid` rather than ignored, and one bad
 state refuses the whole filter: accepting the rest would answer a narrower question than the
 client asked, with no way for it to notice. A state nothing is in yet — `pre_order` today — is
 a valid ask and an empty page, not a 400.

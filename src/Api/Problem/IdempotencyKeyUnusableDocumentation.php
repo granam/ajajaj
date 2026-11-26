@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-readonly class UnusableIdempotencyKeyDocumentation implements DocumentsProblemType
+readonly class IdempotencyKeyUnusableDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'unusable-idempotency-key';
+        return 'idempotency-key-unusable';
     }
 
     public function metadataProperties(): array

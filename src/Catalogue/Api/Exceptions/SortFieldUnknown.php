@@ -34,8 +34,8 @@ class SortFieldUnknown extends BadRequestHttpException implements ProvidesApiPro
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unknown-sort-field',
-            title: 'Unknown sort field',
+            type: 'sort-field-unknown',
+            title: 'Sort field unknown',
             status: 400,
             metadata: ProblemMetadata::forParameter('sort', $this->field, ['allowed' => $this->allowed]),
         );

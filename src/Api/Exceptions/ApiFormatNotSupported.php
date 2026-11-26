@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * The client asked for a representation this API cannot produce at all — `text/csv`, not a
  * version of ours it does not have.
  *
- * A distinct type from `unsupported-api-version` because the remedies differ and a client
+ * A distinct type from `api-version-not-supported` because the remedies differ and a client
  * must be able to tell them apart: one is corrected by naming a version that exists, the
  * other by accepting a media type we can actually serialize. Collapsing them would tell a
  * client asking for CSV that it named a version that does not exist, which is not what
@@ -47,8 +47,8 @@ class ApiFormatNotSupported extends NotAcceptableHttpException implements Provid
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unsupported-api-format',
-            title: 'Unsupported API format',
+            type: 'api-format-not-supported',
+            title: 'API format not supported',
             status: 406,
             metadata: ProblemMetadata::forHeader(
                 'Accept',

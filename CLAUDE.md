@@ -65,7 +65,9 @@ Full text: [services-and-interfaces.md](docs/implementation/services-and-interfa
 `tests/CodingRules/NamingConventionsTest.php` checks the rules it marks ✔. The ones most easily
 broken:
 
-- One concept, one word: `allowed` (not `supported`), admin, misshapen, `countMode`, registry.
+- One concept, one word: `allowed` (not `supported`), admin, `countMode`, registry.
+- A problem's slug and title are its exception's name: `SortFieldUnknown` publishes
+  `sort-field-unknown`.
 - An implementation is *how* + *interface* (`DoctrineProductSource`).
 - An exception is in an `Exceptions/` folder; one that renders a problem is in
   `<Module>/Api/Exceptions/`. No `Exception` suffix, and the name reads as what happened:
@@ -216,8 +218,8 @@ Full text: [api-platform.md](docs/implementation/api-platform.md)
   refuse a format on a route carrying `_api_resource_class` or `_api_respond`:** the listener skips
   its own format check there. `/validation_errors/{id}` carries neither, and is deliberately treated
   like our own routes.
-- An unimplemented version is a 406, `unsupported-api-version` (distinct from
-  `unsupported-api-format`). Only a concrete type the route can serve waives it; **a wildcard never
+- An unimplemented version is a 406, `api-version-not-supported` (distinct from
+  `api-format-not-supported`). Only a concrete type the route can serve waives it; **a wildcard never
   does**.
 - Parse `Accept` only through `AcceptHeader`: it is a list of alternatives, `q=0` is a rejection,
   and media-range parameters are stripped.
@@ -257,8 +259,8 @@ Full text: [query-parameters.md](docs/implementation/query-parameters.md)
   use the constructor only for what they cannot express, such as `extra`.
 - Domain data goes in `metadata`, never at the top level. Qualify an ambiguous name by nesting
   (`product: { code }`), not `productCode` or a dotted key. Names use only letters, digits and `_`.
-- `errors` is **only for several distinct failures**, each a whole problem, under an
-  `invalid-request` envelope with empty `metadata`. **A single failure is never wrapped.**
+- `errors` is **only for several distinct failures**, each a whole problem, under a
+  `request-has-several-problems` envelope with empty `metadata`. **A single failure is never wrapped.**
 - `ProblemSchema` names no domain concept; a module documents its own types with
   `DocumentsProblemType`.
 - **Debug is production plus members** (`exception`), never fewer or altered ones. The one

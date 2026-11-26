@@ -7,7 +7,7 @@ namespace Ajajaj\Catalogue\Api\Problem;
 use Ajajaj\Api\Problem\DocumentsProblemType;
 
 /**
- * What an `unknown-query-parameter` body carries beyond the standard members.
+ * What a `query-parameter-unknown` body carries beyond the standard members.
  *
  * Nothing of its own: the offending name is `given.parameter` and the accepted set is
  * `expected.allowed`, both part of the core vocabulary. Declared anyway so the type appears
@@ -15,11 +15,11 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * should be able to find every error it can receive, including the ones whose metadata the
  * envelope already describes.
  */
-readonly class UnknownQueryParameterDocumentation implements DocumentsProblemType
+readonly class QueryParameterUnknownDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'unknown-query-parameter';
+        return 'query-parameter-unknown';
     }
 
     public function metadataProperties(): array

@@ -12,7 +12,7 @@ reviewer.
 |---|---|---|
 | `allowed` | `supported`, `accepted`, `available` | the list of acceptable values in `metadata.expected` |
 | admin | administrator | `AdminUser`, `AdminUserFactory`, `ajajaj:admin:create` |
-| misshapen | misshaped | where one word is needed for a value of the wrong shape, as in the slug `misshapen-query-parameter` |
+| wrong shape | misshapen, misshaped | names of what deals with such a value: `QueryParameterHasWrongShape`, `refuseValuesOfWrongShape()` |
 | `countMode` | `count` | the query parameter, in code, errors and published descriptions |
 | registry | vocabulary | the class holding what all modules declared (the *set* of names may still be called a vocabulary) |
 | create | diff | writing a new migration |
@@ -35,7 +35,7 @@ spelling: `serialize`, `authorization`, `Content-Type`.
 - The same shape serves a vendor interface that is a seam of ours
   (`NextrasMigrationsConfiguration`).
 - A class implementing a capability is named for what it is: `CataloguePermissions` (module +
-  what it declares), `ProductNotFoundDocumentation` (problem slug + `Documentation`).
+  what it declares), `ProductNotFoundDocumentation` (exception + `Documentation`).
 - No `Ajajaj` prefix, because the namespace already says it. A Symfony bundle is the exception
   (`AjajajStateGuardBundle`): Symfony derives the configuration key from the class name.
 - ✔ A short class name is used once across `src/` and `tests/`. A Foundry factory is therefore
@@ -122,19 +122,20 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - Query parameters and response members are camelCase; headers follow HTTP. A parameter is named
   for what it takes (`countMode`). Error details, OpenAPI descriptions and docblocks use its
   current name.
-- A problem slug is a published name of its own. It keeps its spelling when its exception class
-  is renamed: `SortFieldUnknown` publishes `unknown-sort-field`.
-- ✔ A class documenting a problem type is named for the slug it documents
-  (`ProductNotFoundDocumentation` documents `product-not-found`), and an exception publishes that
-  slug. Each problem exception writes exactly one slug, as a literal, and no two share one. Not
-  every problem type has such a documenting class yet.
+- ✔ **A problem type has one name everywhere.** Its slug is the exception's class name in
+  kebab-case, and its title is the same words in sentence case: `SortFieldUnknown` publishes
+  `sort-field-unknown`, titled "Sort field unknown". Each is written once, as a literal.
+- ✔ The class documenting a problem type is `<Exception>Documentation`. Not every type has one
+  yet.
+- So renaming such an exception changes the public API. Settle the name before a client depends
+  on it.
 - In `metadata.expected`, a limit on a value uses the JSON Schema keyword (`minimum`, `maximum`,
   `maxLength`, `pattern`), a list of acceptable values is `allowed`, and anything else is named for
   what was expected (`permission`, `parameter`). A rule relating two parameters names the other
   one (`priceMax`), never `maximum`, which means the largest value *this* parameter may take.
 - `metadata.given.parameter` names a query parameter: a declared one, or the
-  client's own spelling when the spelling is what is wrong (`unknown-query-parameter`,
-  `misshapen-query-parameter`). Any other fact goes into a named object (`product: {code}`,
+  client's own spelling when the spelling is what is wrong (`query-parameter-unknown`,
+  `query-parameter-has-wrong-shape`). Any other fact goes into a named object (`product: {code}`,
   `filter: {field}`).
 - A console command is `ajajaj:<subject>:<verb>`.
 - **An operation of ours has one verb** in its command, seam method and Make target: `continue`,

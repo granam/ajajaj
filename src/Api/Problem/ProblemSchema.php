@@ -76,12 +76,12 @@ class ProblemSchema
                     'description' => 'Stable identifier for the error kind — the member to branch '
                         . 'on. Relative and the same in every deployment, so it identifies the '
                         . 'error rather than the host; do not dereference it.',
-                    'example' => '/errors/unknown-sort-field',
+                    'example' => '/errors/sort-field-unknown',
                 ],
                 'title' => [
                     'type' => 'string',
                     'description' => 'Short, stable summary of the error kind. Safe to display.',
-                    'example' => 'Unknown sort field',
+                    'example' => 'Sort field unknown',
                 ],
                 'status' => [
                     'type' => 'integer',
@@ -109,9 +109,9 @@ class ProblemSchema
                             'type' => [
                                 'type' => 'string',
                                 'format' => 'uri-reference',
-                                'example' => '/errors/invalid-query-parameter',
+                                'example' => '/errors/query-parameter-invalid',
                             ],
-                            'title' => ['type' => 'string', 'example' => 'Invalid query parameter'],
+                            'title' => ['type' => 'string', 'example' => 'Query parameter invalid'],
                             'status' => ['type' => 'integer', 'example' => 400],
                             'detail' => [
                                 'type' => 'string',

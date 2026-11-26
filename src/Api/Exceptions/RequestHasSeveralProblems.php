@@ -48,8 +48,8 @@ class RequestHasSeveralProblems extends HttpException implements ProvidesApiProb
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'invalid-request',
-            title: 'Invalid request',
+            type: 'request-has-several-problems',
+            title: 'Request has several problems',
             status: $this->getStatusCode(),
         );
     }

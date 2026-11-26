@@ -119,13 +119,13 @@ readonly class ProductProvider implements ProviderInterface
             );
         }
 
-        $misshapen = $this->parameterShapes->refuseMisshapenValues(
+        $wrongShapeProblems = $this->parameterShapes->refuseValuesOfWrongShape(
             $request->query->all(),
             OperationName::Product,
         );
 
-        if ($misshapen !== []) {
-            throw $misshapen[0];
+        if ($wrongShapeProblems !== []) {
+            throw $wrongShapeProblems[0];
         }
     }
 }

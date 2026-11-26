@@ -11,7 +11,7 @@ version we implement, and is this a media type we can produce. Both were previou
 per-route and disagreed. `ApiVersionNegotiator` had exactly one consumer — the entrypoint
 controller — while the catalogue routes are API Platform operations whose own negotiation runs
 first inside `ContentNegotiationProvider`; so an unknown version published
-`unsupported-api-version` on `/` and a bare `not-acceptable` with empty `metadata` on
+`api-version-not-supported` on `/` and a bare `not-acceptable` with empty `metadata` on
 `/products`. Both were 406, which is why the divergence was invisible to a client branching on
 `status` — but this API tells clients to branch on `type`, and there the same request got two
 unrelated answers, with the supported media types reaching the client only through `detail`,
@@ -28,7 +28,7 @@ have to infer from a message whether a given 406 was about a version or a format
 negotiation alone would refuse it as an unsupported *format* — true and useless, since the
 remedy is to name a version that exists and a list of media types does not say that. Asking the
 narrower question first is what lets each failure describe itself, and the two are separate
-published types (`unsupported-api-version`, `unsupported-api-format`) because their remedies
+published types (`api-version-not-supported`, `api-format-not-supported`) because their remedies
 differ.
 
 **Version is asked on every route; format only where nothing else asks it.** This asymmetry is
@@ -39,7 +39,7 @@ against `error_formats`. A listener imposing the resource list on every route th
 the API's own documentation (`text/html` on `/docs`) and its own error type
 (`application/problem+json`), which is worse than the inconsistency it set out to fix. So API
 Platform keeps deciding format on its own routes, and `UnsupportedFormatExceptionListener`
-translates its bare `NotAcceptableHttpException` into `unsupported-api-format` afterwards — the
+translates its bare `NotAcceptableHttpException` into `api-format-not-supported` afterwards — the
 decision stays where the knowledge is, and only the vocabulary is ours. That listener must
 exclude anything already implementing `ProvidesApiProblem`: `ApiVersionNotSupported` extends the
 same framework class, so a check for `NotAcceptableHttpException` alone rewrites a version
@@ -133,7 +133,7 @@ problem: API Platform advertises on an operation a format this deployment cannot
 **Both halves are gated on the same flag, and that is load-bearing.** The waiver and the format
 negotiation below it were once decided on different signals — one on the route's attributes,
 the other on its controller — and `/validation_errors/{id}` fell between them, answering
-`unsupported-api-format` where every other route answered `unsupported-api-version` for the
+`api-format-not-supported` where every other route answered `api-version-not-supported` for the
 identical header. Both are 406, so nothing branching on `status` would have noticed; this API
 tells clients to branch on `type`, which is exactly what diverged.
 

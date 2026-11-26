@@ -10,7 +10,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
- * Publishes each violation as an `invalid-request-field` problem addressed by JSON Pointer.
+ * Publishes each violation as a `request-field-invalid` problem addressed by JSON Pointer.
  */
 readonly class PointerViolationProblems implements ViolationProblems
 {

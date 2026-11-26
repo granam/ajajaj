@@ -384,7 +384,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
-        self::assertSame('/errors/unusable-idempotency-key', $problem['type']);
+        self::assertSame('/errors/idempotency-key-unusable', $problem['type']);
         self::assertSame(255, $problem['metadata']['expected']['maxLength']);
 
         // Refused before anything ran.

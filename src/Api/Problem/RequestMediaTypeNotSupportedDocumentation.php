@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 /**
- * What an `unsupported-request-media-type` body carries beyond the standard members.
+ * What a `request-media-type-not-supported` body carries beyond the standard members.
  *
  * Core rather than a module's, like the other representation problems: which media types a
  * body may arrive as is HTTP's question and names no domain concept.
  */
-readonly class UnsupportedRequestMediaTypeDocumentation implements DocumentsProblemType
+readonly class RequestMediaTypeNotSupportedDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'unsupported-request-media-type';
+        return 'request-media-type-not-supported';
     }
 
     public function metadataProperties(): array

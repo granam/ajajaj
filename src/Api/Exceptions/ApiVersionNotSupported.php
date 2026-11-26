@@ -42,8 +42,8 @@ class ApiVersionNotSupported extends NotAcceptableHttpException implements Provi
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unsupported-api-version',
-            title: 'Unsupported API version',
+            type: 'api-version-not-supported',
+            title: 'API version not supported',
             status: 406,
             // The version travels in Accept, so `given` names a header rather than a
             // parameter — the reason that key varies by kind instead of being flattened.

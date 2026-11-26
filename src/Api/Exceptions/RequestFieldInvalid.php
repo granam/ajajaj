@@ -47,8 +47,8 @@ class RequestFieldInvalid extends UnprocessableEntityHttpException implements Pr
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'invalid-request-field',
-            title: 'Invalid request field',
+            type: 'request-field-invalid',
+            title: 'Request field invalid',
             status: $this->getStatusCode(),
             metadata: ProblemMetadata::forPointer($this->pointer, $this->publishableValue()),
         );

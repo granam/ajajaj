@@ -10,8 +10,8 @@ whatever that problem type publishes:
 
 ```json
 {
-  "type": "/errors/unknown-sort-field",
-  "title": "Unknown sort field",
+  "type": "/errors/sort-field-unknown",
+  "title": "Sort field unknown",
   "status": 400,
   "detail": "Cannot sort products by \"price\". Available: code, createdAt.",
   "metadata": {
@@ -68,7 +68,7 @@ named by one of them. Plurality belongs one level up, where the RFC already put 
 
 **A single failure is never wrapped.** One problem stays one problem, or every client unwraps
 a one-element array forever for the common case. The multi-failure envelope's own type is
-deliberately generic — `invalid-request`, meaning "read `errors`" — and its `metadata` is
+deliberately generic — `request-has-several-problems`, meaning "read `errors`" — and its `metadata` is
 empty, since duplicating any member's circumstances there would invite branching on the
 envelope and missing the rest.
 

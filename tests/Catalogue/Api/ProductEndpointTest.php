@@ -252,7 +252,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
+        self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -274,13 +274,13 @@ class ProductEndpointTest extends WorkerModeWebTestCase
      * tell a client its syntax mistake was a missing product.
      */
     #[Test]
-    public function a_misshapen_value_is_refused_before_the_product_is_looked_up(): void
+    public function a_value_of_the_wrong_shape_is_refused_before_the_product_is_looked_up(): void
     {
         $this->client->request('GET', '/products/9999?currency[]=CZK');
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/misshapen-query-parameter',
+            '/errors/query-parameter-has-wrong-shape',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }
@@ -299,7 +299,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/unknown-query-parameter', $problem['type'], $query);
+            self::assertSame('/errors/query-parameter-unknown', $problem['type'], $query);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);

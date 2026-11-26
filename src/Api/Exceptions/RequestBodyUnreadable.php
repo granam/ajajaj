@@ -34,8 +34,8 @@ class RequestBodyUnreadable extends BadRequestHttpException implements ProvidesA
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unreadable-request-body',
-            title: 'Unreadable request body',
+            type: 'request-body-unreadable',
+            title: 'Request body unreadable',
             status: $this->getStatusCode(),
             // The empty JSON Pointer, which RFC 6901 defines as addressing the whole document.
             // The same member a field failure uses, so a client reads one addressing scheme

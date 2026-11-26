@@ -127,7 +127,7 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     #[Test]
-    public function a_problem_documentation_is_named_for_its_slug(): void
+    public function a_problem_type_is_named_after_its_exception(): void
     {
         $published = [];
         $documentations = [];
@@ -139,20 +139,19 @@ class NamingConventionsTest extends KernelTestCase
             }
 
             if ($class->implementsInterface(ProvidesApiProblem::class)) {
+                $words = \str_replace('_', ' ', self::snakeCase($class->getShortName()));
+                $slug = \str_replace(' ', '-', $words);
                 $code = self::codeWithoutComments((string) $class->getFileName());
-                \preg_match_all('/\btype:(?!:)\s*(?:\'(?<slug>[a-z0-9-]+)\')?/', $code, $types);
 
-                if (\count($types[0]) !== 1 || $types['slug'][0] === '') {
-                    $wrong[] = $class->getName() . ' should publish exactly one literal slug';
+                if (self::literalsGivenTo('type', $code) !== [$slug]) {
+                    $wrong[] = $class->getName() . ' should publish the one literal slug ' . $slug;
                 }
 
-                foreach (\array_filter($types['slug']) as $type) {
-                    if (isset($published[$type])) {
-                        $wrong[] = $class->getName() . ' and ' . $published[$type] . ' both publish ' . $type;
-                    }
-
-                    $published[$type] = $class->getName();
+                if (\array_map(\strtolower(...), self::literalsGivenTo('title', $code)) !== [$words]) {
+                    $wrong[] = $class->getName() . ' should have the one literal title "' . $words . '"';
                 }
+
+                $published[$class->getShortName()] = $slug;
             }
 
             if ($class->implementsInterface(DocumentsProblemType::class)) {
@@ -160,16 +159,16 @@ class NamingConventionsTest extends KernelTestCase
             }
         }
 
+        self::assertNotSame([], $published);
         self::assertNotSame([], $documentations);
 
         foreach ($documentations as $class) {
             $documentation = $class->newInstance();
             self::assertInstanceOf(DocumentsProblemType::class, $documentation);
-            $slug = $documentation->typeSlug();
-            $named = \str_replace('_', '-', self::snakeCase($class->getShortName()));
+            $documented = \preg_replace('/Documentation$/', '', $class->getShortName(), count: $suffixes);
 
-            if ($named !== $slug . '-documentation' || !isset($published[$slug])) {
-                $wrong[] = $class->getName() . ' documents ' . $slug;
+            if ($suffixes !== 1 || ($published[$documented] ?? null) !== $documentation->typeSlug()) {
+                $wrong[] = $class->getName() . ' documents ' . $documentation->typeSlug();
             }
         }
 
@@ -534,6 +533,14 @@ class NamingConventionsTest extends KernelTestCase
     private static function snakeCase(string $name): string
     {
         return \strtolower((string) \preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name));
+    }
+
+    /** @return list<string> one entry for each time the argument is given, empty unless a literal */
+    private static function literalsGivenTo(string $argument, string $code): array
+    {
+        \preg_match_all('/\b' . $argument . ':(?!:)\s*(?:\'(?<literal>[^\']+)\')?/', $code, $matches);
+
+        return $matches['literal'];
     }
 
     private static function codeWithoutComments(string $file): string

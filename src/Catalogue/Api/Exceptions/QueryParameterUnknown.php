@@ -40,8 +40,8 @@ class QueryParameterUnknown extends BadRequestHttpException implements ProvidesA
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'unknown-query-parameter',
-            title: 'Unknown query parameter',
+            type: 'query-parameter-unknown',
+            title: 'Query parameter unknown',
             status: 400,
             metadata: ProblemMetadata::forParameter($this->parameter, expected: ['allowed' => $this->allowed]),
         );

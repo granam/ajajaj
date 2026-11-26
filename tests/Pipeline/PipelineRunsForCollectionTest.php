@@ -103,7 +103,7 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($client->getResponse());
 
-        self::assertSame('/errors/unknown-filter-field', $problem['type']);
+        self::assertSame('/errors/filter-field-unknown', $problem['type']);
         self::assertSame(
             ['expected' => ['allowed' => ['code']], 'filter' => ['field' => 'brand']],
             $problem['metadata'],

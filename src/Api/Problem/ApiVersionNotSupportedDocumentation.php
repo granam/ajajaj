@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 /**
- * What an `unsupported-api-version` body carries beyond the standard members.
+ * What an `api-version-not-supported` body carries beyond the standard members.
  *
  * The one problem type core itself raises, and the one exception to the rule that a module
  * documents its own: versioning is not a module's concern but the API's, and `Accept` is
@@ -17,11 +17,11 @@ namespace Ajajaj\Api\Problem;
  * components with its description: a client reading the documentation should be able to find
  * every error it can receive, and this one it can receive from every route.
  */
-readonly class UnsupportedApiVersionDocumentation implements DocumentsProblemType
+readonly class ApiVersionNotSupportedDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'unsupported-api-version';
+        return 'api-version-not-supported';
     }
 
     public function metadataProperties(): array
