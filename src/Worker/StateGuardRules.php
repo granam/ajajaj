@@ -6,34 +6,38 @@ namespace Ajajaj\Worker;
 
 use Symfony\Component\Config\Resource\ComposerResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 
 /**
- * Which state {@see StatelessResidentServicesPass} looks at: what the project configured under
- * `ajajaj_state_guard`, and otherwise its own code, meaning anything under `Ajajaj\` or in a
- * file outside `vendor/`.
- *
- * A property rule beats a class rule, which beats namespace and directory rules; among those
- * the longer namespace and the deeper directory win. See docs/worker-state-guard.md.
+ * What {@see StatelessResidentServicesPass} looks at, by default anything under `Ajajaj\` or in
+ * a file outside `vendor/`, and which classes are flagged, by attribute or `ajajaj_state_guard`.
+ * The more specific rule wins; docs/worker-state-guard.md has the order.
  */
 readonly class StateGuardRules
 {
     /** The leading dot keeps it out of the compiled container. */
     public const string PARAMETER = '.ajajaj.state_guard.rules';
 
+    private const array REACH_SIDES = ['include' => true, 'exclude' => false];
+
+    private const array FLAG_SIDES = [
+        'safe_to_keep_between_requests' => true,
+        'not_safe_to_keep_between_requests' => false,
+    ];
+
+    private const array PLACES = ['directories', 'namespaces', 'classes'];
+
     /**
-     * Every map goes from a normalised name to whether the rule includes it.
+     * Every map goes from a normalised name to what its side says: a directory is a real path
+     * ending in a separator, a namespace ends in one, a property is `Class::$property`.
      *
-     * @param array<string, bool> $directories real paths ending in a separator
-     * @param array<string, bool> $namespaces ending in a separator
-     * @param array<string, bool> $classes
-     * @param array<string, bool> $properties as `Class::$property`
+     * @param array<string, array<string, bool>> $reach by kind, whether the rule includes
+     * @param array<string, array<string, bool>> $flags by kind, whether the rule flags safe
      * @param list<string> $vendorDirectories
      */
     private function __construct(
-        private array $directories,
-        private array $namespaces,
-        private array $classes,
-        private array $properties,
+        private array $reach,
+        private array $flags,
         private array $vendorDirectories,
     ) {}
 
@@ -43,35 +47,32 @@ readonly class StateGuardRules
         // container, as though every build had the same parameters.
         $parameters = $container->getParameterBag();
         $configured = $parameters->resolveValue($parameters->all()[self::PARAMETER] ?? []);
-        $rules = ['directories' => [], 'namespaces' => [], 'classes' => [], 'properties' => []];
         $seen = null;
 
-        foreach (['include' => true, 'exclude' => false] as $side => $included) {
-            foreach (\array_keys($rules) as $kind) {
-                foreach (self::entriesOf($configured, $side, $kind) as $entry) {
-                    $rule = \sprintf('ajajaj_state_guard.%s.%s "%s"', $side, $kind, $entry);
-                    $seen ??= self::classesTheGuardSees($container);
-                    $name = match ($kind) {
-                        'directories' => self::directory($container, $entry, $rule, $seen),
-                        'namespaces' => self::namespacePrefix($entry, $rule, $seen),
-                        'classes' => self::seenClass($container, $entry, $rule, $seen)->getName(),
-                        'properties' => self::seenProperty($container, $entry, $rule, $seen),
-                    };
+        return new self(
+            self::read($container, $configured, self::REACH_SIDES, [...self::PLACES, 'properties'], $seen),
+            self::read($container, $configured, self::FLAG_SIDES, self::PLACES, $seen),
+            \array_values((new ComposerResource())->getVendors()),
+        );
+    }
 
-                    if (($rules[$kind][$name] ?? $included) !== $included) {
-                        throw new InvalidStateGuardRule(\sprintf(
-                            'ajajaj_state_guard.*.%s lists "%s" under both include and exclude.',
-                            $kind,
-                            $entry,
-                        ));
-                    }
+    /**
+     * The class of a definition the guard looks at, or null for one it does not.
+     *
+     * @return \ReflectionClass<object>|null
+     */
+    public static function classOf(ContainerBuilder $container, Definition $definition): ?\ReflectionClass
+    {
+        $class = $definition->getClass();
 
-                    $rules[$kind][$name] = $included;
-                }
-            }
+        // An abstract definition may stand for an excluded file, which must not be loaded.
+        if ($definition->isAbstract() || $definition->isSynthetic() || $class === null) {
+            return null;
         }
 
-        return new self(...$rules, vendorDirectories: \array_values((new ComposerResource())->getVendors()));
+        // Tolerates a class whose parent is not installed (a fixture without the dev packages),
+        // which loading directly, as class_exists() does, turns into a fatal error.
+        return $container->getReflectionClass($class, false);
     }
 
     /**
@@ -81,15 +82,11 @@ readonly class StateGuardRules
     {
         $declaringClass = $property->getDeclaringClass();
 
-        for ($class = $service; $class !== false; $class = $class->getParentClass()) {
-            $included = $this->properties[$class->getName() . '::$' . $property->getName()] ?? null;
+        foreach (self::lineage($service, $declaringClass) as $class) {
+            $included = $this->reach['properties'][$class->getName() . '::$' . $property->getName()] ?? null;
 
             if ($included !== null) {
                 return $included;
-            }
-
-            if ($class->getName() === $declaringClass->getName()) {
-                break;
             }
         }
 
@@ -99,33 +96,148 @@ readonly class StateGuardRules
     }
 
     /**
+     * A class flagged safe keeps everything it has. Without that flag on the service's own
+     * class, only what it has no access to stays safe: a private property that a class on the
+     * way up to its declarer is flagged safe for.
+     *
+     * @param \ReflectionClass<object> $service
+     */
+    public function keptByAFlag(\ReflectionClass $service, \ReflectionProperty $property): bool
+    {
+        if (!$property->isPrivate()) {
+            return $this->flagOf($service) === true;
+        }
+
+        foreach (self::lineage($service, $property->getDeclaringClass()) as $class) {
+            if ($this->flagOf($class) === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns the nearest flagged class above `$class` when its flag says safe and `$class`,
+     * which the guard looks at, has no flag of its own; otherwise null.
+     *
+     * @param \ReflectionClass<object> $class
+     *
+     * @return \ReflectionClass<object>|null
+     */
+    public function safeClassAwaitingAFlagFrom(\ReflectionClass $class): ?\ReflectionClass
+    {
+        if ($this->flagOf($class) !== null) {
+            return null;
+        }
+
+        for ($parent = $class->getParentClass(); $parent !== false; $parent = $parent->getParentClass()) {
+            $flaggedSafe = $this->flagOf($parent);
+
+            if ($flaggedSafe !== null) {
+                return $flaggedSafe && $this->coversClass($class) ? $parent : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the class is flagged safe, flagged not safe, or, as null, not flagged.
+     *
+     * @param \ReflectionClass<object> $class
+     */
+    private function flagOf(\ReflectionClass $class): ?bool
+    {
+        $byClassRule = $this->flags['classes'][$class->getName()] ?? null;
+        $byAttribute = $this->attributeFlagOf($class);
+
+        // Either one winning would overrule, unseen, what someone said about this very class.
+        if ($byClassRule !== null && $byAttribute !== null && $byClassRule !== $byAttribute) {
+            throw new InvalidStateGuardRule(\sprintf(
+                'The rule ajajaj_state_guard.%s.classes "%s" contradicts the attribute on that class.',
+                \array_search($byClassRule, self::FLAG_SIDES, true),
+                $class->getName(),
+            ));
+        }
+
+        return $byClassRule
+            ?? $byAttribute
+            ?? $this->byPlace($this->flags, $class, 'flagged safe', 'flagged not safe');
+    }
+
+    /**
+     * @param \ReflectionClass<object> $class
+     */
+    private function attributeFlagOf(\ReflectionClass $class): ?bool
+    {
+        $safe = $class->getAttributes(SafeToKeepBetweenRequests::class) !== [];
+        $notSafe = $class->getAttributes(NotSafeToKeepBetweenRequests::class) !== [];
+
+        if ($safe && $notSafe) {
+            throw new InvalidStateGuardRule(\sprintf(
+                '%s is marked both #[%s] and #[%s].',
+                $class->getName(),
+                SafeToKeepBetweenRequests::class,
+                NotSafeToKeepBetweenRequests::class,
+            ));
+        }
+
+        return $safe || $notSafe ? $safe : null;
+    }
+
+    /**
      * @param \ReflectionClass<object> $class
      */
     private function coversClass(\ReflectionClass $class): bool
     {
-        $included = $this->classes[$class->getName()] ?? null;
+        return $this->reach['classes'][$class->getName()]
+            ?? $this->byPlace($this->reach, $class, 'included', 'excluded')
+            ?? $this->isOwnCode($class);
+    }
 
-        if ($included !== null) {
-            return $included;
-        }
-
+    /**
+     * What namespace and directory rules say about a class, or null when none reaches it.
+     *
+     * @param array<string, array<string, bool>> $rules
+     * @param \ReflectionClass<object> $class
+     */
+    private function byPlace(array $rules, \ReflectionClass $class, string $ifTrue, string $ifFalse): ?bool
+    {
         $file = $class->getFileName();
-        $byNamespace = $this->longestMatch($this->namespaces, $class->getName());
-        $byDirectory = $file === false ? null : $this->longestMatch($this->directories, $file);
+        $byNamespace = $this->longestMatch($rules['namespaces'], $class->getName());
+        $byDirectory = $file === false ? null : $this->longestMatch($rules['directories'], $file);
 
         if ($byNamespace !== null && $byDirectory !== null && $byNamespace[1] !== $byDirectory[1]) {
             throw new InvalidStateGuardRule(\sprintf(
                 'ajajaj_state_guard: %s is %s by the namespace rule "%s" and %s by the directory rule '
                 . '"%s". Neither is more specific, so add a class rule for it.',
                 $class->getName(),
-                $byNamespace[1] ? 'included' : 'excluded',
+                $byNamespace[1] ? $ifTrue : $ifFalse,
                 $byNamespace[0],
-                $byDirectory[1] ? 'included' : 'excluded',
+                $byDirectory[1] ? $ifTrue : $ifFalse,
                 $byDirectory[0],
             ));
         }
 
-        return $byNamespace[1] ?? $byDirectory[1] ?? $this->isOwnCode($class);
+        return $byNamespace[1] ?? $byDirectory[1] ?? null;
+    }
+
+    /**
+     * @param \ReflectionClass<object> $from
+     * @param \ReflectionClass<object> $upTo `$from` or one of its parents
+     *
+     * @return \Generator<int, \ReflectionClass<object>> both ends included
+     */
+    private static function lineage(\ReflectionClass $from, \ReflectionClass $upTo): \Generator
+    {
+        for ($class = $from; $class !== false; $class = $class->getParentClass()) {
+            yield $class;
+
+            if ($class->getName() === $upTo->getName()) {
+                return;
+            }
+        }
     }
 
     /**
@@ -197,10 +309,56 @@ readonly class StateGuardRules
     }
 
     /**
+     * The rules written under one pair of sides, such as `include` and `exclude`.
+     *
+     * @param array<string, bool> $sides
+     * @param list<string> $kinds
+     * @param array<string, string|false>|null $seen filled on first use
+     *
+     * @return array<string, array<string, bool>>
+     */
+    private static function read(
+        ContainerBuilder $container,
+        mixed $configured,
+        array $sides,
+        array $kinds,
+        ?array &$seen,
+    ): array {
+        $rules = \array_fill_keys($kinds, []);
+
+        foreach ($sides as $side => $says) {
+            foreach ($kinds as $kind) {
+                foreach (self::entriesOf($configured, $side, $kind) as $entry) {
+                    $rule = \sprintf('ajajaj_state_guard.%s.%s "%s"', $side, $kind, $entry);
+                    $seen ??= self::classesTheGuardSees($container);
+                    $name = match ($kind) {
+                        'directories' => self::directory($container, $entry, $rule, $seen),
+                        'namespaces' => self::namespacePrefix($entry, $rule, $seen),
+                        'classes' => self::seenClass($container, $entry, $rule, $seen)->getName(),
+                        'properties' => self::seenProperty($container, $entry, $rule, $seen),
+                        default => throw new \LogicException(\sprintf('Unknown kind of rule "%s".', $kind)),
+                    };
+
+                    if (($rules[$kind][$name] ?? $says) !== $says) {
+                        throw new InvalidStateGuardRule(\sprintf(
+                            'ajajaj_state_guard.*.%s lists "%s" under both %s.',
+                            $kind,
+                            $entry,
+                            \implode(' and ', \array_keys($sides)),
+                        ));
+                    }
+
+                    $rules[$kind][$name] = $says;
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
      * Every class a service has, and its parents. A rule reaching none of them would do
      * nothing, so a misspelled include would leave code unchecked without a word.
-     *
-     * @see StatelessResidentServicesPass::offenceIn() repeats which definitions are looked at
      *
      * @return array<string, string|false> each class name and its file
      */
@@ -209,15 +367,8 @@ readonly class StateGuardRules
         $seen = [];
 
         foreach ($container->getDefinitions() as $definition) {
-            $class = $definition->getClass();
-
-            // An abstract definition may stand for an excluded file, which must not be loaded.
-            if ($definition->isAbstract() || $definition->isSynthetic() || $class === null) {
-                continue;
-            }
-
             for (
-                $reflection = $container->getReflectionClass($class, false) ?? false;
+                $reflection = self::classOf($container, $definition) ?? false;
                 $reflection !== false;
                 $reflection = $reflection->getParentClass()
             ) {

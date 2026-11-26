@@ -309,7 +309,8 @@ class StateGuardRulesTest extends TestCase
     }
 
     /**
-     * Rules say what is looked at. What makes looked-at state safe is said in the code.
+     * `include` only says what is looked at. Whether looked-at state is safe is for a mark or a
+     * flag to say.
      */
     #[Test]
     public function including_does_not_override_a_property_marked_safe(): void

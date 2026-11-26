@@ -44,9 +44,14 @@ trait DeclaresTemporaryClasses
     /**
      * @param string $name        relative to the temporary namespace, e.g. `Cart\CartMemo`
      * @param string $declaration what follows the class name: parents and the body
+     * @param string $attributes  what precedes the `class` keyword
      */
-    private function declareClass(string $name, string $declaration, string $directory = ''): string
-    {
+    private function declareClass(
+        string $name,
+        string $declaration,
+        string $directory = '',
+        string $attributes = '',
+    ): string {
         $class = $this->temporaryNamespace() . '\\' . $name;
         $position = (int) \strrpos($class, '\\');
         $shortName = \substr($class, $position + 1);
@@ -54,8 +59,9 @@ trait DeclaresTemporaryClasses
         $file = $folder . '/' . $shortName . '.php';
 
         (new Filesystem())->dumpFile($file, \sprintf(
-            "<?php\nnamespace %s;\nclass %s %s\n",
+            "<?php\nnamespace %s;\n%s\nclass %s %s\n",
             \substr($class, 0, $position),
+            $attributes,
             $shortName,
             $declaration,
         ));

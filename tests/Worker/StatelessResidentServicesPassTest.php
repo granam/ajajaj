@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Worker;
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
 use Ajajaj\Worker\StatefulResidentService;
 use Ajajaj\Worker\StatelessResidentServicesPass;
-use Ajajaj\Worker\StatelessService;
+use Ajajaj\Worker\UnflaggedChildOfSafeClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
@@ -68,11 +68,31 @@ class StatelessResidentServicesPassTest extends TestCase
     }
 
     #[Test]
-    public function it_accepts_state_declared_as_derived_from_the_build(): void
+    public function it_accepts_a_class_marked_safe_with_a_reason(): void
     {
-        $this->process($this->containerWith(DeclaredStatelessSubject::class));
+        $this->process($this->containerWith(SafeClassWithReasonSubject::class));
 
         $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function it_accepts_a_class_marked_safe_without_a_reason(): void
+    {
+        $this->process($this->containerWith(SafeClassSubject::class));
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    /**
+     * A class flag neither passes down in silence nor goes unmentioned.
+     */
+    #[Test]
+    public function it_asks_a_child_of_a_safe_class_to_be_flagged(): void
+    {
+        $this->expectException(UnflaggedChildOfSafeClass::class);
+        $this->expectExceptionMessageMatches('/ChildOfSafeClassSubject extends .*NotSafeToKeepBetweenRequests/s');
+
+        $this->process($this->containerWith(ChildOfSafeClassSubject::class));
     }
 
     /**
@@ -542,12 +562,22 @@ class ResettableSubject implements ResetInterface
     }
 }
 
-#[StatelessService(because: 'a test fixture standing in for a build-derived cache')]
-class DeclaredStatelessSubject
+#[SafeToKeepBetweenRequests(because: 'a test fixture standing in for a build-derived cache')]
+class SafeClassWithReasonSubject
 {
     /** @var array<string, string> */
     public array $memoised = [];
 }
+
+#[SafeToKeepBetweenRequests]
+class SafeClassSubject
+{
+    public ?string $keptOnInstance = null;
+
+    public static ?string $keptOnClass = null;
+}
+
+class ChildOfSafeClassSubject extends SafeClassSubject {}
 
 class ParentWithState
 {

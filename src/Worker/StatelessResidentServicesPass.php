@@ -26,9 +26,10 @@ use Symfony\Contracts\Service\ResetInterface;
  * Three ways to satisfy it, and the first is much the best: make the class `readonly`, so
  * PHP enforces the property at every call site rather than a check doing it here. Failing
  * that, implement {@see ResetInterface} — `autoconfigure` adds `kernel.reset`, and the
- * kernel clears the service between requests. {@see StatelessService} is the escape hatch
- * for state derived from the build rather than the request, and it costs a written reason.
- * {@see SafeToKeepBetweenRequests} marks one property as safe and leaves the others checked.
+ * kernel clears the service between requests. Or say that keeping it is fine, with
+ * {@see SafeToKeepBetweenRequests} on one property, or on a class for all of them. A class
+ * below one flagged that way must say whether it holds there too, so it fails the build until
+ * it is flagged itself, safe or {@see NotSafeToKeepBetweenRequests}.
  *
  * Checked at compile time so it fails a build rather than a request, and so it holds for a
  * shop built *on* this core: the shop's own services meet the same rule as the core's,
@@ -49,14 +50,38 @@ class StatelessResidentServicesPass implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         $rules = StateGuardRules::fromContainer($container);
+        $questions = [];
         $offences = [];
 
         foreach ($container->getDefinitions() as $serviceId => $definition) {
-            $offence = $this->offenceIn($container, $rules, $serviceId, $definition);
+            $reflection = StateGuardRules::classOf($container, $definition);
+
+            if ($reflection === null) {
+                continue;
+            }
+
+            $questions += $this->unansweredIn($rules, $reflection);
+            $offence = $this->offenceIn($container, $rules, $serviceId, $definition, $reflection);
 
             if ($offence !== null) {
                 $offences[] = $offence;
             }
+        }
+
+        // First, because the answers decide what of those classes is checked.
+        if ($questions !== []) {
+            throw new UnflaggedChildOfSafeClass(\sprintf(
+                "%d class(es) extend a class flagged safe to keep between requests, and have to say "
+                . "whether that holds for them too:\n\n%s\n\nMark each #[%s] if any following request "
+                . 'can safely reuse all it keeps, inherited properties included, or #[%s] to have its '
+                . 'state checked; what such a parent keeps in private properties stays safe either way. '
+                . 'For code you cannot change, flag it under ajajaj_state_guard.safe_to_keep_between_requests '
+                . 'or ajajaj_state_guard.not_safe_to_keep_between_requests (docs/worker-state-guard.md).',
+                \count($questions),
+                \implode("\n", $questions),
+                SafeToKeepBetweenRequests::class,
+                NotSafeToKeepBetweenRequests::class,
+            ));
         }
 
         if ($offences === []) {
@@ -65,44 +90,48 @@ class StatelessResidentServicesPass implements CompilerPassInterface
 
         throw new StatefulResidentService(\sprintf(
             "%d class(es) keep mutable state that would outlive their request under worker "
-            . "mode:\n\n%s\n\nMake the class readonly, or implement %s (on a shared service), or "
-            . '— if the state is derived from the build rather than the request — declare '
-            . '#[%s(because: \'…\')]. Mark a single property that is safe to leave unreset #[%s]. '
-            . 'For code you cannot change, add an exclude rule under ajajaj_state_guard '
-            . '(docs/worker-state-guard.md).',
+            . "mode:\n\n%s\n\nMake the class readonly, or implement %s (on a shared service). If "
+            . 'any following request can safely reuse what is kept, mark the property or the '
+            . 'class #[%s]. For code you cannot change, add an exclude rule under '
+            . 'ajajaj_state_guard (docs/worker-state-guard.md).',
             \count($offences),
             \implode("\n", $offences),
             ResetInterface::class,
-            StatelessService::class,
             SafeToKeepBetweenRequests::class,
         ));
     }
 
+    /**
+     * @param \ReflectionClass<object> $reflection
+     *
+     * @return array<string, string> keyed by class, so one that many services share is asked once
+     */
+    private function unansweredIn(StateGuardRules $rules, \ReflectionClass $reflection): array
+    {
+        $questions = [];
+
+        for ($class = $reflection; $class !== false; $class = $class->getParentClass()) {
+            $safe = $rules->safeClassAwaitingAFlagFrom($class);
+
+            if ($safe !== null) {
+                $questions[$class->getName()] = \sprintf('  %s extends %s', $class->getName(), $safe->getName());
+            }
+        }
+
+        return $questions;
+    }
+
+    /**
+     * @param \ReflectionClass<object> $reflection
+     */
     private function offenceIn(
         ContainerBuilder $container,
         StateGuardRules $rules,
         string $serviceId,
         Definition $definition,
+        \ReflectionClass $reflection,
     ): ?string {
-        if ($definition->isAbstract() || $definition->isSynthetic()) {
-            return null;
-        }
-
-        $class = $definition->getClass();
-
-        if ($class === null) {
-            return null;
-        }
-
-        // Tolerates a class whose parent is not installed (a fixture without the dev packages),
-        // which loading directly, as class_exists() does, turns into a fatal error.
-        $reflection = $container->getReflectionClass($class, false);
-
-        if ($reflection === null) {
-            return null;
-        }
-
-        if ($reflection->isReadOnly() || $reflection->getAttributes(StatelessService::class) !== []) {
+        if ($reflection->isReadOnly()) {
             return null;
         }
 
@@ -132,7 +161,7 @@ class StatelessResidentServicesPass implements CompilerPassInterface
 
         $names = \array_map(fn(\ReflectionProperty $property): string => $this->nameOf($property, $reflection), $mutable);
 
-        return \sprintf('  %s (%s): %s', $serviceId, $class, \implode(', ', $names));
+        return \sprintf('  %s (%s): %s', $serviceId, $definition->getClass(), \implode(', ', $names));
     }
 
     /**
@@ -330,7 +359,7 @@ class StatelessResidentServicesPass implements CompilerPassInterface
                 continue;
             }
 
-            if ($rules->covers($reflection, $property)) {
+            if (!$rules->keptByAFlag($reflection, $property) && $rules->covers($reflection, $property)) {
                 $mutable[] = $property;
             }
         }

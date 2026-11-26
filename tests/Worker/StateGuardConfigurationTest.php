@@ -6,6 +6,7 @@ namespace Ajajaj\Tests\Worker;
 
 use Ajajaj\Worker\AjajajStateGuardBundle;
 use Ajajaj\Worker\StatefulResidentService;
+use Ajajaj\Worker\UnflaggedChildOfSafeClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +17,8 @@ use Symfony\Component\DependencyInjection\Loader\FileLoader;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
+use Symfony\Component\DependencyInjection\ParameterBag\FrozenParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 
 /**
@@ -105,6 +108,78 @@ class StateGuardConfigurationTest extends TestCase
         $this->assertBothRulesApply($this->containerConfiguredBy('guard.xml', XmlFileLoader::class, self::XML));
     }
 
+    private const string FLAGS_YAML = <<<'YAML'
+        ajajaj_state_guard:
+            include:
+                namespaces: ['Symfony\Component\DependencyInjection\ParameterBag']
+            safe_to_keep_between_requests:
+                classes: ['Symfony\Component\DependencyInjection\ParameterBag\ParameterBag']
+            not_safe_to_keep_between_requests:
+                classes: ['Symfony\Component\DependencyInjection\ParameterBag\FrozenParameterBag']
+        YAML;
+
+    private const string FLAGS_PHP_ARRAY = <<<'PHP'
+        <?php
+
+        namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+        return App::config([
+            'ajajaj_state_guard' => [
+                'include' => ['namespaces' => ['Symfony\Component\DependencyInjection\ParameterBag']],
+                'safe_to_keep_between_requests' => [
+                    'classes' => ['Symfony\Component\DependencyInjection\ParameterBag\ParameterBag'],
+                ],
+                'not_safe_to_keep_between_requests' => [
+                    'classes' => ['Symfony\Component\DependencyInjection\ParameterBag\FrozenParameterBag'],
+                ],
+            ],
+        ]);
+        PHP;
+
+    private const string FLAGS_XML = <<<'XML'
+        <?xml version="1.0" encoding="UTF-8" ?>
+        <container xmlns="http://symfony.com/schema/dic/services"
+            xmlns:guard="http://example.org/schema/dic/ajajaj_state_guard">
+            <guard:config>
+                <guard:include>
+                    <guard:namespace>Symfony\Component\DependencyInjection\ParameterBag</guard:namespace>
+                </guard:include>
+                <guard:safe_to_keep_between_requests>
+                    <guard:class>Symfony\Component\DependencyInjection\ParameterBag\ParameterBag</guard:class>
+                </guard:safe_to_keep_between_requests>
+                <guard:not_safe_to_keep_between_requests>
+                    <guard:class>Symfony\Component\DependencyInjection\ParameterBag\FrozenParameterBag</guard:class>
+                </guard:not_safe_to_keep_between_requests>
+            </guard:config>
+        </container>
+        XML;
+
+    /**
+     * @return iterable<string, array{string, class-string<FileLoader>, string}>
+     */
+    public static function formatsWithFlags(): iterable
+    {
+        yield 'YAML' => ['guard.yaml', YamlFileLoader::class, self::FLAGS_YAML];
+        yield 'PHP returning an array' => ['guard.php', PhpFileLoader::class, self::FLAGS_PHP_ARRAY];
+    }
+
+    /**
+     * @param class-string<FileLoader> $loader
+     */
+    #[Test]
+    #[DataProvider('formatsWithFlags')]
+    public function the_flags_are_read_from(string $file, string $loader, string $contents): void
+    {
+        $this->assertBothFlagsApply($this->containerConfiguredBy($file, $loader, $contents));
+    }
+
+    #[Test]
+    #[IgnoreDeprecations]
+    public function the_flags_are_read_from_xml(): void
+    {
+        $this->assertBothFlagsApply($this->containerConfiguredBy('guard.xml', XmlFileLoader::class, self::FLAGS_XML));
+    }
+
     #[Test]
     public function without_any_configuration_the_defaults_apply(): void
     {
@@ -168,6 +243,25 @@ class StateGuardConfigurationTest extends TestCase
         $container->register('ajajaj.test.vendor', ParameterBag::class)->setPublic(true);
 
         return $container;
+    }
+
+    /**
+     * Two children of the class flagged safe: one is answered for by the other flag, so only
+     * the second is asked. Either flag going unread changes that.
+     */
+    private function assertBothFlagsApply(ContainerBuilder $container): void
+    {
+        $container->register('ajajaj.test.frozen', FrozenParameterBag::class)->setPublic(true);
+        $container->register('ajajaj.test.env', EnvPlaceholderParameterBag::class)->setPublic(true);
+        $container->removeDefinition('ajajaj.test.vendor');
+
+        try {
+            $container->compile();
+            self::fail('Expected the unflagged child to be asked.');
+        } catch (UnflaggedChildOfSafeClass $question) {
+            self::assertStringContainsString(EnvPlaceholderParameterBag::class . ' extends ', $question->getMessage());
+            self::assertStringNotContainsString(FrozenParameterBag::class, $question->getMessage());
+        }
     }
 
     private function assertBothRulesApply(ContainerBuilder $container): void

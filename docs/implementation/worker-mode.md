@@ -38,11 +38,10 @@ request, or the build.
 `StatelessResidentServicesPass` refuses mutable state that could outlive its request: an instance
 property of a **shared** service, unless the service is `readonly` or implements `ResetInterface`,
 and a **static** property of any concrete class the container registers. A parent's properties
-count, `private` ones included. `#[StatelessService(because: '…')]` exempts a whole class and
-`#[SafeToKeepBetweenRequests]` one property. `AjajajStateGuardBundle` runs it at
-`TYPE_BEFORE_REMOVING`, so it sees the container a deployment actually gets. Verified by reverting
-the locale-cache fix: the build fails and names the service, so the defect that prompted all of
-this could not ship again.
+count, `private` ones included. `#[SafeToKeepBetweenRequests]` exempts one property or, on a
+class, all of it. `AjajajStateGuardBundle` runs the check at `TYPE_BEFORE_REMOVING`, so it sees the
+container a deployment actually gets. Verified by reverting the locale-cache fix: the build fails
+and names the service, so the defect that prompted all of this could not ship again.
 
 **It checks the project's own code:** anything under `Ajajaj\`, plus any class file outside
 `vendor/`, so a shop's services are covered whatever their namespace, with nothing to set up. A
@@ -52,11 +51,20 @@ takes it out, by directory, namespace, class or property. The rules, which one w
 guard cannot see are in [worker-state-guard.md](../worker-state-guard.md).
 
 Prefer `readonly` over the interface. PHP then enforces it at every call site rather than a check
-doing it here, and it is why most of `src/` is already safe. `#[StatelessService]` costs a written
-reason on purpose — there are two, and whoever adds a third should have to argue for it.
-`#[SafeToKeepBetweenRequests]` is a bare flag, like `#[Override]`: it says the property is safe to
-leave unreset. The check takes it at its word, so what the property holds must be safe for the next
-customer's request to read.
+doing it here, and it is why most of `src/` is already safe.
+
+`#[SafeToKeepBetweenRequests]` says the same on a property and on a class: the developer decided
+that any following request can safely reuse what is kept. That does not make a class stateless. The
+check takes the mark at its word, so what is held must be safe for the next customer's request to
+read. It takes an optional `because: '…'`. On a class it also covers properties added later.
+
+**A class flag is not inherited in silence.** This core is meant to be extended. Refusing a shop's
+subclass over its parent's cache would punish it for extending, and handing the flag down unasked
+would cover state its author never decided about. So every class below a safe one says
+`#[SafeToKeepBetweenRequests]` or `#[NotSafeToKeepBetweenRequests]` for itself, and the build fails
+until it does. Not safe checks its own state and what it inherits and can change. What a safe
+parent keeps `private` stays safe, since the child has no access to it. The rules are in
+[worker-state-guard.md](../worker-state-guard.md).
 
 **Instance properties are checked only on shared services**, and only ones something can actually
 reach. Autowiring registers every class under the PSR-4 root as a candidate definition, so entities

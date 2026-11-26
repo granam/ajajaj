@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
-use Ajajaj\Worker\StatelessService;
+use Ajajaj\Worker\SafeToKeepBetweenRequests;
 use ApiPlatform\Metadata\Exception\OperationNotFoundException;
 use ApiPlatform\Metadata\Exception\ResourceClassNotFoundException;
 use ApiPlatform\Metadata\HttpOperation;
@@ -59,7 +59,7 @@ use Symfony\Component\Serializer\Encoder\EncoderInterface;
  * property of a class rather than of a request — the same class always gets the same answer, so
  * nothing of one request's can reach the next.
  */
-#[StatelessService(because: 'the memoised lookup is keyed by resource class and answers from '
+#[SafeToKeepBetweenRequests(because: 'the memoised lookup is keyed by resource class and answers from '
     . 'compiled API Platform metadata, so the same class always yields the same list — nothing '
     . 'of one request can reach the next')]
 class ContentNegotiationListener

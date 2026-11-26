@@ -3,7 +3,8 @@
 Production runs FrankenPHP in worker mode, so state left on a resident service or in a static
 property is read by the next request, another customer's. `StatelessResidentServicesPass` fails
 the container build over such state. Why it exists is in
-[worker-mode.md](implementation/worker-mode.md). This page is how to decide what it looks at.
+[worker-mode.md](implementation/worker-mode.md). This page is how to decide what it looks at and
+what it takes as safe.
 
 `Ajajaj\Worker\AjajajStateGuardBundle` switches it on, listed for every environment in
 `config/bundles.php`. A shop with a Kernel of its own adds the same line.
@@ -27,11 +28,12 @@ it look at any other.
 |---|---|
 | `readonly` property or class | the best choice: PHP enforces it |
 | `ResetInterface` on a shared service | the whole service, which the kernel resets between requests |
-| `#[SafeToKeepBetweenRequests]` on a property | that one property, declared safe to leave unreset |
-| `#[StatelessService(because: '…')]` on a class | the whole class, for state derived from the build |
+| `#[SafeToKeepBetweenRequests]` on a property | that one property |
+| `#[SafeToKeepBetweenRequests]` on a class | all of the class, inherited properties and ones added later included |
 
-`#[SafeToKeepBetweenRequests]` is taken at its word: whatever the property still holds from one request
-must be safe for the next one to read.
+The attribute says that you decided any following request can safely reuse what is kept. It is
+taken at its word, so whatever is still there must be safe for another customer's request to read.
+It keeps and clears nothing itself. It takes an optional `because: '…'`, which nothing requires.
 
 ```php
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
@@ -44,10 +46,41 @@ class TariffTable
 }
 ```
 
+## A class that extends a safe one
+
+A flag on a class is not inherited in silence. **A class the guard checks that extends a class
+flagged safe, directly or further up, must be flagged too**, even one that adds nothing. Until it
+is, the build fails and names it.
+
+| Its flag | What is checked |
+|---|---|
+| `#[SafeToKeepBetweenRequests]` | nothing: all it has is kept, as on any class flagged safe |
+| `#[NotSafeToKeepBetweenRequests]` | its own properties, and the inherited `public` and `protected` ones, which it can change |
+
+**What a safe class keeps in `private` properties, its own or inherited, stays safe** under every
+class below it, none of which has access to them.
+
+A class flagged not safe ends the question. The classes below it need no flag and are checked as it
+is. Flag one safe to keep all it has again.
+
+```php
+#[NotSafeToKeepBetweenRequests]
+class ShopPipeline extends OrderedPipeline
+{
+    private ?string $customerGroup = null;   // checked; the private hook order of the parent is not
+}
+```
+
+The flag is either attribute on the class, or a [rule in configuration](#rules-in-configuration),
+which can flag a whole directory, or code you cannot edit. All this concerns flags on classes. A
+mark on a single property goes with that property into every child class, a not safe one included.
+
 ## Rules in configuration
 
-`ajajaj_state_guard` brings code into the guard or takes it out, for what the defaults get wrong
-and for code you cannot edit. Each side takes four lists:
+`ajajaj_state_guard` brings code into the guard (`include`) or takes it out (`exclude`), for what
+the defaults get wrong and for code you cannot edit. It also flags classes, under
+`safe_to_keep_between_requests` and `not_safe_to_keep_between_requests`. Each of the four takes
+these lists, the two flags without `properties`:
 
 | List | An entry |
 |---|---|
@@ -55,6 +88,10 @@ and for code you cannot edit. Each side takes four lists:
 | `namespaces` | `Acme\Loyalty`, with or without the trailing `\` |
 | `classes` | `Acme\Loyalty\PointsCache` |
 | `properties` | `Acme\Loyalty\PointsCache::$balances` |
+
+A flag from configuration is the same flag as the attribute: such a class keeps everything, if
+flagged safe, and the classes below it must be flagged. **A directory or namespace flagged safe
+flags every class in it**, ones added later included, so none of their state is checked.
 
 YAML, in `config/packages/ajajaj_state_guard.yaml`:
 
@@ -64,6 +101,8 @@ ajajaj_state_guard:
         namespaces: ['Acme\Loyalty']          # a plugin installed under vendor/
     exclude:
         properties: ['Acme\Loyalty\PointsCache::$rates']
+    not_safe_to_keep_between_requests:
+        directories: ['src/Checkout']         # as if each class there had the attribute
 ```
 
 PHP, in `config/packages/ajajaj_state_guard.php`:
@@ -91,6 +130,8 @@ singular: `<guard:include><guard:namespace>…</guard:namespace></guard:include>
 
 ### Which rule wins
 
+For what the guard looks at:
+
 1. A property rule. For an inherited property, the rule naming the class nearest to the service,
    on the way up to the class that declares it.
 2. A class rule.
@@ -103,8 +144,14 @@ Without a property rule, **an inherited property is checked only when both the s
 the declaring class are in**. Excluding a base class removes what it declares from every child.
 Including a plugin does not bring in what its library parents declare.
 
-Rules only decide what is looked at. `readonly`, `reset()` and both attributes work the same on
-included code.
+For which flag a class has:
+
+1. A class rule and the attribute on the class. They must agree.
+2. Namespace and directory rules, chosen as above. So the attribute takes one class out of a
+   directory flagged the other way.
+
+`include` and `exclude` only decide what is looked at. `readonly`, `reset()` and the flags work the
+same on included code. A class the guard does not look at is not asked for a flag.
 
 A property that comes from a trait counts as the using class's own. So a library trait used in
 your class is checked, and a property rule on your class takes it out. For the same reason a rule
@@ -112,8 +159,11 @@ cannot name a trait or an interface.
 
 ### What stops the build
 
-- the same entry under both `include` and `exclude`;
-- a namespace rule and a directory rule that disagree about a class with state to check;
+- a class that has to be flagged and is not;
+- a class with both attributes, or a class rule that contradicts its attribute;
+- the same entry under both `include` and `exclude`, or under both flags;
+- a namespace rule and a directory rule that disagree about a class's flag, or about whether to
+  look at a class with state to check or a flag to ask for;
 - a rule that would do nothing: no such directory, class or property, or one that reaches no
   registered class and no parent of one. Otherwise an `include` that is misspelled, or names a
   class that is no service, would leave code unchecked in silence.
@@ -127,4 +177,5 @@ installs without development packages.
 - a `static` variable inside a function;
 - the static properties of an abstract class nothing extends, because the pass skips abstract
   definitions, and Symfony registers excluded files, which must not be loaded, as abstract too;
-- what an object holds that a `readonly` property points at.
+- what an object holds that a `readonly` property points at;
+- what a class passes to a parent's method that a safe parent then keeps in a `private` property.
