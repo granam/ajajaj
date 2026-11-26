@@ -27,7 +27,7 @@ readonly class UnknownFilterFieldDocumentation implements DocumentsProblemType
                 'properties' => [
                     'field' => [
                         'type' => 'string',
-                        'description' => 'The name that is not a stored field to filter on.',
+                        'description' => 'A name that is not one of the stored fields that can be filtered on.',
                         'example' => 'brand',
                     ],
                 ],
@@ -37,7 +37,7 @@ readonly class UnknownFilterFieldDocumentation implements DocumentsProblemType
 
     public function description(): string
     {
-        return 'Server-side code filtered on something that is not a stored field the catalogue '
-            . 'offers for it. `expected.allowed` lists those fields.';
+        return 'Server-side code filtered on a name that is not one of the stored fields the '
+            . 'catalogue can filter on. `expected.allowed` lists those fields.';
     }
 }

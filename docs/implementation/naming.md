@@ -104,7 +104,7 @@ A source's exception and the API exception it is translated into keep their own 
 - A connection or other vendor object is named for its role (`ajajaj.api.idempotency_valkey`).
 - ✔ Every service in `src/` has such an ID. Data fixtures are the exception: their base class is
   not installed in production, so a definition in `services.yaml` would break that build.
-- In tests, ✔ a public alias is `test.` + the real ID, and ✔ a test-only service is
+- In tests, ✔ a public alias is `test.` + the ID it aliases, and ✔ a test-only service is
   `ajajaj.test.<thing>`.
 - ✔ **A tag is `ajajaj.<module>.<thing>`, singular:** it names what *one* tagged service is, as
   Symfony's `kernel.event_listener` does (`ajajaj.authorization.permission_declaration`). For
@@ -169,8 +169,8 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - A data provider is a plural noun for its cases (`unacceptableCodes`). ✔ It has no `provide`
   prefix.
 - A test double is named for what it does, then the interface (`RecordingPipelineHook`). A shared
-  one lives in the `Fixture/` of the part it stands in for. One that stands in for nothing of
-  ours sits at the root of `tests/` (`FixedClock`).
+  one lives in the `Fixture/` of the part it stands in for. A shared one that stands in for
+  nothing of ours sits at the root of `tests/` (`FixedClock`).
 
 ## Files and Make targets
 

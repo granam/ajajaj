@@ -139,14 +139,14 @@ class NamingConventionsTest extends KernelTestCase
             }
 
             if ($class->implementsInterface(ProvidesApiProblem::class)) {
-                $source = (string) \file_get_contents((string) $class->getFileName());
-                \preg_match_all('/\btype: \'([a-z0-9-]+)\'/', $source, $types);
+                $code = self::codeWithoutComments((string) $class->getFileName());
+                \preg_match_all('/\btype:(?!:)\s*(?:\'(?<slug>[a-z0-9-]+)\')?/', $code, $types);
 
-                if (\count($types[1]) !== 1) {
+                if (\count($types[0]) !== 1 || $types['slug'][0] === '') {
                     $wrong[] = $class->getName() . ' should publish exactly one literal slug';
                 }
 
-                foreach ($types[1] as $type) {
+                foreach (\array_filter($types['slug']) as $type) {
                     if (isset($published[$type])) {
                         $wrong[] = $class->getName() . ' and ' . $published[$type] . ' both publish ' . $type;
                     }
@@ -283,7 +283,10 @@ class NamingConventionsTest extends KernelTestCase
             }
 
             // An abstract definition under its class name is a template, never a service.
-            $isTemplate = \class_exists($id) && \is_array($definition) && ($definition['abstract'] ?? false) === true;
+            $isTemplate = \is_array($definition)
+                && ($definition['abstract'] ?? false) === true
+                && ($definition['class'] ?? $id) === $id
+                && \class_exists($id);
 
             if ($target !== null || $isTemplate) {
                 continue;
@@ -531,6 +534,14 @@ class NamingConventionsTest extends KernelTestCase
     private static function snakeCase(string $name): string
     {
         return \strtolower((string) \preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name));
+    }
+
+    private static function codeWithoutComments(string $file): string
+    {
+        return \implode('', \array_map(
+            static fn(\PhpToken $token): string => $token->is([\T_COMMENT, \T_DOC_COMMENT]) ? ' ' : $token->text,
+            \PhpToken::tokenize((string) \file_get_contents($file)),
+        ));
     }
 
     /** @return list<\ReflectionClass<covariant object>> */
