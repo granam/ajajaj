@@ -33,7 +33,7 @@ readonly class DeclaredProblemTypeRegistry implements ProblemTypeRegistry
                     );
                 }
 
-                // Two kinds of error under one `type` could not be told apart by any client.
+                // One `type` for two exceptions would leave a client unable to tell them apart.
                 if (isset($exceptionBySlug[$type->slug])) {
                     throw new Exceptions\ProblemSlugDeclaredTwice(
                         $type->slug,
@@ -51,7 +51,7 @@ readonly class DeclaredProblemTypeRegistry implements ProblemTypeRegistry
         $this->types = $types;
     }
 
-    public function typeOf(string $exception): ProblemType
+    public function typeOf(string $exception): ?ProblemType
     {
         for ($class = $exception; $class !== false; $class = \get_parent_class($class)) {
             if (isset($this->types[$class])) {
@@ -59,7 +59,7 @@ readonly class DeclaredProblemTypeRegistry implements ProblemTypeRegistry
             }
         }
 
-        throw new Exceptions\ProblemTypeNotDeclared($exception);
+        return null;
     }
 
     public function all(): array

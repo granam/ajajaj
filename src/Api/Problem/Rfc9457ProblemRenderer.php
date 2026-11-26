@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 use Ajajaj\Exceptions\RequestHasSeveralProblems;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -36,13 +37,14 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
 
     public function __construct(
         private ProblemTypeRegistry $problemTypes,
+        private ?LoggerInterface $logger = null,
     ) {}
 
     public function render(\Throwable $exception, bool $includeInternals): array
     {
         if ($exception instanceof ProvidesApiProblem) {
-            $type = $this->problemTypes->typeOf($exception::class);
             $problem = $exception->apiProblem();
+            $type = $this->declaredTypeOf($exception, $problem->status);
         } else {
             $problem = new ApiProblem($this->statusOf($exception));
             $type = $this->genericTypeFor($problem->status);
@@ -61,11 +63,15 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
         // because the envelope's own type can only name one of several distinct failures.
         if ($exception instanceof RequestHasSeveralProblems) {
             $body['errors'] = \array_map(
-                fn(ProvidesApiProblem&\Throwable $failure): array => $this->members(
-                    $this->problemTypes->typeOf($failure::class),
-                    $failure->apiProblem(),
-                    $failure->getMessage(),
-                ),
+                function (ProvidesApiProblem&\Throwable $failure): array {
+                    $member = $failure->apiProblem();
+
+                    return $this->members(
+                        $this->declaredTypeOf($failure, $member->status),
+                        $member,
+                        $failure->getMessage(),
+                    );
+                },
                 $exception->problems(),
             );
         }
@@ -110,6 +116,30 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
             // question, so nobody goes looking for what they might be missing.
             'metadata' => (object) ($problem->metadata?->toArray() ?? []),
         ];
+    }
+
+    /**
+     * Never throws: this runs inside kernel.exception, where a throw loses the whole answer. An
+     * exception without a declared type gets one from its status, and the omission is logged.
+     */
+    private function declaredTypeOf(ProvidesApiProblem&\Throwable $failure, int $status): ProblemType
+    {
+        $type = $this->problemTypes->typeOf($failure::class);
+
+        if ($type !== null) {
+            return $type;
+        }
+
+        $this->logger?->error(
+            \sprintf(
+                'No problem type is declared for %s, so it is published as a generic one. Add it to '
+                . 'the DeclaresProblemTypes of its module.',
+                $failure::class,
+            ),
+            ['exception' => $failure],
+        );
+
+        return $this->genericTypeFor($status);
     }
 
     private function statusOf(\Throwable $exception): int

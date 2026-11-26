@@ -9,7 +9,6 @@ use Ajajaj\Api\Problem\DeclaresProblemTypes;
 use Ajajaj\Api\Problem\Exceptions\DeclaredClassIsNotProblem;
 use Ajajaj\Api\Problem\Exceptions\ProblemSlugDeclaredTwice;
 use Ajajaj\Api\Problem\Exceptions\ProblemTypeDeclaredTwice;
-use Ajajaj\Api\Problem\Exceptions\ProblemTypeNotDeclared;
 use Ajajaj\Api\Problem\ProblemType;
 use Ajajaj\Api\Problem\ProblemTypeRegistryPass;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
@@ -52,12 +51,9 @@ class DeclaredProblemTypeRegistryTest extends TestCase
     }
 
     #[Test]
-    public function an_exception_without_any_entry_is_refused_by_name(): void
+    public function an_exception_without_any_entry_has_no_type(): void
     {
-        $this->expectException(ProblemTypeNotDeclared::class);
-        $this->expectExceptionMessage(ExampleProblem::class);
-
-        self::registry([])->typeOf(ExampleProblem::class);
+        self::assertNull(self::registry([])->typeOf(ExampleProblem::class));
     }
 
     #[Test]

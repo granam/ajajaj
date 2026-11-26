@@ -44,7 +44,7 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
         $schemas[ProblemSchema::NAME] = new ArrayObject(ProblemSchema::definition());
 
         foreach ($this->problemTypeDocumentation as $documentation) {
-            $slug = $this->problemTypes->typeOf($documentation->documentedException())->slug;
+            $slug = $this->ownTypeOf($documentation->documentedException())->slug;
             $schemas[self::componentNameFor($slug)] = new ArrayObject(
                 self::specificDefinition($documentation, $slug),
             );
@@ -57,6 +57,17 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
         }
 
         return $openApi;
+    }
+
+    /**
+     * Its own entry, not a parent's: under an inherited type one schema would replace the other.
+     *
+     * @param class-string<ProvidesApiProblem> $exception
+     */
+    private function ownTypeOf(string $exception): ProblemType
+    {
+        return $this->problemTypes->all()[$exception]
+            ?? throw new Exceptions\ProblemTypeNotDeclared($exception);
     }
 
     /**

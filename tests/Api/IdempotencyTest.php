@@ -10,6 +10,7 @@ use Ajajaj\Api\Idempotency\IdempotencyListener;
 use Ajajaj\Api\Idempotency\IdempotencyRecord;
 use Ajajaj\Api\Idempotency\IdempotencyStore;
 use Ajajaj\Api\Idempotency\ValkeyIdempotencyStore;
+use Ajajaj\Api\Problem\ProblemRenderer;
 use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
@@ -650,8 +651,15 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
         // The keyed one is refused, and as this API's own problem rather than whatever the
         // driver threw — a 500 would publish the connection string in `detail`.
-        $this->expectException(IdempotencyStoreUnavailable::class);
-        $unreachable->reserve('any-key', 'any-fingerprint');
+        try {
+            $unreachable->reserve('any-key', 'any-fingerprint');
+            self::fail('An unreachable store must refuse a keyed request.');
+        } catch (IdempotencyStoreUnavailable $refusal) {
+            $problem = self::getContainer()->get(ProblemRenderer::class)->render($refusal, includeInternals: false);
+        }
+
+        self::assertSame('/errors/idempotency-store-unavailable', $problem['type']);
+        self::assertSame(503, $problem['status']);
     }
 
     /**
