@@ -15,7 +15,6 @@ use Symfony\Component\DependencyInjection\Definition;
  */
 readonly class StateGuardRules
 {
-    /** The leading dot keeps it out of the compiled container. */
     public const string PARAMETER = '.ajajaj.state_guard.rules';
 
     private const array REACH_SIDES = ['include' => true, 'exclude' => false];
@@ -81,18 +80,36 @@ readonly class StateGuardRules
     public function covers(\ReflectionClass $service, \ReflectionProperty $property): bool
     {
         $declaringClass = $property->getDeclaringClass();
+        $included = null;
 
         foreach (self::lineage($service, $declaringClass) as $class) {
-            $included = $this->reach['properties'][$class->getName() . '::$' . $property->getName()] ?? null;
-
-            if ($included !== null) {
-                return $included;
+            // Its own property of that name hides a private one: rules from here down meant it.
+            if ($property->isPrivate() && self::declaresNamesake($class, $property)) {
+                $included = null;
+            } else {
+                $included ??= $this->reach['properties'][$class->getName() . '::$' . $property->getName()] ?? null;
             }
+        }
+
+        if ($included !== null) {
+            return $included;
         }
 
         // Both, for an inherited property: a library's state under a project's class cannot be
         // changed from there, and excluding a class takes out what it inherits too.
         return $this->coversClass($service) && $this->coversClass($declaringClass);
+    }
+
+    /**
+     * Whether the class declares another property under the name of `$property`.
+     *
+     * @param \ReflectionClass<object> $class
+     */
+    private static function declaresNamesake(\ReflectionClass $class, \ReflectionProperty $property): bool
+    {
+        return $class->getName() !== $property->getDeclaringClass()->getName()
+            && $class->hasProperty($property->getName())
+            && $class->getProperty($property->getName())->getDeclaringClass()->getName() === $class->getName();
     }
 
     /**

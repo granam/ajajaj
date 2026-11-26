@@ -163,6 +163,18 @@ class StateGuardRulesTest extends TestCase
     }
 
     #[Test]
+    public function a_property_rule_leaves_a_parents_private_namesake_checked(): void
+    {
+        $parent = $this->declareClass('Base', '{ private ?string $cache = null; }');
+        $this->declareClass('Middle', 'extends Base {}');
+        $child = $this->declareClass('Child', 'extends Middle { private ?string $cache = null; }');
+
+        $refusal = $this->refusalOf($child, exclude: ['properties' => [$child . '::$cache']]);
+
+        self::assertStringContainsString('(' . $child . '): cache (from ' . $parent . ")\n", $refusal);
+    }
+
+    #[Test]
     public function an_included_property_outweighs_an_excluded_class(): void
     {
         $class = $this->declareClass('CartMemo', self::TWO_PROPERTIES);

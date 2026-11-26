@@ -133,11 +133,13 @@ singular: `<guard:include><guard:namespace>…</guard:namespace></guard:include>
 For what the guard looks at:
 
 1. A property rule. For an inherited property, the rule naming the class nearest to the service,
-   on the way up to the class that declares it.
+   on the way up to the class that declares it. A class that has a `private` property of the same
+   name hides the one above: a rule naming that class, or one below it, means its own.
 2. A class rule.
 3. Namespace and directory rules: the longer namespace and the deeper directory win. When a
-   namespace rule and a directory rule disagree about a class, neither is more specific. If that
-   class has state to check, the build stops and asks for a class rule.
+   namespace rule and a directory rule disagree about a class, neither is more specific. If the
+   guard has to decide about that class, because it has a property that is neither `readonly` nor
+   marked, or a flag to ask for, the build stops and asks for a class rule.
 4. The default above.
 
 Without a property rule, **an inherited property is checked only when both the service's class and
@@ -163,7 +165,7 @@ cannot name a trait or an interface.
 - a class with both attributes, or a class rule that contradicts its attribute;
 - the same entry under both `include` and `exclude`, or under both flags;
 - a namespace rule and a directory rule that disagree about a class's flag, or about whether to
-  look at a class with state to check or a flag to ask for;
+  look at a class the guard has to decide about (see above);
 - a rule that would do nothing: no such directory, class or property, or one that reaches no
   registered class and no parent of one. Otherwise an `include` that is misspelled, or names a
   class that is no service, would leave code unchecked in silence.
@@ -175,6 +177,7 @@ installs without development packages.
 ## What it does not see
 
 - a `static` variable inside a function;
+- the instance properties of a non-shared service that a shared one holds, which live as long;
 - the static properties of an abstract class nothing extends, because the pass skips abstract
   definitions, and Symfony registers excluded files, which must not be loaded, as abstract too;
 - what an object holds that a `readonly` property points at;
