@@ -698,6 +698,11 @@ services:
     Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation:
         alias: ajajaj.catalogue.product_not_found_documentation
 
+    ajajaj.catalogue.unknown_filter_field_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\UnknownFilterFieldDocumentation
+    Ajajaj\Catalogue\Api\Problem\UnknownFilterFieldDocumentation:
+        alias: ajajaj.catalogue.unknown_filter_field_documentation
+
     ajajaj.catalogue.unknown_query_parameter_documentation:
         class: Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation
     Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation:

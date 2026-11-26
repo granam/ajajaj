@@ -295,6 +295,18 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
         );
     }
 
+    #[Test]
+    public function the_unknown_filter_field_problem_documents_the_field_it_names(): void
+    {
+        $published = \json_encode(
+            $this->publishedSchemas()['ProblemUnknownFilterField'] ?? null,
+            \JSON_THROW_ON_ERROR,
+        );
+
+        self::assertStringContainsString('"filter":{"type":"object"', $published);
+        self::assertStringContainsString('"field":{"type":"string"', $published);
+    }
+
     /**
      * Reflection sees `string` and would publish exactly that, which tells a client nothing
      * it can branch on. The two future states are published deliberately: a client written
