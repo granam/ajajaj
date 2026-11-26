@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Exceptions\ApiFormatNotSupported;
+
 /**
  * What an `api-format-not-supported` body carries beyond the standard members.
  *
@@ -19,9 +21,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class ApiFormatNotSupportedDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'api-format-not-supported';
+        return ApiFormatNotSupported::class;
     }
 
     public function metadataProperties(): array

@@ -38,8 +38,6 @@ class AuthenticationRequired extends UnauthorizedHttpException implements Provid
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'authentication-required',
-            title: 'Authentication required',
             status: 401,
             // The header is named without its value: a client that sent a malformed
             // Authorization header learns which header to fix, and one that sent none learns

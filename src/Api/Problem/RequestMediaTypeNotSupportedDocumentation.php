@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\MergePatch\Exceptions\RequestMediaTypeNotSupported;
+
 /**
  * What a `request-media-type-not-supported` body carries beyond the standard members.
  *
@@ -12,9 +14,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class RequestMediaTypeNotSupportedDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'request-media-type-not-supported';
+        return RequestMediaTypeNotSupported::class;
     }
 
     public function metadataProperties(): array

@@ -29,10 +29,9 @@ use Symfony\Component\DependencyInjection\Definition;
  *
  * One guard is deliberately not exercised: the tagged *alias*. `findTaggedServiceIds()`
  * iterates definitions only, so an alias can never be returned by it and the branch is
- * unreachable through this entry point. It is kept because the pass it mirrors keeps it and
- * because reachability is a fact about today's Symfony rather than about the rule, but a
- * test would have to fake a container shape the framework does not produce — which tests
- * the fake, not the pass.
+ * unreachable through this entry point. It is kept because reachability is a fact about
+ * today's Symfony rather than about the rule, but a test would have to fake a container
+ * shape the framework does not produce — which tests the fake, not the pass.
  */
 class CollisionFailsTheBuildTest extends TestCase
 {

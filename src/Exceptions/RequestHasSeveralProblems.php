@@ -47,32 +47,18 @@ class RequestHasSeveralProblems extends HttpException implements ProvidesApiProb
      */
     public function apiProblem(): ApiProblem
     {
-        return new ApiProblem(
-            type: 'request-has-several-problems',
-            title: 'Request has several problems',
-            status: $this->getStatusCode(),
-        );
+        return new ApiProblem($this->getStatusCode());
     }
 
     /**
-     * Each failure with the prose that describes it.
+     * The failures themselves, since each member of `errors` is published with the type of its
+     * own class and with its own message as `detail`.
      *
-     * Paired here rather than returning problems alone because `detail` lives on the
-     * exception message, not on ApiProblem — and a member of `errors` without its own detail
-     * would force a client back to the envelope's summary prose, which describes the count
-     * rather than any one failure.
-     *
-     * @return list<array{problem: ApiProblem, detail: string}>
+     * @return non-empty-list<ProvidesApiProblem&\Throwable>
      */
-    public function apiProblems(): array
+    public function problems(): array
     {
-        return \array_map(
-            static fn(ProvidesApiProblem&\Throwable $problem): array => [
-                'problem' => $problem->apiProblem(),
-                'detail' => $problem->getMessage(),
-            ],
-            $this->problems,
-        );
+        return $this->problems;
     }
 
     /**

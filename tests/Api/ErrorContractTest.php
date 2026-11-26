@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * changing a slug here breaks every client that switched on it, and the test is what makes
  * that a deliberate act rather than a side effect of renaming a class.
  */
-class ProblemTypeTest extends WorkerModeWebTestCase
+class ErrorContractTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

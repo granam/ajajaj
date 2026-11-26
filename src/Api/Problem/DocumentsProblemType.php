@@ -10,8 +10,7 @@ namespace Ajajaj\Api\Problem;
  * The seam that keeps domain data out of the core envelope. `ProblemSchema` documents what
  * every problem shares — the four RFC 9457 members, plus the `given`/`expected` vocabulary —
  * and stops there; anything specific to one kind of error is documented by the module that
- * raises it, next to the exception rather than in a central list a core file would have to
- * keep in step.
+ * raises it, rather than in a central list a core file would have to keep in step.
  *
  * Implementations are collected by tag and published as components named `Problem<Type>`,
  * each the base Problem schema plus the members named here. A client that has branched on
@@ -21,12 +20,11 @@ namespace Ajajaj\Api\Problem;
 interface DocumentsProblemType
 {
     /**
-     * The slug of the type this documents, as passed to ApiProblem — 'product-not-found'.
+     * Whose problem type this documents. Its slug comes from {@see DeclaresProblemTypes}.
      *
-     * A literal rather than derived from the class name, so renaming a class cannot silently
-     * change the published contract: the naming test ties the two, and such a rename fails.
+     * @return class-string<ProvidesApiProblem>
      */
-    public function typeSlug(): string;
+    public function documentedException(): string;
 
     /**
      * The `metadata` members this problem type publishes, as JSON Schema properties.

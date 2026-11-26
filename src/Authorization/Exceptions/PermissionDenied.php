@@ -38,8 +38,6 @@ class PermissionDenied extends AccessDeniedHttpException implements ProvidesApiP
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'permission-denied',
-            title: 'Permission denied',
             status: 403,
             // No `given`: nothing the client *sent* was wrong. The request was well-formed and
             // the credential valid — what failed is a rule about the holder, so only the

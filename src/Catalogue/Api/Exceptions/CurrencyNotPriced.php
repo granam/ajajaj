@@ -29,8 +29,6 @@ class CurrencyNotPriced extends NotAcceptableHttpException implements ProvidesAp
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'currency-not-priced',
-            title: 'Currency not priced',
             status: 406,
             metadata: ProblemMetadata::forParameter('currency', $this->currency),
         );

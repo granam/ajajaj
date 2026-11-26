@@ -56,8 +56,6 @@ class QueryParameterHasWrongShape extends BadRequestHttpException implements Pro
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'query-parameter-has-wrong-shape',
-            title: 'Query parameter has wrong shape',
             status: 400,
             // No `given.value`: half the cases carry an array, and there is no scalar that
             // faithfully stands for one. Omitted in both directions rather than published for

@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Catalogue\Api\Exceptions\FilterFieldUnknown;
 
 /**
  * What a `filter-field-unknown` body carries beyond the standard members.
  */
 readonly class FilterFieldUnknownDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'filter-field-unknown';
+        return FilterFieldUnknown::class;
     }
 
     public function metadataProperties(): array

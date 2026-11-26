@@ -45,8 +45,6 @@ class RequestMediaTypeNotSupported extends UnsupportedMediaTypeHttpException imp
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'request-media-type-not-supported',
-            title: 'Request media type not supported',
             status: $this->getStatusCode(),
             // A header problem, so `given.header` — the same vocabulary an Accept failure
             // uses. The media type travelled in Content-Type, not in a parameter or a body

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyStoreUnavailable;
+
 readonly class IdempotencyStoreUnavailableDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'idempotency-store-unavailable';
+        return IdempotencyStoreUnavailable::class;
     }
 
     public function metadataProperties(): array

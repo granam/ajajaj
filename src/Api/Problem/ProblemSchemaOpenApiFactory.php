@@ -32,6 +32,7 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
      */
     public function __construct(
         private OpenApiFactoryInterface $decorated,
+        private ProblemTypeRegistry $problemTypes,
         private iterable $problemTypeDocumentation = [],
     ) {}
 
@@ -43,8 +44,9 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
         $schemas[ProblemSchema::NAME] = new ArrayObject(ProblemSchema::definition());
 
         foreach ($this->problemTypeDocumentation as $documentation) {
-            $schemas[self::componentNameFor($documentation->typeSlug())] = new ArrayObject(
-                self::specificDefinition($documentation),
+            $slug = $this->problemTypes->typeOf($documentation->documentedException())->slug;
+            $schemas[self::componentNameFor($slug)] = new ArrayObject(
+                self::specificDefinition($documentation, $slug),
             );
         }
 
@@ -142,7 +144,7 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
      *
      * @return array<string, mixed>
      */
-    private static function specificDefinition(DocumentsProblemType $documentation): array
+    private static function specificDefinition(DocumentsProblemType $documentation, string $slug): array
     {
         return [
             'allOf' => [
@@ -161,7 +163,7 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
             'description' => \sprintf(
                 '%s Published with `type` "/errors/%s".',
                 $documentation->description(),
-                $documentation->typeSlug(),
+                $slug,
             ),
         ];
     }

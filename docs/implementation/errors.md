@@ -32,9 +32,29 @@ product's `code`, which identifies what was looked for rather than a value that 
 stays outside both halves.
 
 **`type` is the contract; `detail` is prose.** A client branches on the type URI and never
-string-matches the message, which is free to be reworded. Exceptions describe themselves by
-implementing `ProvidesApiProblem` — not a central mapping table, which goes stale the first
-time someone adds an exception and forgets the entry.
+string-matches the message, which is free to be reworded.
+
+**The published names are written apart from the code that raises them.** An exception implements
+`ProvidesApiProblem` and gives its problem's status and `metadata`. The `type` slug and `title`
+are in its module's map, an implementation of `DeclaresProblemTypes` such as
+`CatalogueProblemTypes`, keyed by `::class`. A rename carries the key along and leaves the strings,
+so only an edit of the strings changes what a client reads there. (The debug-only `exception`
+member does name the class.) While each exception wrote its own two strings, a naming rule tied
+them to the class name, and so every rename became a change of the API.
+
+The map replaces a decision against any table, made because a table goes stale the first time
+someone adds an exception and forgets the entry. That cannot pass unnoticed here:
+
+- `PublishedProblemTypesTest` fails for an exception in `src/` without its own entry, and pins every
+  published pair.
+- The container fails to build over an entry for a class that is gone or cannot be published, one
+  exception declared twice, or one slug declared for two.
+- At runtime an exception without an entry takes its nearest declared parent's type, which is what a
+  shop's subclass of ours got before. With none, rendering throws `ProblemTypeNotDeclared` rather
+  than inventing a type.
+
+A plugin that raises its own problem declares it in its own `DeclaresProblemTypes`, tagged
+`ajajaj.api.problem_type_declaration`.
 
 **Domain data goes in `metadata`, never at the top level.** RFC 9457's own examples put
 extensions beside `status` (`balance`, `accounts`), and we deliberately do not: a product's
@@ -84,10 +104,10 @@ time an exception is added without an entry, and since that same definition docu
 envelope *and* every member of `errors`, it would tell a client that a bad `limit` may carry
 a product.
 
-A module implements `DocumentsProblemType` next to the exception it describes; the interface
+A module implements `DocumentsProblemType`, naming the exception it describes; the interface
 is the whole registration (`_instanceof` tags it), and the factory publishes each as its own
-component — `product-not-found` → `ProblemProductNotFound`, an `allOf` of the base schema
-plus its own `metadata` members.
+component, named after the type in the map — `product-not-found` → `ProblemProductNotFound`, an
+`allOf` of the base schema plus its own `metadata` members.
 
 What keeps that honest for a client is the base schema saying openness is **expected and
 bounded**: `additionalProperties: true` (RFC 9457 §3.2's MUST-ignore rule, in schema) plus

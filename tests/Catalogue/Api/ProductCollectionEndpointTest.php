@@ -158,7 +158,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
-     * The success-path counterpart to ProblemTypeTest's
+     * The success-path counterpart to ErrorContractTest's
      * both_endpoints_refuse_an_unpriced_currency_identically, and the guard the presenter
      * was extracted to make possible: the two endpoints must describe a product the same
      * way, field for field, or a client cannot rely on either.

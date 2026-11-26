@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api\Problem;
 
-use Ajajaj\Api\Problem\ApiProblem;
+use Ajajaj\Api\Problem\DeclaredProblemTypeRegistry;
+use Ajajaj\Api\Problem\DeclaresProblemTypes;
 use Ajajaj\Api\Problem\ProblemMetadata;
-use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Api\Problem\ProblemType;
 use Ajajaj\Api\Problem\Rfc9457ProblemRenderer;
+use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblem;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -21,6 +23,18 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 class ProblemMetadataTest extends TestCase
 {
+    private static function renderer(): Rfc9457ProblemRenderer
+    {
+        return new Rfc9457ProblemRenderer(new DeclaredProblemTypeRegistry([
+            new class implements DeclaresProblemTypes {
+                public function problemTypes(): array
+                {
+                    return [ExampleProblem::class => new ProblemType('example-problem', 'Example problem')];
+                }
+            },
+        ]));
+    }
+
     /**
      * Decoded from JSON rather than read as the raw array, so these assertions see the
      * members a client sees — notably that empty metadata is published as `{}` and not `[]`.
@@ -29,19 +43,7 @@ class ProblemMetadataTest extends TestCase
      */
     private function render(?ProblemMetadata $metadata): array
     {
-        $exception = new class ($metadata) extends BadRequestHttpException implements ProvidesApiProblem {
-            public function __construct(private readonly ?ProblemMetadata $metadata)
-            {
-                parent::__construct('Something is wrong.');
-            }
-
-            public function apiProblem(): ApiProblem
-            {
-                return new ApiProblem('query-parameter-invalid', 'Query parameter invalid', 400, $this->metadata);
-            }
-        };
-
-        $body = new Rfc9457ProblemRenderer()->render($exception, includeInternals: false);
+        $body = self::renderer()->render(new ExampleProblem($metadata), includeInternals: false);
 
         return \json_decode(\json_encode($body, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
     }
@@ -127,7 +129,7 @@ class ProblemMetadataTest extends TestCase
     #[Test]
     public function empty_metadata_is_published_as_an_object_not_an_array(): void
     {
-        $body = new Rfc9457ProblemRenderer()->render(
+        $body = self::renderer()->render(
             new BadRequestHttpException('Something is wrong.'),
             includeInternals: false,
         );

@@ -20,8 +20,6 @@ class CursorUnreadable extends BadRequestHttpException implements ProvidesApiPro
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'cursor-unreadable',
-            title: 'Cursor unreadable',
             status: 400,
             metadata: ProblemMetadata::forParameter('after'),
         );

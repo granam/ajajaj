@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Catalogue\Api\QueryParameter\Exceptions\QueryParameterHasWrongShape;
 
 /**
  * What a `query-parameter-has-wrong-shape` body carries beyond the standard members.
@@ -15,9 +16,9 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  */
 readonly class QueryParameterHasWrongShapeDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'query-parameter-has-wrong-shape';
+        return QueryParameterHasWrongShape::class;
     }
 
     public function metadataProperties(): array

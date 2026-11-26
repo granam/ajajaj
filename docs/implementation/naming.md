@@ -122,15 +122,16 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - Query parameters and response members are camelCase; headers follow HTTP. A parameter is named
   for what it takes (`countMode`). Error details, OpenAPI descriptions and docblocks use its
   current name.
-- ✔ **An exception that renders a problem has one name everywhere.** Its slug is the class name
-  in kebab-case, and its title is the same words in sentence case, with a leading "API" in
-  capitals: `SortFieldUnknown` publishes `sort-field-unknown`, titled "Sort field unknown". The
-  exception writes each once, as a literal, and no two share a slug. A problem built only from
-  an HTTP status (`not-acceptable`, `internal-server-error`) has no class of ours.
+- **A problem's published `type` and `title` never follow from a class name.** Each module writes
+  them in its `<Module>ProblemTypes` map, one entry for each exception a client can receive.
+  Renaming an exception leaves them alone; only editing a map changes them. A problem built only
+  from an HTTP status (`not-acceptable`, `internal-server-error`) has no entry.
+- A new entry starts as its exception's name (`SortFieldUnknown`: `sort-field-unknown`, titled
+  "Sort field unknown"). Nothing ties the two afterwards.
+- A published pair changes in two places, on purpose: the map and the list in
+  `PublishedProblemTypesTest`.
 - ✔ The class documenting a problem type is `<Exception>Documentation`. Not every type has one
   yet.
-- So renaming such an exception changes the public API. Settle the name before a client depends
-  on it.
 - In `metadata.expected`, a limit on a value uses the JSON Schema keyword (`minimum`, `maximum`,
   `maxLength`, `pattern`), a list of acceptable values is `allowed`, and anything else is named for
   what was expected (`permission`, `parameter`). A rule relating two parameters names the other

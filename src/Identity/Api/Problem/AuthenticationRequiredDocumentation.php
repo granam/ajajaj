@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Identity\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Exceptions\AuthenticationRequired;
 
 /**
  * What an `authentication-required` body carries beyond the standard members.
@@ -16,9 +17,9 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  */
 readonly class AuthenticationRequiredDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'authentication-required';
+        return AuthenticationRequired::class;
     }
 
     public function metadataProperties(): array

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
 
 /**
  * What a `query-parameter-unknown` body carries beyond the standard members.
@@ -17,9 +18,9 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  */
 readonly class QueryParameterUnknownDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'query-parameter-unknown';
+        return QueryParameterUnknown::class;
     }
 
     public function metadataProperties(): array

@@ -27,10 +27,10 @@ namespace Ajajaj\Api\Problem;
  * It describes the **envelope and the vocabulary**, never one problem type's own data.
  * `given` and `expected` are documented because every problem type uses them identically;
  * a product's `code` is not, because this is core and `product` is the catalogue's word. A
- * central list of every member any problem type can publish would be exactly the mapping
- * table this project refuses elsewhere — stale the first time someone adds an exception and
- * forgets the entry, and wrong for every problem that does not carry it, since this same
- * definition is used for the envelope *and* for each member of `errors`.
+ * central list of every member any problem type can publish would go stale the first time
+ * someone added an exception and forgot it, and would be wrong for every problem that does
+ * not carry that member, since this same definition is used for the envelope *and* for each
+ * member of `errors`.
  *
  * A module documents its own types instead, through DocumentsProblemType, and those are
  * published as separate components. What keeps that honest for a client is `propertyNames`

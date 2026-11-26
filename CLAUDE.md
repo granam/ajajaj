@@ -66,8 +66,8 @@ Full text: [services-and-interfaces.md](docs/implementation/services-and-interfa
 broken:
 
 - One concept, one word: `allowed` (not `supported`), admin, `countMode`, registry.
-- A problem's slug and title are its exception's name: `SortFieldUnknown` publishes
-  `sort-field-unknown`.
+- A problem's published `type` and `title` are written in its module's map, never derived from a
+  class name. A new one starts as its exception's name.
 - An implementation is *how* + *interface* (`DoctrineProductSource`).
 - An exception is in an `Exceptions/` folder beside the code that throws it; thrown from several
   folders, it moves up to the closest one holding them all. No `Exception` suffix, and the name
@@ -96,6 +96,7 @@ evidence, and the evidence is cited there.
 | `Idempotency-Key` is honoured: replay a finished repeat, `423` an in-flight one, `409` a reused key | [docs/write-api.md](docs/write-api.md) |
 | The idempotency store is a **seam**; Valkey is the default, not the contract | [docs/write-api.md](docs/write-api.md) |
 | A request body's failures are 422s addressed by JSON Pointer | [docs/write-api.md](docs/write-api.md) |
+| A problem's published type is written in its module's map, **never derived from a class name** | [errors.md](docs/implementation/errors.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
 | P0 stock answers availability only; quantity is a later interface | [stock.md](docs/implementation/stock.md) |
 | An availability filter names states, unions them, and defaults to none | [stock.md](docs/implementation/stock.md) |
@@ -252,7 +253,10 @@ Full text: [query-parameters.md](docs/implementation/query-parameters.md)
 - Every error is problem details: `type`, `title`, `status`, `detail` and `metadata` (always
   present, `{}` when empty). **`type` is the contract**: a relative `/errors/<slug>`, identical in
   every environment. `detail` is prose nobody parses.
-- An exception describes itself with `ProvidesApiProblem`; there is no central mapping table.
+- An exception gives its status and `metadata` (`ProvidesApiProblem`). **Its `type` and `title` are
+  written only in its module's map** (`DeclaresProblemTypes`), keyed by `::class`, so renaming a
+  class never changes the API. A test fails on a missing entry; a duplicate fails the container
+  build.
 - `metadata.given` says where the bad input came from (`parameter`, `header`, `pointer`) and what it
   was; `metadata.expected` says what would be accepted. Name a location through `ProblemMetadata`'s
   factories (`forParameter()`, `forHeader()`, `forPointer()`), so no kind gets a second spelling;

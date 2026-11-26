@@ -44,8 +44,6 @@ class RequestAlreadyInFlight extends HttpException implements ProvidesApiProblem
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'request-already-in-flight',
-            title: 'Request already in flight',
             status: $this->getStatusCode(),
             // A header problem, so `given.header` — the same vocabulary Content-Type and
             // Accept failures use. No `expected`: nothing about the value was wrong, so

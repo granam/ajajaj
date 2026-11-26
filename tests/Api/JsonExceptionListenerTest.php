@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api;
 
 use Ajajaj\Api\JsonExceptionListener;
+use Ajajaj\Api\Problem\DeclaredProblemTypeRegistry;
 use Ajajaj\Api\Problem\Rfc9457ProblemRenderer;
 use Ajajaj\Tests\ResponseBody;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,7 +38,7 @@ class JsonExceptionListenerTest extends TestCase
             $exception,
         );
 
-        (new JsonExceptionListener(new Rfc9457ProblemRenderer(), $debug))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(new DeclaredProblemTypeRegistry([])), $debug))($event);
 
         return ResponseBody::json(self::responseOf($event));
     }
@@ -173,7 +174,7 @@ class JsonExceptionListenerTest extends TestCase
             new BadRequestHttpException('No.'),
         );
 
-        (new JsonExceptionListener(new Rfc9457ProblemRenderer(), false))($event);
+        (new JsonExceptionListener(new Rfc9457ProblemRenderer(new DeclaredProblemTypeRegistry([])), false))($event);
 
         self::assertSame(
             'application/problem+json',

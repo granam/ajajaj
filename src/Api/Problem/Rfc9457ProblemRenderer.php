@@ -34,33 +34,25 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
      */
     private const string TYPE_BASE_PATH = '/errors';
 
+    public function __construct(
+        private ProblemTypeRegistry $problemTypes,
+    ) {}
+
     public function render(\Throwable $exception, bool $includeInternals): array
     {
-        $problem = $exception instanceof ProvidesApiProblem
-            ? $exception->apiProblem()
-            : $this->genericProblemFor($exception);
+        if ($exception instanceof ProvidesApiProblem) {
+            $type = $this->problemTypes->typeOf($exception::class);
+            $problem = $exception->apiProblem();
+        } else {
+            $problem = new ApiProblem($this->statusOf($exception));
+            $type = $this->genericTypeFor($problem->status);
+        }
 
-        $body = [
-            'type' => $this->typeUri($problem->type),
-            'title' => $problem->title,
-            'status' => $problem->status,
-            'detail' => $this->detailFor($exception, $problem->status, $includeInternals),
-        ];
-
-        // Under `metadata` rather than spread across the top level. Flat members sat beside
-        // `status` and `type`, so a domain field read as part of the error envelope — a
-        // product's `code` next to an HTTP `status` looks like a response code and is not
-        // one. This also makes collision impossible by construction: nothing inside metadata
-        // can overwrite a standard member.
-        //
-        // Deliberately not named `errors`: this body carries exactly one error. RFC 9457's
-        // `errors` extension is an array of *distinct* failures, which is a different thing
-        // and is what the write API will publish when one request fails in several places.
-        //
-        // Always published, empty when the problem has no circumstances to report. An absent
-        // member reads as "this build stripped something"; an empty object answers the
-        // question, so nobody goes looking for what they might be missing.
-        $body['metadata'] = (object) ($problem->metadata?->toArray() ?? []);
+        $body = $this->members(
+            $type,
+            $problem,
+            $this->detailFor($exception, $problem->status, $includeInternals),
+        );
 
         // Only when the request genuinely failed in several places. RFC 9457 defines `errors`
         // as an array describing each validation error, so a single failure published under
@@ -69,14 +61,12 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
         // because the envelope's own type can only name one of several distinct failures.
         if ($exception instanceof RequestHasSeveralProblems) {
             $body['errors'] = \array_map(
-                fn(array $each): array => [
-                    'type' => $this->typeUri($each['problem']->type),
-                    'title' => $each['problem']->title,
-                    'status' => $each['problem']->status,
-                    'detail' => $each['detail'],
-                    'metadata' => (object) ($each['problem']->metadata?->toArray() ?? []),
-                ],
-                $exception->apiProblems(),
+                fn(ProvidesApiProblem&\Throwable $failure): array => $this->members(
+                    $this->problemTypes->typeOf($failure::class),
+                    $failure->apiProblem(),
+                    $failure->getMessage(),
+                ),
+                $exception->problems(),
             );
         }
 
@@ -95,23 +85,50 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
     }
 
     /**
+     * One problem as published: the whole body, or one member of `errors`.
+     *
+     * @return array<string, mixed>
+     */
+    private function members(ProblemType $type, ApiProblem $problem, string $detail): array
+    {
+        return [
+            'type' => $this->typeUri($type->slug),
+            'title' => $type->title,
+            'status' => $problem->status,
+            'detail' => $detail,
+            // Under `metadata` rather than spread across the top level. Flat members sat beside
+            // `status` and `type`, so a domain field read as part of the error envelope — a
+            // product's `code` next to an HTTP `status` looks like a response code and is not
+            // one. This also makes collision impossible by construction: nothing inside metadata
+            // can overwrite a standard member.
+            //
+            // Deliberately not named `errors`: this holds exactly one error. RFC 9457's
+            // `errors` extension is an array of *distinct* failures, a different thing.
+            //
+            // Always published, empty when the problem has no circumstances to report. An absent
+            // member reads as "this build stripped something"; an empty object answers the
+            // question, so nobody goes looking for what they might be missing.
+            'metadata' => (object) ($problem->metadata?->toArray() ?? []),
+        ];
+    }
+
+    private function statusOf(\Throwable $exception): int
+    {
+        return $exception instanceof HttpExceptionInterface
+            ? $exception->getStatusCode()
+            : Response::HTTP_INTERNAL_SERVER_ERROR;
+    }
+
+    /**
      * A type for exceptions that do not provide one, derived from the status: every error
      * is still branchable, just less specifically. `internal-server-error` says as much as
      * can honestly be said about an exception nobody anticipated.
      */
-    private function genericProblemFor(\Throwable $exception): ApiProblem
+    private function genericTypeFor(int $status): ProblemType
     {
-        $status = $exception instanceof HttpExceptionInterface
-            ? $exception->getStatusCode()
-            : Response::HTTP_INTERNAL_SERVER_ERROR;
-
         $title = Response::$statusTexts[$status] ?? 'Error';
 
-        return new ApiProblem(
-            type: \strtolower(\str_replace(' ', '-', $title)),
-            title: $title,
-            status: $status,
-        );
+        return new ProblemType(\strtolower(\str_replace(' ', '-', $title)), $title);
     }
 
     private function typeUri(string $slug): string

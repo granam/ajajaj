@@ -47,8 +47,6 @@ class IdempotencyKeyReused extends ConflictHttpException implements ProvidesApiP
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'idempotency-key-reused',
-            title: 'Idempotency key reused',
             status: $this->getStatusCode(),
             // No `expected`, matching RequestAlreadyInFlight: that half holds machine-readable
             // rules — `allowed`, `minimum`, `maximum` — and what this key had to satisfy

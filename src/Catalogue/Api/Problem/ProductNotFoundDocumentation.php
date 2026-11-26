@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Catalogue\Api\Exceptions\ProductNotFound;
 
 /**
  * What a `product-not-found` body carries beyond the standard members.
@@ -15,9 +16,9 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  */
 readonly class ProductNotFoundDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'product-not-found';
+        return ProductNotFound::class;
     }
 
     public function metadataProperties(): array

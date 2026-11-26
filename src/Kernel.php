@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj;
 
+use Ajajaj\Api\Problem\ProblemTypeRegistryPass;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
 use Ajajaj\Authorization\Permission\PermissionRegistryPass;
 use Ajajaj\Ordering\OrderedDecoratorPass;
@@ -52,6 +53,7 @@ class Kernel extends BaseKernel
     {
         $container->addCompilerPass(new QueryParameterRegistryPass());
         $container->addCompilerPass(new PermissionRegistryPass());
+        $container->addCompilerPass(new ProblemTypeRegistryPass());
 
         // The default TYPE_BEFORE_OPTIMIZATION is what makes this work: Symfony resolves
         // decoration in DecoratorServicePass, which runs in the *optimization* stage and

@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Api\Problem;
+
+use Ajajaj\Api\Exceptions\ApiFormatNotSupported;
+use Ajajaj\Api\Exceptions\ApiVersionNotSupported;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyUnusable;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyStoreUnavailable;
+use Ajajaj\Api\Idempotency\Exceptions\RequestAlreadyInFlight;
+use Ajajaj\Api\MergePatch\Exceptions\RequestBodyUnreadable;
+use Ajajaj\Api\MergePatch\Exceptions\RequestMediaTypeNotSupported;
+use Ajajaj\Exceptions\RequestFieldInvalid;
+use Ajajaj\Exceptions\RequestHasSeveralProblems;
+
+/** The one place the API's own problem types are named. Editing a name changes the public API. */
+readonly class ApiProblemTypes implements DeclaresProblemTypes
+{
+    public function problemTypes(): array
+    {
+        return [
+            ApiFormatNotSupported::class => new ProblemType('api-format-not-supported', 'API format not supported'),
+            ApiVersionNotSupported::class => new ProblemType('api-version-not-supported', 'API version not supported'),
+            IdempotencyKeyReused::class => new ProblemType('idempotency-key-reused', 'Idempotency key reused'),
+            IdempotencyKeyUnusable::class => new ProblemType('idempotency-key-unusable', 'Idempotency key unusable'),
+            IdempotencyStoreUnavailable::class => new ProblemType('idempotency-store-unavailable', 'Idempotency store unavailable'),
+            RequestAlreadyInFlight::class => new ProblemType('request-already-in-flight', 'Request already in flight'),
+            RequestBodyUnreadable::class => new ProblemType('request-body-unreadable', 'Request body unreadable'),
+            RequestFieldInvalid::class => new ProblemType('request-field-invalid', 'Request field invalid'),
+            RequestHasSeveralProblems::class => new ProblemType('request-has-several-problems', 'Request has several problems'),
+            RequestMediaTypeNotSupported::class => new ProblemType('request-media-type-not-supported', 'Request media type not supported'),
+        ];
+    }
+}

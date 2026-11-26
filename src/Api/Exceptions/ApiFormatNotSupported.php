@@ -47,8 +47,6 @@ class ApiFormatNotSupported extends NotAcceptableHttpException implements Provid
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'api-format-not-supported',
-            title: 'API format not supported',
             status: 406,
             metadata: ProblemMetadata::forHeader(
                 'Accept',

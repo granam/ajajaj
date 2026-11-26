@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Exceptions\RequestFieldInvalid;
+
 /**
  * What a `request-field-invalid` body carries beyond the standard members.
  *
@@ -18,9 +20,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class RequestFieldInvalidDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'request-field-invalid';
+        return RequestFieldInvalid::class;
     }
 
     public function metadataProperties(): array

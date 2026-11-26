@@ -28,8 +28,6 @@ class FilterFieldUnknown extends BadRequestHttpException implements ProvidesApiP
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'filter-field-unknown',
-            title: 'Filter field unknown',
             status: 400,
             // No query parameter is called `filter`, so nothing is reported as `given`.
             metadata: new ProblemMetadata(

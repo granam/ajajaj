@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
+
 readonly class IdempotencyKeyReusedDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'idempotency-key-reused';
+        return IdempotencyKeyReused::class;
     }
 
     public function metadataProperties(): array

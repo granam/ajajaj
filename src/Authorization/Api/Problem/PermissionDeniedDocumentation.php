@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Authorization\Api\Problem;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Authorization\Exceptions\PermissionDenied;
 
 /**
  * What a `permission-denied` body carries beyond the standard members.
@@ -17,9 +18,9 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  */
 readonly class PermissionDeniedDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'permission-denied';
+        return PermissionDenied::class;
     }
 
     public function metadataProperties(): array

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\MergePatch\Exceptions\RequestBodyUnreadable;
+
 /**
  * What a `request-body-unreadable` body carries beyond the standard members.
  *
@@ -12,9 +14,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class RequestBodyUnreadableDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'request-body-unreadable';
+        return RequestBodyUnreadable::class;
     }
 
     public function metadataProperties(): array

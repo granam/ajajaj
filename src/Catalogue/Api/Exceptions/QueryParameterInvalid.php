@@ -42,8 +42,6 @@ class QueryParameterInvalid extends BadRequestHttpException implements ProvidesA
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'query-parameter-invalid',
-            title: 'Query parameter invalid',
             status: 400,
             metadata: ProblemMetadata::forParameter($this->parameter, $this->value, $this->expected),
         );

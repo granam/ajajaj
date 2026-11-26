@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 /**
- * An exception that knows how it should be published.
- *
- * Implemented by the exception rather than mapped in a central table on purpose: a table
- * far from the throw site goes stale — someone adds an exception, forgets the entry, and it
- * silently publishes as a generic error. Here the type and its errors are written where
- * the failure is detected, by whoever knows what the client needs.
+ * An exception a client can receive. It gives the status and circumstances of its problem; the
+ * published `type` and `title` are declared by its module, see {@see DeclaresProblemTypes}.
  */
 interface ProvidesApiProblem
 {

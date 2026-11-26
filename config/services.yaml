@@ -27,6 +27,11 @@ services:
         Ajajaj\Api\Problem\DocumentsProblemType:
             tags: [ 'ajajaj.api.problem_type_documentation' ]
 
+        # A module names the problem types it publishes. Untagged, every error it raises would
+        # fail to render, since nothing else says what its `type` is.
+        Ajajaj\Api\Problem\DeclaresProblemTypes:
+            tags: [ 'ajajaj.api.problem_type_declaration' ]
+
         # And again: a module names the code sequences it draws from, and an untagged
         # declaration would leave doctrine:schema:validate failing over a sequence that is
         # in fact expected — the exact noise the declaration exists to remove.
@@ -134,6 +139,35 @@ services:
         class: Ajajaj\Api\Problem\Rfc9457ProblemRenderer
     Ajajaj\Api\Problem\ProblemRenderer:
         alias: ajajaj.api.problem_renderer
+
+    # Which `type` and `title` each exception is published with, collected from the modules'
+    # maps below.
+    ajajaj.api.problem_type_registry:
+        class: Ajajaj\Api\Problem\DeclaredProblemTypeRegistry
+        arguments:
+            $declarations: !tagged_iterator ajajaj.api.problem_type_declaration
+    Ajajaj\Api\Problem\ProblemTypeRegistry:
+        alias: ajajaj.api.problem_type_registry
+
+    ajajaj.api.problem_types:
+        class: Ajajaj\Api\Problem\ApiProblemTypes
+    Ajajaj\Api\Problem\ApiProblemTypes:
+        alias: ajajaj.api.problem_types
+
+    ajajaj.authorization.problem_types:
+        class: Ajajaj\Authorization\Api\Problem\AuthorizationProblemTypes
+    Ajajaj\Authorization\Api\Problem\AuthorizationProblemTypes:
+        alias: ajajaj.authorization.problem_types
+
+    ajajaj.catalogue.problem_types:
+        class: Ajajaj\Catalogue\Api\Problem\CatalogueProblemTypes
+    Ajajaj\Catalogue\Api\Problem\CatalogueProblemTypes:
+        alias: ajajaj.catalogue.problem_types
+
+    ajajaj.identity.problem_types:
+        class: Ajajaj\Identity\Api\Problem\IdentityProblemTypes
+    Ajajaj\Identity\Api\Problem\IdentityProblemTypes:
+        alias: ajajaj.identity.problem_types
 
     # Adds the Problem schema to the generated document. Errors are thrown rather than
     # returned, so API Platform has no class to reflect and would otherwise publish 400 and

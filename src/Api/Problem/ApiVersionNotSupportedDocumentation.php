@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Exceptions\ApiVersionNotSupported;
+
 /**
  * What an `api-version-not-supported` body carries beyond the standard members.
  *
@@ -19,9 +21,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class ApiVersionNotSupportedDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'api-version-not-supported';
+        return ApiVersionNotSupported::class;
     }
 
     public function metadataProperties(): array

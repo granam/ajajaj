@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Idempotency\Exceptions\RequestAlreadyInFlight;
+
 /**
  * Lives in core rather than in a module, because idempotency is the API's own concern in
  * exactly the way versioning and content negotiation are: the header is HTTP's vocabulary,
@@ -12,9 +14,9 @@ namespace Ajajaj\Api\Problem;
  */
 readonly class RequestAlreadyInFlightDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'request-already-in-flight';
+        return RequestAlreadyInFlight::class;
     }
 
     public function metadataProperties(): array

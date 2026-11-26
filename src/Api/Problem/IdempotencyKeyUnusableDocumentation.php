@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyUnusable;
+
 readonly class IdempotencyKeyUnusableDocumentation implements DocumentsProblemType
 {
-    public function typeSlug(): string
+    public function documentedException(): string
     {
-        return 'idempotency-key-unusable';
+        return IdempotencyKeyUnusable::class;
     }
 
     public function metadataProperties(): array

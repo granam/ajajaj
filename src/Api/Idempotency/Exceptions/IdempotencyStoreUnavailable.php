@@ -41,8 +41,6 @@ class IdempotencyStoreUnavailable extends ServiceUnavailableHttpException implem
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'idempotency-store-unavailable',
-            title: 'Idempotency store unavailable',
             status: $this->getStatusCode(),
             // The key is echoed as the input this request was refused *about*, so a client
             // reading logs can tell which retry never happened. Nothing was wrong with it,

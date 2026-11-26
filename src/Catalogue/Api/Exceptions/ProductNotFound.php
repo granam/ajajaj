@@ -26,8 +26,6 @@ class ProductNotFound extends NotFoundHttpException implements ProvidesApiProble
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'product-not-found',
-            title: 'Product not found',
             status: 404,
             // No `given`: the code came from the URI path, and it identifies what was looked
             // for rather than being a value that failed a rule. Nested under `product` so the

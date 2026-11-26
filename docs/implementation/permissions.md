@@ -52,10 +52,12 @@ permission. Both turn a visible build failure into a wrong answer at runtime, an
 answer is an authorization decision. The `module.` prefix is what keeps genuine collisions
 rare enough for refusal to be reasonable.
 
-The pass mirrors `QueryParameterRegistryPass` branch for branch, including that **every guard
-throws rather than skipping**: a tagged service this pass cannot construct must fail the build,
-because skipping it drops it from the collision check while leaving it tagged and live — the
-duplicate then reaches runtime, which is what the pass exists to prevent, arrived at silently.
+The pass gets its guards from `CompileTimeDeclarationPass`, as the other registry passes do, and
+**every guard throws rather than skipping**: a tagged service a pass cannot construct must fail
+the build, because skipping it drops it from the collision check while leaving it tagged and live
+— the duplicate then reaches runtime, which is what the pass exists to prevent, arrived at
+silently. `QueryParameterRegistryPass` refuses fewer kinds of definition: of the ways one can
+differ from `new $class()`, it checks only configured arguments.
 
 **Collisions are detected by instance, not by class name.** Two anonymous classes from one
 `new class` expression share a class name, so comparing names would let a real collision

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\CodingRules;
 
 use Ajajaj\Api\Problem\DocumentsProblemType;
-use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Types\BooleanType;
@@ -142,57 +141,27 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     #[Test]
-    public function a_problem_type_is_named_after_its_exception(): void
+    public function a_problem_documentation_is_named_after_its_exception(): void
     {
-        $published = [];
-        $documentations = [];
+        $checked = 0;
         $wrong = [];
 
         foreach (self::classes('src') as $class) {
-            if ($class->isInterface()) {
+            if ($class->isInterface() || !$class->implementsInterface(DocumentsProblemType::class)) {
                 continue;
             }
 
-            if ($class->implementsInterface(ProvidesApiProblem::class)) {
-                $words = \str_replace('_', ' ', self::snakeCase($class->getShortName()));
-                $slug = \str_replace(' ', '-', $words);
-                $code = self::codeWithoutComments((string) $class->getFileName());
-
-                if (self::literalsGivenTo('type', $code) !== [$slug]) {
-                    $wrong[] = $class->getName() . ' should publish the one literal slug ' . $slug;
-                }
-
-                $title = \str_starts_with($words, 'api ') ? 'API' . \substr($words, 3) : \ucfirst($words);
-
-                if (self::literalsGivenTo('title', $code) !== [$title]) {
-                    $wrong[] = $class->getName() . ' should have the one literal title "' . $title . '"';
-                }
-
-                if (\in_array($slug, $published, true)) {
-                    $wrong[] = $class->getName() . ' publishes a slug another exception has: ' . $slug;
-                }
-
-                $published[$class->getShortName()] = $slug;
-            }
-
-            if ($class->implementsInterface(DocumentsProblemType::class)) {
-                $documentations[] = $class;
-            }
-        }
-
-        self::assertNotSame([], $published);
-        self::assertNotSame([], $documentations);
-
-        foreach ($documentations as $class) {
+            ++$checked;
             $documentation = $class->newInstance();
             self::assertInstanceOf(DocumentsProblemType::class, $documentation);
-            $documented = \preg_replace('/Documentation$/', '', $class->getShortName(), count: $suffixes);
+            $expected = self::shortName($documentation->documentedException()) . 'Documentation';
 
-            if ($suffixes !== 1 || ($published[$documented] ?? null) !== $documentation->typeSlug()) {
-                $wrong[] = $class->getName() . ' documents ' . $documentation->typeSlug();
+            if ($class->getShortName() !== $expected) {
+                $wrong[] = $class->getName() . ' should be ' . $expected;
             }
         }
 
+        self::assertNotSame(0, $checked);
         self::assertSame([], $wrong);
     }
 
@@ -637,22 +606,6 @@ class NamingConventionsTest extends KernelTestCase
     private static function snakeCase(string $name): string
     {
         return \strtolower((string) \preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name));
-    }
-
-    /** @return list<string> one entry for each time the argument is given, empty unless a literal */
-    private static function literalsGivenTo(string $argument, string $code): array
-    {
-        \preg_match_all('/\b' . $argument . ':(?!:)\s*(?:\'(?<literal>[^\']+)\')?/', $code, $matches);
-
-        return $matches['literal'];
-    }
-
-    private static function codeWithoutComments(string $file): string
-    {
-        return \implode('', \array_map(
-            static fn(\PhpToken $token): string => $token->is([\T_COMMENT, \T_DOC_COMMENT]) ? ' ' : $token->text,
-            \PhpToken::tokenize((string) \file_get_contents($file)),
-        ));
     }
 
     /** @return list<\ReflectionClass<covariant object>> */
