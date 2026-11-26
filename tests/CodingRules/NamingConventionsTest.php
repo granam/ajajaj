@@ -97,10 +97,16 @@ class NamingConventionsTest extends KernelTestCase
             }
         }
 
-        self::assertNotSame([], \array_filter($thrownFrom));
+        self::assertNotSame([], $thrownFrom);
         $misplaced = [];
 
-        foreach (\array_filter($thrownFrom) as $class => $namespaces) {
+        foreach ($thrownFrom as $class => $namespaces) {
+            if ($namespaces === []) {
+                $misplaced[] = $class . ' is created nowhere this test can see';
+
+                continue;
+            }
+
             $expected = self::exceptionsNamespaceFor(\array_keys($namespaces));
 
             if (self::reflect($class)->getNamespaceName() !== $expected) {
@@ -490,7 +496,8 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     /**
-     * A class is created by `new Name` or by a call to one of its named constructors.
+     * A class counts as created by `new Name` and by any static call on it, taken for a named
+     * constructor.
      *
      * @return array{string, list<string>} the file's namespace, and each class it creates
      */
@@ -518,6 +525,8 @@ class NamingConventionsTest extends KernelTestCase
 
             if ($token->is(\T_NAMESPACE)) {
                 $namespace = $next->text;
+            } elseif ($token->is(\T_USE) && $second?->is(\T_NS_SEPARATOR)) {
+                self::fail($file . ' has a group import, which this check cannot read.');
             } elseif ($token->is(\T_USE) && $next->is($names)) {
                 $alias = $second?->is(\T_AS) ? $third?->text : self::shortName($next->text);
                 $imports[(string) $alias] = \ltrim($next->text, '\\');
@@ -526,7 +535,7 @@ class NamingConventionsTest extends KernelTestCase
             } elseif (
                 $token->is($names)
                 && $next->is(\T_DOUBLE_COLON)
-                && $second?->is(\T_STRING)
+                && $second?->is(\T_VARIABLE) === false
                 && $third?->text === '('
             ) {
                 $created[] = self::resolvedName($token, $namespace, $imports);
