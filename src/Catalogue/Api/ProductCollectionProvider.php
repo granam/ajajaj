@@ -800,7 +800,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // became two byte-identical problems, which `errors` reserves for genuinely
             // distinct failures.
             if (!\is_string($state)) {
-                throw new \LogicException('A nested value must have been refused as misshapen.');
+                throw new \LogicException('A nested value must have been refused for its wrong shape.');
             }
 
             // Trimmed because a client's own join may leave a space and it is not part of the

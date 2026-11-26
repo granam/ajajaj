@@ -21,8 +21,8 @@ use Symfony\Component\Serializer\Encoder\EncoderInterface;
  * it, so a request we cannot satisfy must be refused identically wherever it lands. It was not.
  * `ApiVersionNegotiator` had exactly one consumer — the entrypoint controller — while the
  * catalogue routes are API Platform operations whose own content negotiation runs first and
- * throws a bare NotAcceptableHttpException; so an unknown version published
- * `api-version-not-supported` on `/` and `not-acceptable` with empty `metadata` on `/products`.
+ * throws a bare NotAcceptableHttpException; so an unknown version got its own problem type
+ * on `/` and `not-acceptable` with empty `metadata` on `/products`.
  * Both were 406, which is why the divergence was invisible to a client branching on `status` —
  * but this API tells clients to branch on `type`, and there the same request got two unrelated
  * answers, with the supported media types reaching the client only through `detail`, prose
@@ -116,7 +116,7 @@ class ContentNegotiationListener
         // The same flag decides both halves, deliberately. Deciding them on different signals
         // let one route fall between: `/validation_errors/{id}` carries neither marker, so the
         // format negotiator below claimed it while the waiver was left open — and the same
-        // header then answered `api-version-not-supported` on `/` and `api-format-not-supported`
+        // header then got the unsupported-version problem on `/` and the unsupported-format one
         // there, which is the divergence this listener exists to remove.
         $version = $this->versionNegotiator->negotiate(
             $request,

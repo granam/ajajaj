@@ -130,7 +130,7 @@ readonly class QueryParameterRegistry
      * use.
      *
      * Without this split, one mistake was answered as two problems: `?availability=in_stock`
-     * reported an unknown parameter *and* a misshapen one, telling a client there were two
+     * reported an unknown parameter *and* a wrong shape, telling a client there were two
      * independent things to fix.
      */
     public function declaresInEitherShape(OperationName $operation, string $name): bool

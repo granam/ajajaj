@@ -1666,7 +1666,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
-     * Collected like every other value failure, so a request with two misshapen parameters is
+     * Collected like every other value failure, so a request with two wrongly shaped parameters is
      * one round trip rather than two.
      */
     #[Test]
@@ -1779,7 +1779,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
-     * The shape check runs before any value is read, so a misshapen value is never coerced —
+     * The shape check runs before any value is read, so a wrongly shaped value is never coerced —
      * which is what stops a second, contradictory problem about a value the client did not
      * send. `?limit[]=5` must not also complain that limit is out of range because the array
      * cast to nought.

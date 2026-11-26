@@ -147,8 +147,14 @@ class NamingConventionsTest extends KernelTestCase
                     $wrong[] = $class->getName() . ' should publish the one literal slug ' . $slug;
                 }
 
-                if (\array_map(\strtolower(...), self::literalsGivenTo('title', $code)) !== [$words]) {
-                    $wrong[] = $class->getName() . ' should have the one literal title "' . $words . '"';
+                $title = \str_starts_with($words, 'api ') ? 'API' . \substr($words, 3) : \ucfirst($words);
+
+                if (self::literalsGivenTo('title', $code) !== [$title]) {
+                    $wrong[] = $class->getName() . ' should have the one literal title "' . $title . '"';
+                }
+
+                if (\in_array($slug, $published, true)) {
+                    $wrong[] = $class->getName() . ' publishes a slug another exception has: ' . $slug;
                 }
 
                 $published[$class->getShortName()] = $slug;

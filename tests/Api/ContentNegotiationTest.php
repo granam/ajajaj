@@ -20,8 +20,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * One unsupported version, one error — on every route.
  *
  * The failure this exists to prevent was silent to a client branching on `status`: both
- * routes answered 406, but only the entrypoint published `api-version-not-supported` with the
- * supported media types in `metadata`. The catalogue routes are API Platform operations,
+ * routes answered 406, but only the entrypoint named the version problem, with the supported
+ * media types in `metadata`. The catalogue routes are API Platform operations,
  * whose own content negotiation ran first and threw a bare `NotAcceptableHttpException`, so
  * the richer error was reachable on exactly the route a client is least likely to call.
  */
@@ -274,8 +274,8 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     /**
      * Both types must be findable in the documentation, or a client cannot learn that the two
      * 406s exist, let alone which one tells it to change the version and which the media type.
-     * Neither was published before: `api-version-not-supported` had no DocumentsProblemType at
-     * all, and `api-format-not-supported` did not exist.
+     * Neither was published before: the version problem had no DocumentsProblemType at all,
+     * and the format problem did not exist.
      *
      * `properties` is asserted to be an *object* because an empty PHP array encodes as `[]`,
      * which OpenAPI rejects — `properties` must be a map. Both of these declare no metadata of
@@ -637,8 +637,8 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
      * One header, one answer, across every route that serves the resource formats — the
      * property this change could most easily have broken. `/validation_errors/{id}` did break
      * it: the waiver and the format negotiator were gated on different signals, so that route
-     * fell between them and answered `api-format-not-supported` where the others answered
-     * `api-version-not-supported`. Both are 406, so only the `type` shows it.
+     * fell between them and answered with the format problem where the others answered with
+     * the version one. Both are 406, so only the `type` shows it.
      *
      * Deliberately *not* every route. `text/html` is a type API Platform's own routes can serve
      * and ours cannot, so it waives there and refuses here — `/docs` and `/errors/{status}`

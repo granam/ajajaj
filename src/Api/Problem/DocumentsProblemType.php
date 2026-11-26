@@ -23,9 +23,8 @@ interface DocumentsProblemType
     /**
      * The slug of the type this documents, as passed to ApiProblem — 'product-not-found'.
      *
-     * Returned rather than derived from the class name: the slug is the published contract
-     * and a class rename must not silently repoint the documentation at a type that does not
-     * exist.
+     * A literal rather than derived from the class name, so renaming a class cannot silently
+     * change the published contract: the naming test ties the two, and such a rename fails.
      */
     public function typeSlug(): string;
 

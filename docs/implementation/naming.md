@@ -122,9 +122,11 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - Query parameters and response members are camelCase; headers follow HTTP. A parameter is named
   for what it takes (`countMode`). Error details, OpenAPI descriptions and docblocks use its
   current name.
-- ✔ **A problem type has one name everywhere.** Its slug is the exception's class name in
-  kebab-case, and its title is the same words in sentence case: `SortFieldUnknown` publishes
-  `sort-field-unknown`, titled "Sort field unknown". Each is written once, as a literal.
+- ✔ **An exception that renders a problem has one name everywhere.** Its slug is the class name
+  in kebab-case, and its title is the same words in sentence case, with a leading "API" in
+  capitals: `SortFieldUnknown` publishes `sort-field-unknown`, titled "Sort field unknown". The
+  exception writes each once, as a literal, and no two share a slug. A problem built only from
+  an HTTP status (`not-acceptable`, `internal-server-error`) has no class of ours.
 - ✔ The class documenting a problem type is `<Exception>Documentation`. Not every type has one
   yet.
 - So renaming such an exception changes the public API. Settle the name before a client depends

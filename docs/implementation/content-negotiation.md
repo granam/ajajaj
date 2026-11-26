@@ -10,9 +10,8 @@ Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these r
 version we implement, and is this a media type we can produce. Both were previously answered
 per-route and disagreed. `ApiVersionNegotiator` had exactly one consumer — the entrypoint
 controller — while the catalogue routes are API Platform operations whose own negotiation runs
-first inside `ContentNegotiationProvider`; so an unknown version published
-`api-version-not-supported` on `/` and a bare `not-acceptable` with empty `metadata` on
-`/products`. Both were 406, which is why the divergence was invisible to a client branching on
+first inside `ContentNegotiationProvider`; so an unknown version got its own problem type on
+`/` and a bare `not-acceptable` with empty `metadata` on `/products`. Both were 406, which is why the divergence was invisible to a client branching on
 `status` — but this API tells clients to branch on `type`, and there the same request got two
 unrelated answers, with the supported media types reaching the client only through `detail`,
 prose RFC 9457 forbids parsing. The entrypoint had the mirror-image bug: it negotiated no
@@ -132,9 +131,9 @@ problem: API Platform advertises on an operation a format this deployment cannot
 
 **Both halves are gated on the same flag, and that is load-bearing.** The waiver and the format
 negotiation below it were once decided on different signals — one on the route's attributes,
-the other on its controller — and `/validation_errors/{id}` fell between them, answering
-`api-format-not-supported` where every other route answered `api-version-not-supported` for the
-identical header. Both are 406, so nothing branching on `status` would have noticed; this API
+the other on its controller — and `/validation_errors/{id}` fell between them, answering with
+the unsupported-format problem where every other route answered with the unsupported-version
+one, for the identical header. Both are 406, so nothing branching on `status` would have noticed; this API
 tells clients to branch on `type`, which is exactly what diverged.
 
 **The supported media types come from the `api_platform.formats` container parameter**, never a
