@@ -59,6 +59,19 @@ Ajajaj\Catalogue\Image\ImageStorage:
 
 Full text: [services-and-interfaces.md](docs/implementation/services-and-interfaces.md)
 
+### Names follow one rulebook
+
+**Read [naming.md](docs/implementation/naming.md) before naming anything.**
+`tests/CodingRules/NamingConventionsTest.php` checks the rules it marks ✔. The ones most easily
+broken:
+
+- One concept, one word: `allowed` (not `supported`), admin, misshapen, `countMode`, registry.
+- An implementation is *how* + *interface* (`DoctrineProductSource`).
+- An exception is in an `Exception/` folder; one that renders a problem is in
+  `<Module>/Api/Exception/`.
+- Tags are `ajajaj.<module>.<thing>`, like service IDs, and singular.
+- A boolean column is `is_<state>`; an index we name is `idx_<table>_…` or `uniq_<table>_…`.
+
 ## Decisions already taken
 
 Do not re-litigate these without reading the document that argues for them. Each was reached from
