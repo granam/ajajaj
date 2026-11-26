@@ -519,7 +519,7 @@ Full text: [worker-mode.md](docs/implementation/worker-mode.md)
 ## `final` is forbidden
 
 **Do not write `final` on a class or a method.** Not in `src/`, not in `tests/`, not on a value
-object that "will never be extended".
+object that "will never be extended". `make static` fails on one (`make check-no-final`).
 
 The reason is operational rather than theoretical. Every encounter with a `final` vendor class in
 this codebase's neighbourhood has cost time and produced nothing: a bug in a dependency that could

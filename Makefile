@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit schema-validate say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations ci init-test clean-cache prod-cache
+.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit schema-validate say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache prod-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -166,6 +166,7 @@ static: static-only
 static-only:
 	@make composer-lint
 	@make lint-yaml
+	@make check-no-final
 	@make ecs
 	@make schema-validate
 	@make phpstan
@@ -184,6 +185,10 @@ composer-audit:
 # container compiles, which in prod is during a deploy.
 lint-yaml:
 	./bin/sf lint:yaml config --parse-tags
+
+# CLAUDE.md forbids `final`.
+check-no-final:
+	./bin/docker-bash bin/check-no-final.sh
 
 # Check mode. `make fix` is what rewrites.
 ecs:
