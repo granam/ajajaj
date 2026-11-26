@@ -16,7 +16,7 @@ namespace Ajajaj\Pricing\Price;
  * they are coming — customer group (Velkoobchod is live), validity windows (a countdown
  * add-on is live), country (Poland and Germany are stated markets).
  */
-final readonly class PriceContext
+readonly class PriceContext
 {
     public function __construct(
         public string $currency,

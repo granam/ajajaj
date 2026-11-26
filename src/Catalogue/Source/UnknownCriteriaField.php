@@ -13,7 +13,7 @@ namespace Ajajaj\Catalogue\Source;
  * Carries the field and the allowed set as data, not only inside the message, so the API
  * layer can publish them as RFC 9457 extension members without parsing its own prose.
  */
-final class UnknownCriteriaField extends \InvalidArgumentException
+class UnknownCriteriaField extends \InvalidArgumentException
 {
     /**
      * @param list<string> $allowed

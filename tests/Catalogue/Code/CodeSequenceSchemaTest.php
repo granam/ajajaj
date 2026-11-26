@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * These assert the two halves that keep it honest, which rot independently: Doctrine has to
  * *expect* each declared sequence, and a migration has to *build* it.
  */
-final class CodeSequenceSchemaTest extends KernelTestCase
+class CodeSequenceSchemaTest extends KernelTestCase
 {
     /**
      * @return list<string>

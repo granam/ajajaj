@@ -22,7 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
  * P0 needs, and it is deliberately shaped so the eventual scoped price can wrap it.
  */
 #[ORM\Embeddable]
-final readonly class Money
+readonly class Money
 {
     public function __construct(
         /** Minor units — haléře for CZK, cents for EUR. */

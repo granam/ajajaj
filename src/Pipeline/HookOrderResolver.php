@@ -19,7 +19,7 @@ use Ajajaj\Ordering\UnknownTarget;
  * ordering against a plugin someone chose not to install is a normal configuration — and it
  * is the opposite of what decorators do, which is why the sort asks rather than assumes.
  */
-final readonly class HookOrderResolver
+readonly class HookOrderResolver
 {
     private RelativeOrderResolver $resolver;
 

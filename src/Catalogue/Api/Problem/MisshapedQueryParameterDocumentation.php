@@ -13,7 +13,7 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * whole remedy and is not derivable from `expected.allowed` without knowing the convention.
  * Declared so a client reading the documentation can find the error before receiving it.
  */
-final readonly class MisshapedQueryParameterDocumentation implements DocumentsProblemType
+readonly class MisshapedQueryParameterDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

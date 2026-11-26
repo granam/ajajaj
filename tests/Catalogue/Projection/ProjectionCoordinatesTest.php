@@ -8,7 +8,7 @@ use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class ProjectionCoordinatesTest extends TestCase
+class ProjectionCoordinatesTest extends TestCase
 {
     /**
      * The canonical form is the storage key, so two coordinate sets naming the same

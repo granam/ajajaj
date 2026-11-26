@@ -27,7 +27,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
  * satisfies nothing — and throwing here would turn every public catalogue read into a 500 the
  * moment a client sent a stale credential.
  */
-final readonly class TokenStorageViewerResolver implements ViewerResolver
+readonly class TokenStorageViewerResolver implements ViewerResolver
 {
     public function __construct(
         private TokenStorageInterface $tokenStorage,

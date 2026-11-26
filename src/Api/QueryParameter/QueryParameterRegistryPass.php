@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * it could say its own parameter names could not be checked before the container is built,
  * which is a reason to keep declarations inert rather than a reason to defer the check.
  */
-final class QueryParameterRegistryPass implements CompilerPassInterface
+class QueryParameterRegistryPass implements CompilerPassInterface
 {
     public const string TAG = 'ajajaj.api.query_parameters';
 

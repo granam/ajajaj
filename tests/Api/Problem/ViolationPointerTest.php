@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class ViolationPointerTest extends TestCase
+class ViolationPointerTest extends TestCase
 {
     /**
      * @return iterable<string, array{string, string}>

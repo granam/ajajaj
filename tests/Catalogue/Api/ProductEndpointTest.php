@@ -14,7 +14,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
-final class ProductEndpointTest extends WorkerModeWebTestCase
+class ProductEndpointTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

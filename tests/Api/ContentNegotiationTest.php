@@ -25,7 +25,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * whose own content negotiation ran first and threw a bare `NotAcceptableHttpException`, so
  * the richer error was reachable on exactly the route a client is least likely to call.
  */
-final class ContentNegotiationTest extends WorkerModeWebTestCase
+class ContentNegotiationTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

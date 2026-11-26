@@ -17,7 +17,7 @@ use Psr\Clock\ClockInterface;
  * numeric style, and one deliberately half-translated product so the locale-fallback
  * path is exercised by simply opening the API.
  */
-final class CatalogueFixtures extends Fixture implements DependentFixtureInterface
+class CatalogueFixtures extends Fixture implements DependentFixtureInterface
 {
     public function __construct(
         private readonly ClockInterface $clock,

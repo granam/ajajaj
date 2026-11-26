@@ -10,7 +10,7 @@ namespace Ajajaj\Api\Problem;
  * Core rather than a module's, like the other representation problems: which media types a
  * body may arrive as is HTTP's question and names no domain concept.
  */
-final readonly class UnsupportedRequestMediaTypeDocumentation implements DocumentsProblemType
+readonly class UnsupportedRequestMediaTypeDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

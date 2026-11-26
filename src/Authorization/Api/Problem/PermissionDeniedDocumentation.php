@@ -15,7 +15,7 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * envelope *and* every member of `errors`, so adding `permission` there would tell a client
  * that a bad `limit` may carry one.
  */
-final readonly class PermissionDeniedDocumentation implements DocumentsProblemType
+readonly class PermissionDeniedDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

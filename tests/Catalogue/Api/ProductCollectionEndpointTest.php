@@ -19,7 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
-final class ProductCollectionEndpointTest extends WorkerModeWebTestCase
+class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 {
     /**
      * How many products setUp() persists. Named because three assertions depend on it and

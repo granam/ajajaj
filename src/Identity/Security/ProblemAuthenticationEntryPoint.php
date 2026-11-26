@@ -20,7 +20,7 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
  * Throwing rather than returning a Response keeps the body coming from the single renderer
  * every other error uses. One error shape in this API, including this one.
  */
-final readonly class ProblemAuthenticationEntryPoint implements AuthenticationEntryPointInterface
+readonly class ProblemAuthenticationEntryPoint implements AuthenticationEntryPointInterface
 {
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {

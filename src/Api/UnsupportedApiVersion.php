@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * in the version it asked for. The message names the versions we do support, so a
  * client can correct itself without reading the docs.
  */
-final class UnsupportedApiVersion extends NotAcceptableHttpException implements ProvidesApiProblem
+class UnsupportedApiVersion extends NotAcceptableHttpException implements ProvidesApiProblem
 {
     /** @var list<string> */
     private readonly array $supportedMediaTypes;

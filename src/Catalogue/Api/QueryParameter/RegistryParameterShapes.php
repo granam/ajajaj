@@ -8,7 +8,7 @@ use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exception\MisshapedQueryParameter;
 
-final readonly class RegistryParameterShapes implements ParameterShapes
+readonly class RegistryParameterShapes implements ParameterShapes
 {
     public function __construct(
         private QueryParameterRegistry $queryParameters,

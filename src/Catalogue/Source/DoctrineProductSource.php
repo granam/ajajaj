@@ -24,7 +24,7 @@ use Symfony\Component\Uid\Uuid;
  * A keyset cursor is stable under concurrent writes and costs the same on page 500 as on
  * page 1.
  */
-final readonly class DoctrineProductSource implements ProductSource
+readonly class DoctrineProductSource implements ProductSource
 {
     /**
      * Which criteria fields may be sorted or filtered, mapped to entity properties.

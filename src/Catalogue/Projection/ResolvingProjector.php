@@ -23,7 +23,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * writer disposes of them, which is what keeps this class identical whether the engine that
  * filters is PostgreSQL, OpenSearch or a cache.
  */
-final readonly class ResolvingProjector implements Projector
+readonly class ResolvingProjector implements Projector
 {
     public function __construct(
         private ContextFanOut $priceFanOut,

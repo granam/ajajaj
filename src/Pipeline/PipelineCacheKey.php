@@ -32,7 +32,7 @@ use Ajajaj\Catalogue\Source\ResolvedFilter;
  * is one page of the catalogue silently answering for another. `ProjectionCoordinates` learned
  * the same lesson and encodes; this counts instead, which no value can forge.
  */
-final readonly class PipelineCacheKey
+readonly class PipelineCacheKey
 {
     /**
      * The key for one request.

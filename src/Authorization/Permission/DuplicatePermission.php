@@ -22,7 +22,7 @@ namespace Ajajaj\Authorization\Permission;
  * A genuine collision therefore means two modules claiming the same *module* word, which is
  * a thing to settle rather than to resolve automatically.
  */
-final class DuplicatePermission extends \LogicException
+class DuplicatePermission extends \LogicException
 {
     public function __construct(string $name, string $declaredBy, string $alreadyDeclaredBy)
     {

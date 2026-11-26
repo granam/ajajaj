@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * like this quietly breaks — a firewall that authenticates every request would close the
  * catalogue too, and a storefront would start needing a credential to list products.
  */
-final class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
+class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
 {
     private const string MERGE_PATCH = 'application/merge-patch+json';
 

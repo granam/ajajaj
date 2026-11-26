@@ -33,7 +33,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  * (PermissionsNamedByOperationsExistTest); this is the runtime backstop for a plugin's
  * operation that the suite never saw.
  */
-final readonly class PermissionListener
+readonly class PermissionListener
 {
     public function __construct(
         private ViewerResolver $viewerResolver,

@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\UuidV7;
 
-final class EntityIdentityTest extends KernelTestCase
+class EntityIdentityTest extends KernelTestCase
 {
     private function entityManager(): EntityManagerInterface
     {

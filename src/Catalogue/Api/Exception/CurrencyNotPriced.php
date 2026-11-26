@@ -16,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * available ones — pricing is single-currency, so there is no per-product currency set to
  * publish. Adding `available` later is additive and does not break a client.
  */
-final class CurrencyNotPriced extends NotAcceptableHttpException implements ProvidesApiProblem
+class CurrencyNotPriced extends NotAcceptableHttpException implements ProvidesApiProblem
 {
     public function __construct(
         private readonly string $currency,

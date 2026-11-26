@@ -10,7 +10,7 @@ namespace Ajajaj\Catalogue\Code;
  * `product` is the prefix `ProductFactory` passes; a variant borrows the product's code as
  * its SKU today, so it has no numbering of its own to declare.
  */
-final readonly class CatalogueCodeSequences implements DeclaresCodeSequences
+readonly class CatalogueCodeSequences implements DeclaresCodeSequences
 {
     public function codeSequencePrefixes(): array
     {

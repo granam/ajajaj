@@ -22,7 +22,7 @@ namespace Ajajaj\Authorization\Permission;
  * and a deployment that removed a plugin would otherwise fail to read the roles that
  * mention its permissions instead of merely failing to satisfy them.
  */
-final readonly class PermissionVocabulary
+readonly class PermissionVocabulary
 {
     /** @var array<string, Permission> keyed by name */
     private array $permissions;

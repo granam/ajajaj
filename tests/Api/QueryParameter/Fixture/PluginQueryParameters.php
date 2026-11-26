@@ -24,7 +24,7 @@ use Ajajaj\Api\QueryParameter\QueryParameter;
  * iterator is built at compile time; a declaration the test instantiated would never be
  * collected and every assertion here would pass against a registry that had not seen it.
  */
-final readonly class PluginQueryParameters implements DeclaresQueryParameters
+readonly class PluginQueryParameters implements DeclaresQueryParameters
 {
     public function queryParameters(): array
     {

@@ -14,7 +14,7 @@ use Ajajaj\Catalogue\Entity\ProductTranslation;
  * the Polish shop is showing Czech until a customer does. Carrying the source locale is
  * what lets the API disclose it (docs/product-model.md).
  */
-final readonly class ResolvedTranslation
+readonly class ResolvedTranslation
 {
     public function __construct(
         public ProductTranslation $translation,

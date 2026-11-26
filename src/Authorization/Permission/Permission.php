@@ -20,7 +20,7 @@ namespace Ajajaj\Authorization\Permission;
  *
  * A value object, so no interface: it holds identity, not substitutable behaviour.
  */
-final readonly class Permission
+readonly class Permission
 {
     /**
      * The component that matches every value of its position — `*:*` is super-admin,

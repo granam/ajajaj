@@ -32,7 +32,7 @@ use Symfony\Component\DependencyInjection\Definition;
  *
  * PluginQueryParameters stands outside `Ajajaj\Catalogue` deliberately — see its docblock.
  */
-final class DeclaredQueryParameterTest extends WorkerModeWebTestCase
+class DeclaredQueryParameterTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 
@@ -493,7 +493,7 @@ final class DeclaredQueryParameterTest extends WorkerModeWebTestCase
  * A declaration the pass cannot construct, for the guard above. Deliberately not tagged in
  * any configuration — it is handed to a ContainerBuilder the test owns.
  */
-final readonly class NeedsArguments implements DeclaresQueryParameters
+readonly class NeedsArguments implements DeclaresQueryParameters
 {
     /**
      * @param non-empty-string $whatever
@@ -525,7 +525,7 @@ abstract class AbstractDeclaration implements DeclaresQueryParameters
 /**
  * The singleton shape: constructible only through a static factory.
  */
-final class PrivatelyConstructed implements DeclaresQueryParameters
+class PrivatelyConstructed implements DeclaresQueryParameters
 {
     private function __construct() {}
 
@@ -544,7 +544,7 @@ final class PrivatelyConstructed implements DeclaresQueryParameters
  * Constructible with no arguments, and configured with one anyway — the shape whose
  * declarations would silently differ between compile time and runtime.
  */
-final readonly class OptionallyConfigured implements DeclaresQueryParameters
+readonly class OptionallyConfigured implements DeclaresQueryParameters
 {
     /**
      * @param non-empty-string $group

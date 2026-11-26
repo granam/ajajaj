@@ -27,7 +27,7 @@ use Ajajaj\Catalogue\Source\ProductMatches;
  * is therefore reachable from this one object, which is also what lets {@see PipelineCacheKey}
  * be computed from it alone.
  */
-final class PipelineContext
+class PipelineContext
 {
     private ?ProductMatches $matches = null;
 

@@ -30,7 +30,7 @@ use Psr\Container\ContainerInterface;
  * inside Valkey without parsing JSON there. That is what lets `complete()` and `release()` be
  * compare-and-swap rather than blind writes — see {@see self::COMPARE_AND_SWAP}.
  */
-final readonly class ValkeyIdempotencyStore implements IdempotencyStore
+readonly class ValkeyIdempotencyStore implements IdempotencyStore
 {
     /**
      * Namespaced so this store can share a Valkey instance with a cache pool without either

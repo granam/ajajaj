@@ -25,7 +25,7 @@ namespace Ajajaj\Ordering;
  * can silently discard another's work, because each rebuilds and returns the object it was
  * handed.
  */
-final readonly class RelativeOrderResolver
+readonly class RelativeOrderResolver
 {
     public function __construct(
         private UnknownTarget $unknownTarget,

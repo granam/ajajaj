@@ -39,7 +39,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
  * Nothing is cached on this service. The kernel is resident under worker mode, so a property
  * holding the last resolved user is the next request's identity.
  */
-final class ApiTokenAuthenticator extends AbstractAuthenticator
+class ApiTokenAuthenticator extends AbstractAuthenticator
 {
     private const string SCHEME = 'Bearer ';
 

@@ -27,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * there. What the first request contained is by definition not what this client sent, and
  * echoing it back would hand whoever reused a key a copy of somebody else's request.
  */
-final class IdempotencyKeyReused extends ConflictHttpException implements ProvidesApiProblem
+class IdempotencyKeyReused extends ConflictHttpException implements ProvidesApiProblem
 {
     public function __construct(
         private readonly string $header,

@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
  * omitted member would then be expected to clear rather than preserve. Refusing the type is
  * what stops that being a silent data loss.
  */
-final class UnsupportedRequestMediaType extends UnsupportedMediaTypeHttpException implements ProvidesApiProblem
+class UnsupportedRequestMediaType extends UnsupportedMediaTypeHttpException implements ProvidesApiProblem
 {
     /**
      * @param list<string> $supported

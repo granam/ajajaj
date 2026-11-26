@@ -27,7 +27,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  * `User` with no role grant authenticates and may do nothing, and a grant with no token cannot
  * be used at all. Creating them separately is how a bootstrapping step half-succeeds.
  */
-final readonly class AdministratorFactory
+readonly class AdministratorFactory
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  * The union, and the two ways it refuses: a name nobody declared, and a name two modules
  * declared.
  */
-final class PermissionVocabularyTest extends TestCase
+class PermissionVocabularyTest extends TestCase
 {
     #[Test]
     public function the_vocabulary_is_the_union_of_what_modules_declared(): void

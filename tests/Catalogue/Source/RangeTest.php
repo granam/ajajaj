@@ -8,7 +8,7 @@ use Ajajaj\Catalogue\Source\Range;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class RangeTest extends TestCase
+class RangeTest extends TestCase
 {
     #[Test]
     public function a_range_keeps_both_bounds(): void

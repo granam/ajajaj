@@ -541,7 +541,7 @@ Our version is structurally easier, because `ProductSource::matching()` already 
 identifiers:
 
 ```php
-final readonly class ProductMatches implements \IteratorAggregate, \Countable
+readonly class ProductMatches implements \IteratorAggregate, \Countable
 {
     public function ids(): array   // product UUIDs, in the requested order
 ```

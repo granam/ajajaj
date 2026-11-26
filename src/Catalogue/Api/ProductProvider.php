@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * @implements ProviderInterface<ProductResource>
  */
-final readonly class ProductProvider implements ProviderInterface
+readonly class ProductProvider implements ProviderInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

@@ -23,7 +23,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  *
  * So the names are checked against the mapping directly.
  */
-final class ProjectedInputsTest extends KernelTestCase
+class ProjectedInputsTest extends KernelTestCase
 {
     /**
      * @return list<string>

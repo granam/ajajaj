@@ -41,7 +41,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  * untouched and the client's retry — once it has fixed the header or the credential — is a
  * first attempt rather than a replay of its own refusal.
  */
-final readonly class IdempotencyListener
+readonly class IdempotencyListener
 {
     public const string HEADER = 'Idempotency-Key';
 

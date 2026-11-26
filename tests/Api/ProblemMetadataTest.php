@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * a member published as null instead of omitted, or flattened instead of grouped, changes the
  * contract without failing anything an endpoint test would notice.
  */
-final class ProblemMetadataTest extends TestCase
+class ProblemMetadataTest extends TestCase
 {
     /**
      * Decoded from JSON rather than read as the raw array, so these assertions see the

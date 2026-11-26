@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-final readonly class IdempotencyStoreUnavailableDocumentation implements DocumentsProblemType
+readonly class IdempotencyStoreUnavailableDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

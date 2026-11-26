@@ -18,7 +18,7 @@ use Ajajaj\Api\MergePatch\MergePatchDocument;
  * *whether* a member was named before asking what it holds, which is the shape the contract
  * requires and the shape a generated DTO cannot have.
  */
-final readonly class ProductWrite
+readonly class ProductWrite
 {
     public function __construct(
         private MergePatchDocument $patch,

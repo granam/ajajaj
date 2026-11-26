@@ -42,7 +42,7 @@ use Symfony\Component\Filesystem\Filesystem;
  * `boot()` rather than as a false assertion. What is asserted afterwards only rules out the
  * degenerate pass — a `boot()` that threw nothing because it produced nothing.
  */
-final class ProductionContainerCompilesTest extends TestCase
+class ProductionContainerCompilesTest extends TestCase
 {
     /**
      * Prod is compiled into a directory of its own, never `var/cache/prod`.

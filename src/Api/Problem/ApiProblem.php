@@ -16,7 +16,7 @@ namespace Ajajaj\Api\Problem;
  * (localhost, ajajaj.drdplus.info, a downstream shop's own domain) and baking it into every
  * throw site would make every exception carry deployment configuration.
  */
-final readonly class ApiProblem
+readonly class ApiProblem
 {
     /**
      * @param string               $type     slug, e.g. 'unknown-sort-field'

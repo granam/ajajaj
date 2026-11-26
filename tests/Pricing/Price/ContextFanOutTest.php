@@ -19,7 +19,7 @@ use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class ContextFanOutTest extends TestCase
+class ContextFanOutTest extends TestCase
 {
     private function variant(int $amount = 47000, string $currency = 'CZK'): ProductVariant
     {

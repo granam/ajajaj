@@ -25,7 +25,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * cannot express — so the number stays, and this test is what the mechanism would otherwise
  * have provided.
  */
-final class PermissionListenerRunsAfterTheFirewallTest extends KernelTestCase
+class PermissionListenerRunsAfterTheFirewallTest extends KernelTestCase
 {
     #[Test]
     public function authorization_runs_below_the_firewall_that_authenticates_it(): void

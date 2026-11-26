@@ -14,7 +14,7 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * a client's whole decision is whether retrying can help, and the two auth problems differ on
  * exactly that.
  */
-final readonly class AuthenticationRequiredDocumentation implements DocumentsProblemType
+readonly class AuthenticationRequiredDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

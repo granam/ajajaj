@@ -32,7 +32,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * translation really came from. A test reaching for the service would keep passing if the
  * resolver were replaced by one with the same defect.
  */
-final class LocaleChainSurvivesWorkerReuseTest extends WorkerModeWebTestCase
+class LocaleChainSurvivesWorkerReuseTest extends WorkerModeWebTestCase
 {
     private function givenCatalogue(): void
     {

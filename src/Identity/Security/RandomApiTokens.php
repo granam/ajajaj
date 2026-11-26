@@ -17,7 +17,7 @@ namespace Ajajaj\Identity\Security;
  * scan — as this application's credential rather than an opaque string nobody investigates.
  * GitHub's `ghp_` convention, and the reason it exists is that secret scanners key on it.
  */
-final readonly class RandomApiTokens implements ApiTokens
+readonly class RandomApiTokens implements ApiTokens
 {
     private const string PREFIX = 'ajajaj_';
 

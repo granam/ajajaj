@@ -20,7 +20,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * so that resource URLs stay stable when a new version ships.
  */
 #[AsController]
-final readonly class ApiEntrypointController
+readonly class ApiEntrypointController
 {
     #[Route('/', name: 'api_entrypoint', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse

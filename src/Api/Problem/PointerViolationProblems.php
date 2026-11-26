@@ -11,7 +11,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 /**
  * Publishes each violation as an `invalid-request-field` problem addressed by JSON Pointer.
  */
-final readonly class PointerViolationProblems implements ViolationProblems
+readonly class PointerViolationProblems implements ViolationProblems
 {
     public function fromViolations(ConstraintViolationListInterface $violations): \Throwable&ProvidesApiProblem
     {

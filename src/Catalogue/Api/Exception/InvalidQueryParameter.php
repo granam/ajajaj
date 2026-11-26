@@ -16,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * A type per parameter would multiply the vocabulary a client must know without telling it
  * anything `parameter` does not.
  */
-final class InvalidQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
+class InvalidQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * @param string|int           $value    what the client actually sent. Carried so that

@@ -19,7 +19,7 @@ namespace Ajajaj\Api\QueryParameter;
  * accepting the name, so the plugin's own reads would return another module's value. Both
  * turn a visible build failure into a wrong answer at runtime.
  */
-final class DuplicateQueryParameter extends \LogicException
+class DuplicateQueryParameter extends \LogicException
 {
     /**
      * Both declaring classes are named, in the order they were collected.

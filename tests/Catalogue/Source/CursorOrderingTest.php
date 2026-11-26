@@ -22,7 +22,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * sortable and `code` the tiebreaker, every pair of orderings the API accepts differs in
  * length — so a criteria states the ordering directly to ask what a third sort field will.
  */
-final class CursorOrderingTest extends KernelTestCase
+class CursorOrderingTest extends KernelTestCase
 {
     private const array PRODUCT_CODES = ['2001', '2002', '2003'];
 

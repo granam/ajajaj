@@ -17,7 +17,7 @@ namespace Ajajaj\Authorization\Permission;
  * usually right in three of its four components and reading which one is wrong out of
  * `catalogue.product:writ` is exactly the kind of noticing this saves.
  */
-final class MalformedPermission extends \LogicException
+class MalformedPermission extends \LogicException
 {
     public static function missingVerb(string $name): self
     {

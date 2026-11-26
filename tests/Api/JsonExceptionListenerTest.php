@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * someone else's log. Both branches are asserted so that widening what is published has to
  * be a deliberate act with a failing test attached.
  */
-final class JsonExceptionListenerTest extends TestCase
+class JsonExceptionListenerTest extends TestCase
 {
     /**
      * @return array<string, mixed>

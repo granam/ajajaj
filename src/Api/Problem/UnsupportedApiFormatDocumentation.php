@@ -17,7 +17,7 @@ namespace Ajajaj\Api\Problem;
  * 406s about the Accept header, and a client needs to know which one tells it to change the
  * version and which to change the media type.
  */
-final readonly class UnsupportedApiFormatDocumentation implements DocumentsProblemType
+readonly class UnsupportedApiFormatDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

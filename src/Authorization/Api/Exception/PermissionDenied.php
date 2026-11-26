@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * cannot do themselves — and enumerating someone's entitlements into an error body is a leak
  * with no upside.
  */
-final class PermissionDenied extends AccessDeniedHttpException implements ProvidesApiProblem
+class PermissionDenied extends AccessDeniedHttpException implements ProvidesApiProblem
 {
     public function __construct(
         private readonly string $requiredPermission,

@@ -9,7 +9,7 @@ namespace Ajajaj\Catalogue\Translation\Exception;
  * Raised rather than returning null because a product without a name cannot be displayed
  * or sold — it is a data gap someone must fix, and silence turns it into a blank page.
  */
-final class NoTranslation extends \RuntimeException
+class NoTranslation extends \RuntimeException
 {
     public function __construct(string $productCode, string $locale)
     {

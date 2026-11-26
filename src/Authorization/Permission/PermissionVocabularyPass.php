@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * The same shape as QueryParameterRegistryPass, and deliberately so: two mechanisms that
  * differ only in what they collect should not differ in how they fail.
  */
-final class PermissionVocabularyPass implements CompilerPassInterface
+class PermissionVocabularyPass implements CompilerPassInterface
 {
     public const string TAG = 'ajajaj.authorization.permissions';
 

@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  * `503` rather than `500` because the request is fine and the deployment is not, so the
  * remedy is to retry rather than to change anything — which `Retry-After` says outright.
  */
-final class IdempotencyStoreUnavailable extends ServiceUnavailableHttpException implements ProvidesApiProblem
+class IdempotencyStoreUnavailable extends ServiceUnavailableHttpException implements ProvidesApiProblem
 {
     private const int RETRY_AFTER_SECONDS = 5;
 

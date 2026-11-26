@@ -14,7 +14,7 @@ use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class VariantPriceResolverTest extends TestCase
+class VariantPriceResolverTest extends TestCase
 {
     private function resolver(): VariantPriceResolver
     {

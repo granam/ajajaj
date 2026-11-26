@@ -26,7 +26,7 @@ namespace Ajajaj\Authorization;
  * name no module declares.
  */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
-final readonly class RequiresPermission
+readonly class RequiresPermission
 {
     /**
      * The `extraProperties` key an operation carries its requirement under.

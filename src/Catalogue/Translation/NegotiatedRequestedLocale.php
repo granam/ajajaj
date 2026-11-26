@@ -7,7 +7,7 @@ namespace Ajajaj\Catalogue\Translation;
 use Ajajaj\Api\AcceptHeader;
 use Symfony\Component\HttpFoundation\Request;
 
-final readonly class NegotiatedRequestedLocale implements RequestedLocale
+readonly class NegotiatedRequestedLocale implements RequestedLocale
 {
     public function __construct(
         private ServedLocales $servedLocales,

@@ -18,7 +18,7 @@ use Zenstruck\Foundry\Test\Factories;
  * Exercises the mapping rather than the entity: an embeddable that does not round-trip,
  * or a unique index that is not actually created, only shows up against a real database.
  */
-final class ProductPersistenceTest extends KernelTestCase
+class ProductPersistenceTest extends KernelTestCase
 {
     use Factories;
 

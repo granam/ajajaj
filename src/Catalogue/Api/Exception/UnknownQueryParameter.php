@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * The accepted set is published in `expected.allowed`, so a client correcting a typo does
  * not have to consult the documentation to find the name it meant.
  */
-final class UnknownQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
+class UnknownQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * @param list<string> $allowed every parameter name this endpoint accepts

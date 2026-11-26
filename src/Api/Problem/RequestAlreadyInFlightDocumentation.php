@@ -10,7 +10,7 @@ namespace Ajajaj\Api\Problem;
  * every write endpoint inherits the behaviour, and naming a domain concept here would put a
  * module's word into a file every module shares.
  */
-final readonly class RequestAlreadyInFlightDocumentation implements DocumentsProblemType
+readonly class RequestAlreadyInFlightDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

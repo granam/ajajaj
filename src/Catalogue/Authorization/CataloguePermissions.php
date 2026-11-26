@@ -24,7 +24,7 @@ use Ajajaj\Authorization\Permission\DeclaresPermissions;
  * before a permission over them meant anything — a name nobody can require is a promise
  * with nothing behind it.
  */
-final readonly class CataloguePermissions implements DeclaresPermissions
+readonly class CataloguePermissions implements DeclaresPermissions
 {
     public function permissions(): array
     {

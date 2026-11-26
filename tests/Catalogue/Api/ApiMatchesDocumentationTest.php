@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Response;
  * generated from the spec breaks, and nothing here notices. So real responses are
  * validated field by field against the spec the API itself publishes.
  */
-final class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
+class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

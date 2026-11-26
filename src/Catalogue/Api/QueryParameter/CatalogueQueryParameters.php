@@ -32,7 +32,7 @@ use Ajajaj\Stock\Availability\Availability;
  * used to live in ProductResource's `#[ApiResource]` attribute, separately from the accepted
  * names, so the documentation and the allow-list could disagree without anything failing.
  */
-final readonly class CatalogueQueryParameters implements DeclaresQueryParameters
+readonly class CatalogueQueryParameters implements DeclaresQueryParameters
 {
     public function queryParameters(): array
     {

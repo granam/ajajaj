@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
  * endpoint would work and the extension mechanism would be silently dead, which is the
  * worst version of this failure: plugins would install, register, and do nothing.
  */
-final class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
+class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
 {
     protected function setUp(): void
     {

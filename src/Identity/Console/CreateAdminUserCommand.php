@@ -37,7 +37,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'ajajaj:admin:create',
     description: 'Create an administrator who may write to the catalogue.',
 )]
-final class CreateAdminUserCommand extends Command
+class CreateAdminUserCommand extends Command
 {
     private const string DEFAULT_ROLE = 'super-admin';
 

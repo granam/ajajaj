@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Source;
 
-final readonly class Sorting
+readonly class Sorting
 {
     public function __construct(
         public string $field,

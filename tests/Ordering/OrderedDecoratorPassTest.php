@@ -11,7 +11,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
-final class OrderedDecoratorPassTest extends TestCase
+class OrderedDecoratorPassTest extends TestCase
 {
     private const string DECORATED = 'inner.service';
 

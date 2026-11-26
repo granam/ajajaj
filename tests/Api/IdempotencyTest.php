@@ -37,7 +37,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * test alias. That makes cleanup this class's own responsibility, since DAMA's transaction
  * rollback does not reach outside the database.
  */
-final class IdempotencyTest extends WorkerModeWebTestCase
+class IdempotencyTest extends WorkerModeWebTestCase
 {
     private KernelBrowser $client;
 

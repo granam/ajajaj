@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * every one of them is a sentence about who may do what. A wrong answer here is not a bug
  * in a helper, it is someone editing a catalogue they should not reach.
  */
-final class PermissionTest extends TestCase
+class PermissionTest extends TestCase
 {
     #[Test]
     public function a_permission_names_its_module_resource_and_operation(): void

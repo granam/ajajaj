@@ -19,7 +19,7 @@ namespace Ajajaj\Api;
  * begin failing because the API gained a version. A probe sending `Accept: text/csv` should get
  * its liveness answer, not a 406 that marks the container unhealthy.
  */
-final class UnversionedRoute
+class UnversionedRoute
 {
     /**
      * Written into a route's `defaults`, from where Symfony copies it into the request

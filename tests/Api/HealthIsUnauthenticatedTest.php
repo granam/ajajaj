@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Test;
  * negotiation (UnversionedRoute); adding a firewall gave it a second way to start failing, and
  * a container that answers 401 to its own healthcheck is restarted in a loop.
  */
-final class HealthIsUnauthenticatedTest extends WorkerModeWebTestCase
+class HealthIsUnauthenticatedTest extends WorkerModeWebTestCase
 {
     #[Test]
     public function a_probe_with_no_credential_is_answered(): void

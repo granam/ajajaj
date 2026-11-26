@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * making the distinction — a refactor to a typed DTO would leave every endpoint test passing
  * on the values and only these assertions would fail.
  */
-final class MergePatchDocumentTest extends TestCase
+class MergePatchDocumentTest extends TestCase
 {
     #[Test]
     public function an_omitted_member_is_not_named(): void

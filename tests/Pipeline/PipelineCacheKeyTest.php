@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
  * that varied with the order a client happened to name its filters would cache nothing while
  * looking like it worked.
  */
-final class PipelineCacheKeyTest extends TestCase
+class PipelineCacheKeyTest extends TestCase
 {
     #[Test]
     public function two_viewers_do_not_share_a_key(): void

@@ -15,7 +15,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * Distinguished from every other 400 by its type, because the client's remedy is specific
  * and unlike the others: restart the collection from its first page.
  */
-final class UnreadableCursor extends BadRequestHttpException implements ProvidesApiProblem
+class UnreadableCursor extends BadRequestHttpException implements ProvidesApiProblem
 {
     public function apiProblem(): ApiProblem
     {

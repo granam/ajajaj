@@ -20,7 +20,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * the cheap version that catches the same mistake before it ships, by asking the two sources
  * the same question.
  */
-final class PermissionsNamedByOperationsExistTest extends KernelTestCase
+class PermissionsNamedByOperationsExistTest extends KernelTestCase
 {
     #[Test]
     public function every_permission_an_operation_requires_is_declared(): void

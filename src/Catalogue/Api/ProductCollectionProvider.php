@@ -55,7 +55,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * @implements ProviderInterface<ProductCollectionResource>
  */
-final readonly class ProductCollectionProvider implements ProviderInterface
+readonly class ProductCollectionProvider implements ProviderInterface
 {
     public function __construct(
         private ProductSource $productSource,

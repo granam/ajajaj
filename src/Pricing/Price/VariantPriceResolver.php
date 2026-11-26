@@ -20,7 +20,7 @@ use Ajajaj\Pricing\Exception\PriceNotAvailable;
  * dimensions exist in the contract from the start so callers are written against the real
  * shape, and this implementation simply has nothing to say about them yet.
  */
-final readonly class VariantPriceResolver implements PriceResolver
+readonly class VariantPriceResolver implements PriceResolver
 {
     public function __construct(
         private float $taxRate,

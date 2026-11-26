@@ -19,7 +19,7 @@ use Ajajaj\Catalogue\Entity\Money;
  * next to what it replaced: the storefront shows a struck-through price, and the audit
  * found six marketing flags driven by exactly this.
  */
-final readonly class ResolvedPrice
+readonly class ResolvedPrice
 {
     public function __construct(
         public Money $gross,

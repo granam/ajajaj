@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * client asking for CSV that it named a version that does not exist, which is not what
  * happened.
  */
-final class UnsupportedApiFormat extends NotAcceptableHttpException implements ProvidesApiProblem
+class UnsupportedApiFormat extends NotAcceptableHttpException implements ProvidesApiProblem
 {
     /**
      * @param list<string> $supportedMediaTypes empty when they could not be determined — see

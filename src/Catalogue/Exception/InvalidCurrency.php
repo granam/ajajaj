@@ -8,7 +8,7 @@ namespace Ajajaj\Catalogue\Exception;
  * Currencies are upper-case ISO 4217 alphabetic codes. Rejecting "czk" or "Kč" at
  * construction keeps the comparison in Money::equals() a plain string match.
  */
-final class InvalidCurrency extends \InvalidArgumentException
+class InvalidCurrency extends \InvalidArgumentException
 {
     public function __construct(string $given)
     {

@@ -25,7 +25,7 @@ use ArrayObject;
  * API Platform's stock `Error` schema — which does not match what this API publishes —
  * cannot creep back in one operation at a time.
  */
-final readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
+readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
 {
     /**
      * @param iterable<DocumentsProblemType> $problemTypeDocumentation

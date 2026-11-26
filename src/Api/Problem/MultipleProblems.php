@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * Thrown only when there is genuinely more than one failure. One failure stays one problem,
  * because wrapping it would make every client unwrap a single-element array forever.
  */
-final class MultipleProblems extends HttpException implements ProvidesApiProblem
+class MultipleProblems extends HttpException implements ProvidesApiProblem
 {
     /**
      * @param non-empty-list<ProvidesApiProblem&\Throwable> $problems

@@ -13,7 +13,7 @@ namespace Ajajaj\Ordering;
  * and must survive a service being renamed or replaced. That is the same argument
  * PipelineHook::name() makes.
  */
-final readonly class OrderedDecorator implements RelativelyOrdered
+readonly class OrderedDecorator implements RelativelyOrdered
 {
     /**
      * @param list<string> $after

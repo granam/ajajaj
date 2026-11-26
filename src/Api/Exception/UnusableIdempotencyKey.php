@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * `400` rather than `422`: the header is malformed, so this is not a field of the body
  * breaking a rule and there is no JSON Pointer to address it by.
  */
-final class UnusableIdempotencyKey extends BadRequestHttpException implements ProvidesApiProblem
+class UnusableIdempotencyKey extends BadRequestHttpException implements ProvidesApiProblem
 {
     public function __construct(
         private readonly string $header,

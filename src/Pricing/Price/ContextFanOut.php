@@ -19,7 +19,7 @@ use Ajajaj\Pricing\Exception\PriceNotAvailable;
  * genuinely costs one call per context, and pretending otherwise by putting the method on
  * the base interface would only move the loop somewhere less visible.
  */
-final readonly class ContextFanOut
+readonly class ContextFanOut
 {
     public function __construct(
         private PriceResolver $priceResolver,

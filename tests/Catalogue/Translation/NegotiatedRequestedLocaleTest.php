@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
  * can be added without a fixture, and so what breaks names the negotiation rather than an
  * endpoint that happens to use it.
  */
-final class NegotiatedRequestedLocaleTest extends TestCase
+class NegotiatedRequestedLocaleTest extends TestCase
 {
     private const string DEFAULT_LOCALE = 'cs';
 

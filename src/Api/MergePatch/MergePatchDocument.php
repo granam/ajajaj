@@ -28,7 +28,7 @@ namespace Ajajaj\Api\MergePatch;
  * generically would need a target document to merge into, and this API's targets are
  * entities, not JSON.
  */
-final readonly class MergePatchDocument
+readonly class MergePatchDocument
 {
     /**
      * @param array<string, mixed> $members the decoded body, exactly as it arrived

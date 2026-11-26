@@ -9,7 +9,7 @@ use Ajajaj\Api\Problem\ProblemMetadata;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-final class UnknownFilterField extends BadRequestHttpException implements ProvidesApiProblem
+class UnknownFilterField extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * @param list<string> $allowed

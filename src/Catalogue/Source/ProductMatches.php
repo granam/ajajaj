@@ -9,7 +9,7 @@ namespace Ajajaj\Catalogue\Source;
  *
  * @template-implements \IteratorAggregate<int, string>
  */
-final readonly class ProductMatches implements \IteratorAggregate, \Countable
+readonly class ProductMatches implements \IteratorAggregate, \Countable
 {
     /**
      * @param list<string> $ids          product UUIDs, in the requested order

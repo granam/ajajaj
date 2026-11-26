@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  * that this implementation never invents a state it cannot know, and that sellability is
  * asked of the enum rather than re-derived by each caller.
  */
-final class FlagAvailabilityResolverTest extends TestCase
+class FlagAvailabilityResolverTest extends TestCase
 {
     private function variant(bool $available): ProductVariant
     {

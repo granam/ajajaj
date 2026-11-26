@@ -13,7 +13,7 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * documents the envelope and the given/expected vocabulary and knows nothing about products,
  * so adding a module here never means editing a file in Ajajaj\Api.
  */
-final readonly class ProductNotFoundDocumentation implements DocumentsProblemType
+readonly class ProductNotFoundDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

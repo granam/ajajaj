@@ -32,7 +32,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * need a queue, and they are what makes the async projector necessary. A variant write does
  * not, so P0 projects in line.
  */
-final class ProjectionInvalidationListener implements ResetInterface
+class ProjectionInvalidationListener implements ResetInterface
 {
     /**
      * Which fields make a projection stale. Deliberately not "any change": a variant's SKU

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-final readonly class IdempotencyKeyReusedDocumentation implements DocumentsProblemType
+readonly class IdempotencyKeyReusedDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

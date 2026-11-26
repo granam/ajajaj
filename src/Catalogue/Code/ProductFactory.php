@@ -19,7 +19,7 @@ use Psr\Clock\ClockInterface;
  * It is also where the clock enters the catalogue: the entity takes an instant it cannot
  * read for itself, and this is the DI-managed collaborator that can.
  */
-final readonly class ProductFactory
+readonly class ProductFactory
 {
     public function __construct(
         private CodeGenerator $codeGenerator,

@@ -15,7 +15,7 @@ namespace Ajajaj\Catalogue\Source;
  * Names *fields*, never columns. A source translates these into DQL or an OpenSearch
  * query; nothing here knows which will answer.
  */
-final class Criteria
+class Criteria
 {
     /**
      * The page size a client that named none gets, and the largest it may ask for. Here

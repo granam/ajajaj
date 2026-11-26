@@ -11,7 +11,7 @@ use Ajajaj\Pipeline\PipelineStage;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class HookOrderResolverTest extends TestCase
+class HookOrderResolverTest extends TestCase
 {
     /**
      * @param list<string> $after

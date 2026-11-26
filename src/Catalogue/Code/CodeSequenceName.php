@@ -13,7 +13,7 @@ namespace Ajajaj\Catalogue\Code;
  * simply expect a sequence nobody creates while the created one stays an orphan, which is
  * the original bug with an extra step.
  */
-final readonly class CodeSequenceName
+readonly class CodeSequenceName
 {
     public static function forPrefix(string $prefix): string
     {

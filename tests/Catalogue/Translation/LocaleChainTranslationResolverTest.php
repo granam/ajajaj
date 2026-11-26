@@ -18,7 +18,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * Uses the real database because the chain is database state: the point of the test is
  * that the locale tree drives resolution, and a mocked tree would only prove the mock.
  */
-final class LocaleChainTranslationResolverTest extends KernelTestCase
+class LocaleChainTranslationResolverTest extends KernelTestCase
 {
     private function resolver(): TranslationResolver
     {

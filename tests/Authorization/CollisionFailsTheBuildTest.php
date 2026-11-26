@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\Definition;
  * test would have to fake a container shape the framework does not produce — which tests
  * the fake, not the pass.
  */
-final class CollisionFailsTheBuildTest extends TestCase
+class CollisionFailsTheBuildTest extends TestCase
 {
     #[Test]
     public function two_modules_declaring_one_name_stop_the_container_from_compiling(): void
@@ -176,7 +176,7 @@ final class CollisionFailsTheBuildTest extends TestCase
  * A second module claiming the wishlist's names, so the collision is between two genuinely
  * different declaring classes rather than one class registered twice.
  */
-final readonly class SecondPluginPermissions implements DeclaresPermissions
+readonly class SecondPluginPermissions implements DeclaresPermissions
 {
     public function permissions(): array
     {
@@ -184,7 +184,7 @@ final readonly class SecondPluginPermissions implements DeclaresPermissions
     }
 }
 
-final readonly class NeedyPermissions implements DeclaresPermissions
+readonly class NeedyPermissions implements DeclaresPermissions
 {
     public function __construct(private string $module) {}
 
@@ -194,7 +194,7 @@ final readonly class NeedyPermissions implements DeclaresPermissions
     }
 }
 
-final readonly class OptionalPermissions implements DeclaresPermissions
+readonly class OptionalPermissions implements DeclaresPermissions
 {
     public function __construct(private string $module = 'fallback') {}
 
@@ -209,7 +209,7 @@ final readonly class OptionalPermissions implements DeclaresPermissions
  * pass it declares `fallback.thing:*`, built by a container that calls `setModule()` it
  * declares something else.
  */
-final class SettablePermissions implements DeclaresPermissions
+class SettablePermissions implements DeclaresPermissions
 {
     private string $module = 'fallback';
 
@@ -224,7 +224,7 @@ final class SettablePermissions implements DeclaresPermissions
     }
 }
 
-final readonly class PermissionsFactory
+readonly class PermissionsFactory
 {
     public static function create(): DeclaresPermissions
     {

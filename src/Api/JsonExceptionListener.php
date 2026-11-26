@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * rather than one invented here. The body itself is built by ProblemRenderer; this
  * listener owns only the HTTP concerns — status, headers, and the debug decision.
  */
-final readonly class JsonExceptionListener
+readonly class JsonExceptionListener
 {
     public function __construct(
         private ProblemRenderer $renderer,

@@ -26,7 +26,7 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  * secret — a stolen one that failed only because the account was deactivated remains valid
  * elsewhere.
  */
-final class AuthenticationRequired extends UnauthorizedHttpException implements ProvidesApiProblem
+class AuthenticationRequired extends UnauthorizedHttpException implements ProvidesApiProblem
 {
     private const string CHALLENGE = 'Bearer realm="ajajaj"';
 

@@ -16,7 +16,7 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-final class ProductValidationTest extends KernelTestCase
+class ProductValidationTest extends KernelTestCase
 {
     private function validator(): ValidatorInterface
     {

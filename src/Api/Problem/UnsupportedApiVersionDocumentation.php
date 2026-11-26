@@ -17,7 +17,7 @@ namespace Ajajaj\Api\Problem;
  * components with its description: a client reading the documentation should be able to find
  * every error it can receive, and this one it can receive from every route.
  */
-final readonly class UnsupportedApiVersionDocumentation implements DocumentsProblemType
+readonly class UnsupportedApiVersionDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

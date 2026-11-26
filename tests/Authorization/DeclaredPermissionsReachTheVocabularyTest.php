@@ -18,7 +18,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * needs to do nothing else. Those are different failures: the first is arithmetic, the
  * second is configuration, and configuration is the one that breaks silently.
  */
-final class DeclaredPermissionsReachTheVocabularyTest extends KernelTestCase
+class DeclaredPermissionsReachTheVocabularyTest extends KernelTestCase
 {
     private function vocabulary(): PermissionVocabulary
     {

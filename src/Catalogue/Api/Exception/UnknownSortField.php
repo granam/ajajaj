@@ -15,7 +15,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * Publishes the allowed values as an extension member, so a client can correct itself — or
  * a developer can see the answer — without reading the prose.
  */
-final class UnknownSortField extends BadRequestHttpException implements ProvidesApiProblem
+class UnknownSortField extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * @param list<string> $allowed

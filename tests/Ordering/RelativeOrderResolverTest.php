@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
  * OrderedDecoratorPassTest the container's; what is here is what neither can express — most
  * of all that the two answers to an unknown target are both deliberate.
  */
-final class RelativeOrderResolverTest extends TestCase
+class RelativeOrderResolverTest extends TestCase
 {
     /**
      * @param list<string> $after

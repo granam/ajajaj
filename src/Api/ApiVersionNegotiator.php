@@ -49,7 +49,7 @@ use Symfony\Component\HttpFoundation\Request;
  * does own the list refuses it a moment later if the route cannot serve it. Only the wildcard
  * rule is applied, which is the part that is the same everywhere and the part this class is for.
  */
-final class ApiVersionNegotiator
+class ApiVersionNegotiator
 {
     private const string VENDOR_TYPE_PATTERN = '#^application/vnd\.' . ApiVersion::VENDOR . '\.v(?<version>[^+\s;]+)\+json$#i';
 

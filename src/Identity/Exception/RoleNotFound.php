@@ -13,7 +13,7 @@ namespace Ajajaj\Identity\Exception;
  * role is seeded by a basic-data migration, and a database that has not run it has no roles at
  * all rather than the wrong ones.
  */
-final class RoleNotFound extends \RuntimeException
+class RoleNotFound extends \RuntimeException
 {
     public function __construct(string $name)
     {

@@ -14,7 +14,7 @@ namespace Ajajaj\Pipeline;
  * plugin is installed on the server. The same call ResolvingProjector makes for a resolver
  * that skipped a variant it was handed.
  */
-final class RenderChangedPageMembership extends \LogicException
+class RenderChangedPageMembership extends \LogicException
 {
     public static function from(string $hookName, int $handedIn, int $leftBehind): self
     {

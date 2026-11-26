@@ -18,7 +18,7 @@ namespace Ajajaj\Api\QueryParameter;
  * registry that accumulated per-request state would leak one customer's parameters into the
  * next request.
  */
-final readonly class QueryParameterRegistry
+readonly class QueryParameterRegistry
 {
     /** @var array<string, array<string, QueryParameter>> */
     private array $byOperation;

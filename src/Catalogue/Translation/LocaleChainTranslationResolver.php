@@ -14,7 +14,7 @@ use Ajajaj\Catalogue\Translation\Exception\NoTranslation;
  * `$value[$lang] = $value[$fallback] ?? $value[SYSTEM]`, and stopping there keeps the cost
  * fixed and the outcome explainable — "why is this Czech?" has one answer, not a path.
  */
-final readonly class LocaleChainTranslationResolver implements TranslationResolver
+readonly class LocaleChainTranslationResolver implements TranslationResolver
 {
     public function __construct(
         private ServedLocales $servedLocales,

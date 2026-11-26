@@ -35,7 +35,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * supplier's API. It is the same guard `ResolvingProjector` already applies, so the two
  * consumers of these resolvers report a contract breach identically.
  */
-final class ProductPresenterTest extends KernelTestCase
+class ProductPresenterTest extends KernelTestCase
 {
     private EntityManagerInterface $entityManager;
 

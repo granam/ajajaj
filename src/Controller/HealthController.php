@@ -27,7 +27,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * clients (Doctrine, Valkey, OpenSearch) that are not installed yet.
  */
 #[AsController]
-final readonly class HealthController
+readonly class HealthController
 {
     public function __construct(
         private KernelInterface $kernel,

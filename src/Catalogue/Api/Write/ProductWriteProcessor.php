@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * @implements ProcessorInterface<mixed, ProductResource>
  */
-final readonly class ProductWriteProcessor implements ProcessorInterface
+readonly class ProductWriteProcessor implements ProcessorInterface
 {
     private const string MERGE_PATCH = 'application/merge-patch+json';
 

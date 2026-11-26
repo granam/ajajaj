@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * either narrow that itself or hand `false` to `json_decode()`, so the narrowing lives
  * here once and says why it holds.
  */
-final class ResponseBody
+class ResponseBody
 {
     public static function of(Response $response): string
     {

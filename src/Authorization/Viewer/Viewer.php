@@ -25,7 +25,7 @@ use Symfony\Component\Uid\Uuid;
  * **Anonymous is a viewer, not the absence of one.** Every read carries one, so a cache key
  * varies by viewer always rather than only when authenticated — see {@see cacheKeyPart()}.
  */
-final readonly class Viewer
+readonly class Viewer
 {
     /**
      * @param list<Permission> $permissions already flattened from every role assignment

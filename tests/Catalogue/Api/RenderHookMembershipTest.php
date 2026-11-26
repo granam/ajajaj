@@ -38,7 +38,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * rather than clamped precisely because returning fewer rows than the client's paging
  * logic assumes is how a client never learns otherwise.
  */
-final class RenderHookMembershipTest extends WorkerModeWebTestCase
+class RenderHookMembershipTest extends WorkerModeWebTestCase
 {
     private const int CATALOGUE_SIZE = 3;
 

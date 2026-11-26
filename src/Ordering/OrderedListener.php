@@ -11,7 +11,7 @@ namespace Ajajaj\Ordering;
  * a deployment detail, while the name is what another listener's constraint says and must
  * survive a rename.
  */
-final readonly class OrderedListener implements RelativelyOrdered
+readonly class OrderedListener implements RelativelyOrdered
 {
     /**
      * @param list<string> $after

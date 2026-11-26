@@ -15,7 +15,7 @@ use Ajajaj\Ordering\RelativelyOrdered;
  * topological sort can serve mechanisms that have nothing else in common. Widening the hook
  * contract would publish the sort's vocabulary to every hook author for no gain to them.
  */
-final readonly class OrderedHook implements RelativelyOrdered
+readonly class OrderedHook implements RelativelyOrdered
 {
     public function __construct(public PipelineHook $hook) {}
 

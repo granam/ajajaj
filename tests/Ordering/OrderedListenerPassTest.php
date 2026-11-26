@@ -11,7 +11,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 
-final class OrderedListenerPassTest extends TestCase
+class OrderedListenerPassTest extends TestCase
 {
     /**
      * @param array<string, mixed> $tagAttributes

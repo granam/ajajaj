@@ -33,7 +33,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * result is republished as `expected.supported`, a member they can read. If the message ever
  * stops matching, the list is simply absent and the type, status and `given` still stand.
  */
-final readonly class UnsupportedFormatExceptionListener
+readonly class UnsupportedFormatExceptionListener
 {
     /**
      * Matches the message built by ApiPlatform\Metadata\Util\ContentNegotiationTrait, which has

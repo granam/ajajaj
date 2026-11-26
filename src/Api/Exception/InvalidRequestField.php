@@ -24,7 +24,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  * A request failing in several fields throws several of these inside MultipleProblems, which
  * is the workload RFC 9457's `errors` array was defined for and had never carried.
  */
-final class InvalidRequestField extends UnprocessableEntityHttpException implements ProvidesApiProblem
+class InvalidRequestField extends UnprocessableEntityHttpException implements ProvidesApiProblem
 {
     /**
      * @param string $pointer RFC 6901 JSON Pointer to the offending member, e.g.

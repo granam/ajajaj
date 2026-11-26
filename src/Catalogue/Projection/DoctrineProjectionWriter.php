@@ -25,7 +25,7 @@ use Doctrine\DBAL\ParameterType;
  * keeps the rebuild a `DELETE` plus one multi-row `INSERT` per batch rather than N object
  * graphs.
  */
-final readonly class DoctrineProjectionWriter implements ProjectionWriter
+readonly class DoctrineProjectionWriter implements ProjectionWriter
 {
     /**
      * How many parameters one projected row binds — the column list in insert() below.

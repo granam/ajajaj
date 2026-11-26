@@ -13,7 +13,7 @@ namespace Ajajaj\Authorization\Permission;
  * tagged looks exactly like a typo from the call site, and the investigation then goes to
  * the endpoint rather than to the wiring.
  */
-final class UndeclaredPermission extends \LogicException
+class UndeclaredPermission extends \LogicException
 {
     /**
      * @param list<string> $declared

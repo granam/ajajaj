@@ -14,7 +14,7 @@ namespace Ajajaj\Api\Idempotency;
  * Carried in `extraProperties` for the reason {@see \Ajajaj\Authorization\RequiresPermission}
  * records.
  */
-final class AcceptsIdempotencyKey
+class AcceptsIdempotencyKey
 {
     public const string KEY = 'ajajaj_accepts_idempotency_key';
 }

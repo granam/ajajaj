@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * So every anchor is asserted against the running dispatcher. A framework upgrade that moves
  * one fails here, naming it, instead of being discovered from a wrong response much later.
  */
-final class ListenerAnchorsMatchDispatcherTest extends KernelTestCase
+class ListenerAnchorsMatchDispatcherTest extends KernelTestCase
 {
     /**
      * @return iterable<string, array{ListenerAnchor}>

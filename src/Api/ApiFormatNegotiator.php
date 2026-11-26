@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
  * and error responses each negotiate against a *different* format list, and imposing the
  * resource list on all of them refuses the API's own documentation and its own error type.
  */
-final readonly class ApiFormatNegotiator
+readonly class ApiFormatNegotiator
 {
     /** @var list<string> */
     private array $supportedMediaTypes;

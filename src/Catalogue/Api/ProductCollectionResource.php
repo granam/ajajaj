@@ -16,7 +16,7 @@ namespace Ajajaj\Catalogue\Api;
  * The envelope exists because it *is* the contract: `next` is an opaque cursor and `total`
  * is legitimately absent unless asked for. A bare JSON array could express neither.
  */
-final readonly class ProductCollectionResource
+readonly class ProductCollectionResource
 {
     public function __construct(
         /** @var list<ProductResource> */

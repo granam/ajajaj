@@ -11,7 +11,7 @@ use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class ProductTest extends TestCase
+class ProductTest extends TestCase
 {
     #[Test]
     public function it_always_has_a_variant_so_a_price_can_never_be_missing(): void

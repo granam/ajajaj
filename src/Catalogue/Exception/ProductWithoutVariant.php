@@ -9,7 +9,7 @@ namespace Ajajaj\Catalogue\Exception;
  * means the invariant was broken elsewhere: a variant removed directly through the
  * collection, or an entity hydrated from a row written before the rule existed.
  */
-final class ProductWithoutVariant extends \LogicException
+class ProductWithoutVariant extends \LogicException
 {
     public function __construct(string $productCode)
     {

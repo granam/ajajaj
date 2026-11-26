@@ -20,7 +20,7 @@ use Ajajaj\Authorization\Permission\Permission;
  * A wishlist because it is the example docs/auth.md uses for a plugin declaring its own
  * permissions, and because it is plausibly a plugin rather than something core would grow.
  */
-final readonly class PluginPermissions implements DeclaresPermissions
+readonly class PluginPermissions implements DeclaresPermissions
 {
     public function permissions(): array
     {

@@ -25,7 +25,7 @@ namespace Ajajaj\Api\Problem;
  * never sits beside `status` and read as part of the error protocol — a product's bare
  * `code` next to an HTTP `status` looks like a response code and is not one.
  */
-final readonly class ProblemMetadata
+readonly class ProblemMetadata
 {
     /**
      * @param array<string, mixed> $given    where the offending input came from and what it

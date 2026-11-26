@@ -16,7 +16,7 @@ namespace Ajajaj\Api\Problem;
  * is added here. Declared anyway so the type appears in the published components with its
  * description, since a client can receive it from every write endpoint.
  */
-final readonly class InvalidRequestFieldDocumentation implements DocumentsProblemType
+readonly class InvalidRequestFieldDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

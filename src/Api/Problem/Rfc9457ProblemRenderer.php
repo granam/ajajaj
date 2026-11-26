@@ -18,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *  - extension members never overwrite a standard member. A carelessly named extension
  *    could otherwise rewrite `status` and make the body disagree with the HTTP status line.
  */
-final readonly class Rfc9457ProblemRenderer implements ProblemRenderer
+readonly class Rfc9457ProblemRenderer implements ProblemRenderer
 {
     /**
      * A relative reference, which RFC 9457 permits: `type` is a URI *reference*, not

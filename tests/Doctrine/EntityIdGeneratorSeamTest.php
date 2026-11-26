@@ -40,7 +40,7 @@ use Symfony\Component\Uid\UuidV7;
  * A test that demands a v7 id from a substituted generator would fail the very port the seam
  * exists to enable.
  */
-final class EntityIdGeneratorSeamTest extends KernelTestCase
+class EntityIdGeneratorSeamTest extends KernelTestCase
 {
     private function entityManager(): EntityManagerInterface
     {

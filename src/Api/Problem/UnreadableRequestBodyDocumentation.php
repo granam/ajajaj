@@ -10,7 +10,7 @@ namespace Ajajaj\Api\Problem;
  * Core rather than a module's, for the same reason as the version and format types: whether
  * a request body is readable at all is HTTP's question, not any domain's.
  */
-final readonly class UnreadableRequestBodyDocumentation implements DocumentsProblemType
+readonly class UnreadableRequestBodyDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

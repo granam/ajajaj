@@ -19,7 +19,7 @@ use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
  * — the bounds a shopper types, not a bucket someone chose for them — while availability
  * wants a set, since its four cases have no order to be between.
  */
-final readonly class ResolvedFilter
+readonly class ResolvedFilter
 {
     /**
      * @param list<string> $anyOf

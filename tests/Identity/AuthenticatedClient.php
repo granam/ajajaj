@@ -20,7 +20,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * the 403 cases impossible to write, which are the ones proving an endpoint names a permission
  * rather than a role.
  */
-final readonly class AuthenticatedClient
+readonly class AuthenticatedClient
 {
     /**
      * @param list<string> $permissionNames

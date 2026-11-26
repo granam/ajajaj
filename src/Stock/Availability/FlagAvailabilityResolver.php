@@ -20,7 +20,7 @@ use Ajajaj\Catalogue\Entity\ProductVariant;
  * Tuesday" from "none, and none promised", and inventing that distinction from one boolean
  * would be a guess published as a fact.
  */
-final readonly class FlagAvailabilityResolver implements AvailabilityResolver
+readonly class FlagAvailabilityResolver implements AvailabilityResolver
 {
     public function resolve(ProductVariant $variant): Availability
     {

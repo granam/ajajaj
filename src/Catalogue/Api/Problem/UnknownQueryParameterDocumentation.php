@@ -15,7 +15,7 @@ use Ajajaj\Api\Problem\DocumentsProblemType;
  * should be able to find every error it can receive, including the ones whose metadata the
  * envelope already describes.
  */
-final readonly class UnknownQueryParameterDocumentation implements DocumentsProblemType
+readonly class UnknownQueryParameterDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {

@@ -22,7 +22,7 @@ namespace Ajajaj\Catalogue\Projection;
  * `group=b2b,currency=CZK` would be two rows for one value, and a projector re-run would
  * append rather than replace.
  */
-final readonly class ProjectionCoordinates
+readonly class ProjectionCoordinates
 {
     /** @var array<string, string> sorted by dimension name */
     private array $dimensions;

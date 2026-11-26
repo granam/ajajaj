@@ -27,7 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * A tag rather than a PHP attribute, matching OrderedDecoratorPass: which event a service
  * listens on is already declared in YAML, so the position belongs in the same block.
  */
-final class OrderedListenerPass implements CompilerPassInterface
+class OrderedListenerPass implements CompilerPassInterface
 {
     public const string TAG = 'ajajaj.ordered_listener';
 

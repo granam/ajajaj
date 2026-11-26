@@ -24,7 +24,7 @@ use Ajajaj\Api\Problem\ProvidesApiProblem;
  * rather than through a reference parameter, so a caller cannot lose them by rebinding its own
  * variable.
  */
-final class PatchedValues
+class PatchedValues
 {
     /** @var list<ProvidesApiProblem&\Throwable> */
     private array $problems = [];

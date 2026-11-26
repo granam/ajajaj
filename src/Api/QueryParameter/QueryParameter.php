@@ -18,7 +18,7 @@ namespace Ajajaj\Api\QueryParameter;
  * published unaltered — anything else would mean translating it back at the boundary and
  * limiting what a declaration can say to what the translation happens to cover.
  */
-final readonly class QueryParameter
+readonly class QueryParameter
 {
     /**
      * @param non-empty-string     $name       without the `[]` suffix a multi-value parameter

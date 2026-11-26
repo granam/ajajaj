@@ -16,7 +16,7 @@ namespace Ajajaj\Api\Idempotency;
  * and it is a genuine third state rather than a missing value: the key is taken, by a
  * request whose answer nobody knows yet.
  */
-final readonly class IdempotencyRecord
+readonly class IdempotencyRecord
 {
     /**
      * @param string                $fingerprint what the claiming request was

@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
  * Parsing lives here so the two agree by construction. Getting it right twice is the failure
  * mode, not getting it wrong once.
  */
-final class AcceptHeader
+class AcceptHeader
 {
     /**
      * A range excluded with `q=0` — "not this one", which is a rejection and not a ranking.

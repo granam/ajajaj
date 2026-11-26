@@ -23,7 +23,7 @@ use Ajajaj\Stock\Availability\AvailabilityResolver;
  * against whatever a price list becomes once customer groups and currencies arrive, which
  * is exactly the shape of the Medusa degradation noted in docs/what-people-say.md.
  */
-final readonly class TranslatingProductPresenter implements ProductPresenter
+readonly class TranslatingProductPresenter implements ProductPresenter
 {
     public function __construct(
         private TranslationResolver $translationResolver,

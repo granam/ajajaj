@@ -20,7 +20,7 @@ namespace Ajajaj\Catalogue\Projection;
  * product a variant belongs to — that join is the one an OpenSearch implementation could
  * not do at all.
  */
-final readonly class ProjectedValue
+readonly class ProjectedValue
 {
     private function __construct(
         public string $variantId,

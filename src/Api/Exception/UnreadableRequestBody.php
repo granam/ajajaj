@@ -20,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * definition not parseable — so `given` names the location and nothing else, and the prose
  * says what was wrong with it.
  */
-final class UnreadableRequestBody extends BadRequestHttpException implements ProvidesApiProblem
+class UnreadableRequestBody extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * Exists only to make `$message` required, where the parent defaults it to `''`. The

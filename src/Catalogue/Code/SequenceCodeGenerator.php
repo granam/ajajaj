@@ -32,7 +32,7 @@ use Doctrine\DBAL\Connection;
  * contains, so `doctrine:schema:validate` passes on a database that has actually created
  * something. An undeclared prefix fails that command, which is the intended way to find out.
  */
-final readonly class SequenceCodeGenerator implements CodeGenerator
+readonly class SequenceCodeGenerator implements CodeGenerator
 {
     public function __construct(
         private Connection $connection,

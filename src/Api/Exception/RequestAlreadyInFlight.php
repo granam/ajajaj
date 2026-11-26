@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * moment, and retrying the identical request shortly is exactly the right move. Answering 409
  * here would tell a client to give up on a request that is about to succeed.
  */
-final class RequestAlreadyInFlight extends HttpException implements ProvidesApiProblem
+class RequestAlreadyInFlight extends HttpException implements ProvidesApiProblem
 {
     public function __construct(
         private readonly string $header,

@@ -15,7 +15,7 @@ namespace Ajajaj\Api\Problem;
  * One place, so no producer can invent a second spelling of the same address. The same
  * reasoning made ProblemMetadata::forParameter() a factory rather than an array literal.
  */
-final readonly class ViolationPointer
+readonly class ViolationPointer
 {
     /**
      * @param string $propertyPath a validator property path, e.g. `translations[cs].slug`,

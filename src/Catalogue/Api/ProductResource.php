@@ -400,7 +400,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         ),
     ],
 )]
-final readonly class ProductResource
+readonly class ProductResource
 {
     /**
      * The shape a write body may take, published for both POST and PATCH.

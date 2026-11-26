@@ -16,7 +16,7 @@ namespace Ajajaj\Authorization\Permission;
  * The payoff arrives when a verb is added: `approve` becomes available for every resource
  * at once, rather than for the resources whoever added it remembered to revisit.
  */
-final readonly class CrudPermissions
+readonly class CrudPermissions
 {
     /**
      * @return list<Permission> one per verb, in the order the verbs are declared

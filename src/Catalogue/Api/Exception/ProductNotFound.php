@@ -9,7 +9,7 @@ use Ajajaj\Api\Problem\ProblemMetadata;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-final class ProductNotFound extends NotFoundHttpException implements ProvidesApiProblem
+class ProductNotFound extends NotFoundHttpException implements ProvidesApiProblem
 {
     /**
      * The property is named productCode, not code: Exception already has a non-readonly

@@ -20,7 +20,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * RFC 7386 semantics over a product: omitted preserves, `null` clears, anything else sets.
  */
-final readonly class MergePatchProductWriter implements ProductWriter
+readonly class MergePatchProductWriter implements ProductWriter
 {
     /**
      * Every member a patch may name. An unknown one is refused rather than ignored, for the

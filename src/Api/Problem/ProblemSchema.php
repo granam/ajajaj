@@ -47,7 +47,7 @@ namespace Ajajaj\Api\Problem;
  * nothing domain-specific may enter it: one definition describing both the envelope and its
  * members would otherwise tell a client that a bad `limit` might carry a product.
  */
-final class ProblemSchema
+class ProblemSchema
 {
     public const string NAME = 'Problem';
 

@@ -26,7 +26,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * Calling the method directly would pass just as well with the `kernel.reset` tag missing,
  * which is the half most likely to be lost.
  */
-final class LocaleCacheResetTest extends KernelTestCase
+class LocaleCacheResetTest extends KernelTestCase
 {
     private function resolver(): TranslationResolver
     {

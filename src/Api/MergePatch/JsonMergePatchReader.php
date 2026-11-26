@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
  * so a typed DTO cannot collapse `absent` and `null` — skips that listener. So the check
  * follows the body to wherever it is now read, rather than being lost with the listener.
  */
-final readonly class JsonMergePatchReader implements MergePatchReader
+readonly class JsonMergePatchReader implements MergePatchReader
 {
     public function read(Request $request, array $acceptedMediaTypes): MergePatchDocument
     {

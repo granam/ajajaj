@@ -21,7 +21,7 @@ namespace Ajajaj\Catalogue\Source;
  * almost always a client bug — a dropped parameter, a typo in a name — and answering the
  * whole catalogue makes it look like the filter worked.
  */
-final readonly class Range
+readonly class Range
 {
     private function __construct(
         public ?int $minimum,

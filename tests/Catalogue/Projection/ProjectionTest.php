@@ -38,7 +38,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * writing `price.gross` and a source reading something else is a green unit suite and an
  * empty catalogue.
  */
-final class ProjectionTest extends KernelTestCase
+class ProjectionTest extends KernelTestCase
 {
     private EntityManagerInterface $entityManager;
     private ProductSource $productSource;

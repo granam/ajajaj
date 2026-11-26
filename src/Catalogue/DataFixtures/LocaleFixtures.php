@@ -15,7 +15,7 @@ use Doctrine\Persistence\ObjectManager;
  * they make the fallback chain visible in development, which is the only way anyone
  * notices it is wrong before a customer does.
  */
-final class LocaleFixtures extends Fixture
+class LocaleFixtures extends Fixture
 {
     public function load(ObjectManager $manager): void
     {

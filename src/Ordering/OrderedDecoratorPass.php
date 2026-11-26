@@ -27,7 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * would put a service's position somewhere its decoration is not. The tag keeps both in one
  * block a reader can take in at once.
  */
-final class OrderedDecoratorPass implements CompilerPassInterface
+class OrderedDecoratorPass implements CompilerPassInterface
 {
     public const string TAG = 'ajajaj.ordered_decorator';
 

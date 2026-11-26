@@ -11,7 +11,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class ProductCodeTest extends KernelTestCase
+class ProductCodeTest extends KernelTestCase
 {
     private function factory(): ProductFactory
     {

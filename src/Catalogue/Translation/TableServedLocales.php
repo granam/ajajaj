@@ -8,7 +8,7 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
-final class TableServedLocales implements ServedLocales, ResetInterface
+class TableServedLocales implements ServedLocales, ResetInterface
 {
     /** @var array<string, Locale>|null */
     private ?array $locales = null;

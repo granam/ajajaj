@@ -22,7 +22,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * dominates transfer at every page size served, so a validator derived from the rendered answer
  * can only ever save bytes, and every cheaper one needs schema this project does not have.
  */
-final class NoEtagIsPublishedTest extends WorkerModeWebTestCase
+class NoEtagIsPublishedTest extends WorkerModeWebTestCase
 {
     /**
      * The detail endpoint needs a product to answer about, and the test database is reset from

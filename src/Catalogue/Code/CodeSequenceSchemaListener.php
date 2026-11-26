@@ -30,7 +30,7 @@ use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
  * no orphan sequence to describe, so it drops this service rather than reimplementing it.
  * See docs/database-engine.md.
  */
-final readonly class CodeSequenceSchemaListener
+readonly class CodeSequenceSchemaListener
 {
     /**
      * @param iterable<DeclaresCodeSequences> $declarations

@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class MoneyTest extends TestCase
+class MoneyTest extends TestCase
 {
     #[Test]
     public function it_keeps_minor_units_exactly(): void
