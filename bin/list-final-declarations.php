@@ -8,7 +8,8 @@ declare(strict_types=1);
  *
  * Usage: php bin/list-final-declarations.php <file-or-directory>...
  *
- * Asked of PHP's own tokenizer, so the word in a comment or a string is not found.
+ * Asked of PHP's own parser, so the word in a comment or a string is not found, nor where it
+ * names a constant, an enum case, a method or an argument.
  */
 
 $paths = \array_slice($argv, 1);
@@ -19,7 +20,7 @@ if ($paths === []) {
     exit(2);
 }
 
-// Symfony writes it, `final` classes included, whenever it builds the dev container.
+// Symfony writes it, `final` classes included, whenever it builds a debug container.
 $generated = \realpath(__DIR__ . '/../config/reference.php');
 
 $files = [];
@@ -46,7 +47,9 @@ foreach ($paths as $path) {
 $declarations = [];
 
 foreach ($files as $file) {
-    if (\realpath($file) === $generated) {
+    $extension = \pathinfo($file, \PATHINFO_EXTENSION);
+
+    if (($extension !== 'php' && $extension !== '') || ($generated !== false && \realpath($file) === $generated)) {
         continue;
     }
 
@@ -58,12 +61,21 @@ foreach ($files as $file) {
         exit(2);
     }
 
-    // A console script carries no extension, only its first lines.
-    if (!\str_ends_with($file, '.php') && !\str_starts_with($source, "#!/usr/bin/env php\n")) {
+    // A console script carries no extension: its first line says what it is.
+    if ($extension === '' && \preg_match('/\A(#![^\n]*php|<\?php)/', $source) !== 1) {
         continue;
     }
 
-    foreach (PhpToken::tokenize($source) as $token) {
+    // Without TOKEN_PARSE the word is a keyword even where it is only a name.
+    try {
+        $tokens = PhpToken::tokenize($source, \TOKEN_PARSE);
+    } catch (ParseError $error) {
+        \fwrite(\STDERR, \sprintf("Cannot parse %s:%d: %s\n", $file, $error->getLine(), $error->getMessage()));
+
+        exit(2);
+    }
+
+    foreach ($tokens as $token) {
         if ($token->is(\T_FINAL)) {
             $declarations[] = $file . ':' . $token->line;
         }

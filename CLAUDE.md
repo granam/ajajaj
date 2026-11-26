@@ -446,7 +446,7 @@ Full text: [entity-identity.md](docs/implementation/entity-identity.md)
 ## Code style and static analysis
 
 ```bash
-make static      # every check: composer validate, YAML lint, ECS, schema validate, PHPStan, composer audit
+make static      # every check: composer validate, YAML lint, no final, ECS, schema validate, PHPStan, composer audit
 make fix         # rewrites: ECS formatting, then Rector's safe rules
 make rector-dry  # what `make fix` would change, without changing it
 ```

@@ -9,7 +9,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * The check behind `make check-no-final`, run as the build runs it.
+ * The script behind `make check-no-final`. Which paths the build hands it is said in
+ * `bin/check-no-final.sh`.
  */
 class FinalDeclarationsCheckTest extends TestCase
 {
@@ -54,6 +55,52 @@ class FinalDeclarationsCheckTest extends TestCase
         $this->write('notes.md', "final class NotPhp {}\n");
 
         self::assertSame([0, ''], $this->check($this->directory));
+    }
+
+    /**
+     * PHP lets the word name a constant, a case, a method or an argument.
+     */
+    #[Test]
+    public function the_word_used_as_a_name_is_not_a_declaration(): void
+    {
+        $this->write('State.php', "<?php\nenum State\n{\n    case Final;\n}\n");
+        $this->write(
+            'Names.php',
+            "<?php\nclass Names\n{\n    public const int FINAL = 1;\n\n    public function final(): int\n    {\n"
+            . "        return max(final: Names::FINAL);\n    }\n}\n",
+        );
+
+        self::assertSame([0, ''], $this->check($this->directory));
+    }
+
+    #[Test]
+    public function a_script_is_recognised_whatever_its_php_shebang(): void
+    {
+        $this->write('with-options', "#!/usr/bin/env -S php -d memory_limit=-1\n<?php\nfinal class First {}\n");
+        $this->write('windows-ends', "#!/usr/bin/php\r\n<?php\r\nfinal class Second {}\r\n");
+        $this->write('no-shebang', "<?php\nfinal class Third {}\n");
+        $this->write('shell', "#!/usr/bin/env bash\n# runs php\necho 'final class Fourth'\n");
+
+        [$exitCode, $output] = $this->check($this->directory);
+
+        self::assertSame(1, $exitCode, $output);
+
+        foreach (['with-options:3', 'windows-ends:3', 'no-shebang:2'] as $place) {
+            self::assertStringContainsString($place, $output);
+        }
+
+        self::assertStringNotContainsString('shell', $output);
+    }
+
+    #[Test]
+    public function a_file_php_cannot_parse_never_reads_as_clean(): void
+    {
+        $this->write('Broken.php', "<?php\nclass {\n");
+
+        [$exitCode, $output] = $this->check($this->directory);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString('Broken.php', $output);
     }
 
     #[Test]
