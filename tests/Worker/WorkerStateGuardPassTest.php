@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Contracts\Service\ResetInterface;
@@ -112,7 +113,61 @@ class WorkerStateGuardPassTest extends TestCase
         $this->decoratedTwice(autoconfigured: false)->compile();
     }
 
+    #[Test]
+    public function it_follows_the_tag_through_a_decorator_of_the_decorator(): void
+    {
+        $container = $this->compilingAsTheFrameworkDoes(autoconfigured: true);
+        $this->decorate($container, 'ajajaj.test.first', 'ajajaj.test.subject');
+        $this->decorate($container, 'ajajaj.test.second', 'ajajaj.test.first');
+
+        $container->compile();
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * Whoever asks for the service by its own id goes round such a decorator.
+     */
+    #[Test]
+    public function it_does_not_count_the_tag_of_a_decorator_over_an_alias(): void
+    {
+        $container = $this->compilingAsTheFrameworkDoes(autoconfigured: false);
+        $container->setAlias('ajajaj.test.alias', 'ajajaj.test.subject');
+        $this->decorate($container, 'ajajaj.test.decorator', 'ajajaj.test.alias')->setAutoconfigured(true);
+
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
+
+        $container->compile();
+    }
+
+    /**
+     * The kernel resets only what the container keeps.
+     */
+    #[Test]
+    public function it_does_not_count_a_tag_moved_to_a_decorator_that_is_not_shared(): void
+    {
+        $container = $this->compilingAsTheFrameworkDoes(autoconfigured: true);
+        $this->decorate($container, 'ajajaj.test.decorator', 'ajajaj.test.subject')->setShared(false);
+
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
+
+        $container->compile();
+    }
+
     private function decoratedTwice(bool $autoconfigured): ContainerBuilder
+    {
+        $container = $this->compilingAsTheFrameworkDoes($autoconfigured);
+
+        foreach (['ajajaj.test.inner_decorator' => 1, 'ajajaj.test.outer_decorator' => 0] as $decorator => $priority) {
+            $this->decorate($container, $decorator, 'ajajaj.test.subject', $priority)->setAutoconfigured($autoconfigured);
+        }
+
+        return $container;
+    }
+
+    private function compilingAsTheFrameworkDoes(bool $autoconfigured): ContainerBuilder
     {
         $container = new ContainerBuilder();
         // As FrameworkBundle sets both up.
@@ -121,17 +176,17 @@ class WorkerStateGuardPassTest extends TestCase
         $container->register('ajajaj.test.subject', ResettableSubject::class)
             ->setAutoconfigured($autoconfigured)
             ->setPublic(true);
-
-        foreach (['ajajaj.test.inner_decorator' => 1, 'ajajaj.test.outer_decorator' => 0] as $decorator => $priority) {
-            $container->register($decorator, ResettableDecoratorSubject::class)
-                ->setDecoratedService('ajajaj.test.subject', priority: $priority)
-                ->addArgument(new Reference('.inner'))
-                ->setAutoconfigured($autoconfigured);
-        }
-
         $container->addCompilerPass(new WorkerStateGuardPass(), PassConfig::TYPE_BEFORE_REMOVING, -16);
 
         return $container;
+    }
+
+    private function decorate(ContainerBuilder $container, string $id, string $decorated, int $priority = 0): Definition
+    {
+        return $container->register($id, ResettableDecoratorSubject::class)
+            ->setDecoratedService($decorated, priority: $priority)
+            ->addArgument(new Reference('.inner'))
+            ->setAutoconfigured(true);
     }
 
     #[Test]

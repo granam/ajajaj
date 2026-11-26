@@ -173,33 +173,33 @@ class WorkerStateGuardPass implements CompilerPassInterface
     }
 
     /**
-     * Decoration moves a service's tags outward, so the tag may sit on any of its decorators.
-     * The kernel then resets the outermost one, which has to pass the call on.
+     * Decorating a service by its id moves its tags to the decorator, which Symfony records as
+     * `container.decorator`, and decorating that one takes them further. The kernel resets the
+     * one left holding them, so each decorator from there down has to pass `reset()` on.
      */
     private function isTaggedForReset(ContainerBuilder $container, string $serviceId): bool
     {
-        if ($container->getDefinition($serviceId)->hasTag('kernel.reset')) {
-            return true;
-        }
+        for ($holder = $serviceId; $holder !== null; $holder = $this->decoratorGivenTheTagsOf($container, $holder)) {
+            $definition = $container->getDefinition($holder);
 
-        foreach ($container->getDefinitions() as $decoratorId => $definition) {
-            $decorated = $definition->innerServiceId;
-
-            if ($decorated === null) {
-                continue;
-            }
-
-            // From the second decorator on, the id it calls its inner service by is an alias.
-            while ($container->hasAlias($decorated)) {
-                $decorated = (string) $container->getAlias($decorated);
-            }
-
-            if ($decorated === $serviceId) {
-                return $this->isTaggedForReset($container, $decoratorId);
+            if ($definition->hasTag('kernel.reset')) {
+                // The kernel resets only an instance it keeps.
+                return $definition->isShared();
             }
         }
 
         return false;
+    }
+
+    private function decoratorGivenTheTagsOf(ContainerBuilder $container, string $serviceId): ?string
+    {
+        foreach ($container->getDefinitions() as $id => $definition) {
+            if (($definition->getTag('container.decorator')[0]['inner'] ?? null) === $serviceId) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**
