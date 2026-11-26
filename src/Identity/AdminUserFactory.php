@@ -55,7 +55,7 @@ readonly class AdminUserFactory
         // the hasher takes the user (it may salt from it) and the constructor requires the
         // hash. The placeholder never survives this method.
         $user = new User($email, '', $now);
-        $user->changePassword($this->passwordHasher->hashPassword($user, $plainPassword));
+        $user->setPassword($this->passwordHasher->hashPassword($user, $plainPassword));
 
         $issued = $this->tokens->issue();
 

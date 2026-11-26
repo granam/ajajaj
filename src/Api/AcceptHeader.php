@@ -26,7 +26,7 @@ class AcceptHeader
      * Matched on the range rather than on the sorted output because Symfony's parser keeps
      * `q=0` entries in the list, merely last, which is exactly the reading that is wrong.
      */
-    private const string EXPLICITLY_REJECTED = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0+)?\s*(?:;|$)#i';
+    private const string EXPLICITLY_REJECTED_PATTERN = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0+)?\s*(?:;|$)#i';
 
     private const string ACCEPT = 'Accept';
 
@@ -112,7 +112,7 @@ class AcceptHeader
         $rejected = [];
 
         foreach (\explode(',', $request->headers->get($header) ?? '') as $range) {
-            if (\preg_match(self::EXPLICITLY_REJECTED, $range, $matches) === 1) {
+            if (\preg_match(self::EXPLICITLY_REJECTED_PATTERN, $range, $matches) === 1) {
                 $rejected[\strtolower($matches['type'])] = true;
             }
         }

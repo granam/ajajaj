@@ -198,7 +198,7 @@ ajajaj.migrations.runner:
 ```
 
 **Implement `Ajajaj\Migrations\MigrationRunner`** — `continue()`, `reset()` and
-`diff()` — and bring whatever tool you like behind it. The three console commands
+`create()` — and bring whatever tool you like behind it. The three console commands
 (`ajajaj:migrations:continue`, `:reset`, `:create`), `tests/bootstrap.php`, `make migrate` and
 `make check-missing-migrations` all resolve through that id, so none of them is edited.
 

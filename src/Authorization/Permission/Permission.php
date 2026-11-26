@@ -39,7 +39,7 @@ readonly class Permission
      * so a name can always be split back into the parts it was built from. Without that,
      * `catalogue.product.variant:read` would be ambiguous about where the resource begins.
      */
-    private const string COMPONENT = '/^[a-z0-9_]+$/';
+    private const string COMPONENT_PATTERN = '/^[a-z0-9_]+$/';
 
     /**
      * @param string                $module   a module from docs/modules-and-roadmap.md, or WILDCARD
@@ -172,7 +172,7 @@ readonly class Permission
      */
     private static function component(string $value, string $part, ?string $name = null): string
     {
-        if (\preg_match(self::COMPONENT, $value) !== 1) {
+        if (\preg_match(self::COMPONENT_PATTERN, $value) !== 1) {
             throw MalformedPermission::badComponent($name ?? $value, $part, $value);
         }
 

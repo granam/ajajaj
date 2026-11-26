@@ -44,8 +44,8 @@ readonly class ResolvedPrice
      * The amount a customer of this kind expects to see. Consumers are quoted gross in
      * the Czech market; B2B is quoted net. Callers should not re-derive this rule.
      */
-    public function forDisplay(bool $taxInclusive): Money
+    public function forDisplay(bool $includesTax): Money
     {
-        return $taxInclusive ? $this->gross : $this->net;
+        return $includesTax ? $this->gross : $this->net;
     }
 }

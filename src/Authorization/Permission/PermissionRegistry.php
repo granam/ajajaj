@@ -81,7 +81,7 @@ readonly class PermissionRegistry
      */
     public function named(string $name): Permission
     {
-        return $this->permissions[$name] ?? throw new UndeclaredPermission($name, $this->names());
+        return $this->permissions[$name] ?? throw new UndeclaredPermission($name, $this->permissionNames());
     }
 
     /**
@@ -95,7 +95,7 @@ readonly class PermissionRegistry
     /**
      * @return list<string> sorted, so a published list and an error message agree on order
      */
-    public function names(): array
+    public function permissionNames(): array
     {
         return \array_keys($this->permissions);
     }

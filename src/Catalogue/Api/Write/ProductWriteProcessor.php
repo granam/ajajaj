@@ -84,7 +84,7 @@ readonly class ProductWriteProcessor implements ProcessorInterface
         // Presented through the same presenter the read endpoints use, so a client sees the
         // product it just wrote in exactly the shape a later GET returns. A hand-built
         // response here would be a second definition of a product and would drift.
-        return $this->presenter->presentOne(
+        return $this->presenter->present(
             $product,
             $this->requestedLocale->of($request),
             $this->defaultCurrency,

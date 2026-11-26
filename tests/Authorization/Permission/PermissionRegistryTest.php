@@ -44,7 +44,7 @@ class PermissionRegistryTest extends TestCase
         $before = new PermissionRegistry([$catalogue]);
         $after = new PermissionRegistry([$catalogue, self::declaring(CrudPermissions::for('wishlist', 'wishlist'))]);
 
-        foreach ($before->names() as $name) {
+        foreach ($before->permissionNames() as $name) {
             self::assertTrue($after->has($name), $name);
         }
     }
@@ -78,7 +78,7 @@ class PermissionRegistryTest extends TestCase
             ]),
         ]);
 
-        self::assertSame(['catalogue.product:read'], $registry->names());
+        self::assertSame(['catalogue.product:read'], $registry->permissionNames());
     }
 
     #[Test]
@@ -95,7 +95,7 @@ class PermissionRegistryTest extends TestCase
     #[Test]
     public function an_empty_vocabulary_declares_nothing_rather_than_everything(): void
     {
-        self::assertSame([], new PermissionRegistry()->names());
+        self::assertSame([], new PermissionRegistry()->permissionNames());
         self::assertFalse(new PermissionRegistry()->has('catalogue.product:write'));
     }
 

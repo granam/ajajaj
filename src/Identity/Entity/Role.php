@@ -76,7 +76,7 @@ class Role
     /**
      * @return list<string>
      */
-    public function permissionNames(): array
+    public function getPermissionNames(): array
     {
         return $this->permissions;
     }
@@ -90,7 +90,7 @@ class Role
      *
      * @return list<Permission>
      */
-    public function permissions(): array
+    public function getPermissions(): array
     {
         return \array_map(
             Permission::fromName(...),
@@ -101,7 +101,7 @@ class Role
     /**
      * @param list<Permission> $permissions
      */
-    public function grant(array $permissions): void
+    public function setPermissions(array $permissions): void
     {
         $this->permissions = self::namesOf($permissions);
     }

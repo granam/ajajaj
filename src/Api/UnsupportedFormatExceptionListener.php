@@ -41,7 +41,7 @@ readonly class UnsupportedFormatExceptionListener
      * had this wording since 2.x: `Requested format "x" is not supported. Supported MIME types
      * are "a", "b".`
      */
-    private const string SUPPORTED_TYPES = '#Supported MIME types are "(?<types>.*)"\.\s*$#';
+    private const string SUPPORTED_TYPES_PATTERN = '#Supported MIME types are "(?<types>.*)"\.\s*$#';
 
     public function __invoke(ExceptionEvent $event): void
     {
@@ -69,7 +69,7 @@ readonly class UnsupportedFormatExceptionListener
      */
     private function supportedTypesIn(string $message): array
     {
-        if (\preg_match(self::SUPPORTED_TYPES, $message, $matches) !== 1) {
+        if (\preg_match(self::SUPPORTED_TYPES_PATTERN, $message, $matches) !== 1) {
             return [];
         }
 

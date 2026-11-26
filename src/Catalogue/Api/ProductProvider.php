@@ -62,7 +62,7 @@ readonly class ProductProvider implements ProviderInterface
             throw new ProductNotFound($code);
         }
 
-        return $this->presenter->presentOne(
+        return $this->presenter->present(
             $product,
             $this->requestedLocale->of($this->requestStack->getCurrentRequest()),
             $this->requestedCurrency(),
@@ -102,10 +102,11 @@ readonly class ProductProvider implements ProviderInterface
         }
 
         foreach ($request->query->all() as $parameter => $value) {
-            // `knows()`, not `accepts()`: a name whose other spelling this operation takes is
-            // a known parameter in the wrong shape, which the shape check below reports with
-            // the spelling to use rather than sending the client hunting for another name.
-            if ($this->queryParameters->knows(OperationName::Product, (string) $parameter)) {
+            // `declaresInEitherShape()`, not `accepts()`: a name whose other spelling this
+            // operation takes is a known parameter in the wrong shape, which the shape check
+            // below reports with the spelling to use rather than sending the client hunting
+            // for another name.
+            if ($this->queryParameters->declaresInEitherShape(OperationName::Product, (string) $parameter)) {
                 continue;
             }
 

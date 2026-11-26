@@ -46,7 +46,7 @@ class ProductCodeTest extends KernelTestCase
 
         $codes = [];
 
-        for ($i = 0; $i < 25; ++$i) {
+        for ($attempt = 0; $attempt < 25; ++$attempt) {
             $codes[] = $this->factory()->create(new Money(1000, 'CZK'))->getCode();
         }
 

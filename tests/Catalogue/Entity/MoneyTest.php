@@ -36,7 +36,7 @@ class MoneyTest extends TestCase
      * otherwise "czk" and "CZK" are two currencies that look like one.
      */
     #[Test]
-    #[DataProvider('provideUnacceptableCurrencies')]
+    #[DataProvider('unacceptableCurrencies')]
     public function it_rejects_anything_that_is_not_an_iso_4217_code(string $currency): void
     {
         $this->expectException(InvalidCurrency::class);
@@ -47,7 +47,7 @@ class MoneyTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function provideUnacceptableCurrencies(): iterable
+    public static function unacceptableCurrencies(): iterable
     {
         yield 'lower case' => ['czk'];
         yield 'mixed case' => ['Czk'];

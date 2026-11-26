@@ -49,7 +49,7 @@ readonly class IdempotencyListener
      * Stripe's cap, which is the number a client library is most likely to already respect. A
      * UUID is 36 characters and a ULID 26, so this refuses nothing anybody generates.
      */
-    private const int MAX_KEY_LENGTH = 255;
+    private const int MAXIMUM_KEY_LENGTH = 255;
 
     /**
      * The attribute the response half reads back, rather than a property on this service:
@@ -121,7 +121,7 @@ readonly class IdempotencyListener
         // Someone else's request holds this key, and it was a different one. Refused rather
         // than replayed: answering the first request's response to a second, different
         // request would look like success while ignoring what was actually asked.
-        if (!$held->matches($fingerprint)) {
+        if (!$held->matchesFingerprint($fingerprint)) {
             throw new IdempotencyKeyReused(self::HEADER, $key);
         }
 
@@ -298,8 +298,8 @@ readonly class IdempotencyListener
         // bodies, and is otherwise limited only by the server's header size — so a client
         // could spend a megabyte of the store per request. 255 is Stripe's cap, and printable
         // ASCII is what a key generated as a UUID or a ULID already is.
-        if (\strlen($key) > self::MAX_KEY_LENGTH || \preg_match('/^[\x21-\x7e]+$/', $key) !== 1) {
-            throw new UnusableIdempotencyKey(self::HEADER, $key, self::MAX_KEY_LENGTH);
+        if (\strlen($key) > self::MAXIMUM_KEY_LENGTH || \preg_match('/^[\x21-\x7e]+$/', $key) !== 1) {
+            throw new UnusableIdempotencyKey(self::HEADER, $key, self::MAXIMUM_KEY_LENGTH);
         }
 
         return $key;

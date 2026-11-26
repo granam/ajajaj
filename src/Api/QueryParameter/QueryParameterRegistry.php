@@ -133,7 +133,7 @@ readonly class QueryParameterRegistry
      * reported an unknown parameter *and* a misshaped one, telling a client there were two
      * independent things to fix.
      */
-    public function knows(OperationName $operation, string $name): bool
+    public function declaresInEitherShape(OperationName $operation, string $name): bool
     {
         return $this->accepts($operation, $name)
             || $this->accepts($operation, $name . '[]')

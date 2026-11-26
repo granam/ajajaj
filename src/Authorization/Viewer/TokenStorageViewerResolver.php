@@ -55,7 +55,7 @@ readonly class TokenStorageViewerResolver implements ViewerResolver
         $scopes = [];
 
         foreach ($this->assignmentsOf($user) as $assignment) {
-            foreach ($assignment->getRole()->permissions() as $permission) {
+            foreach ($assignment->getRole()->getPermissions() as $permission) {
                 $permissions[$permission->name()] = $permission;
             }
 

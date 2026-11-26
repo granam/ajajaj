@@ -108,7 +108,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
 
         $matches = $pipelineContext->matches();
 
-        $pipelineContext->setResources($this->presenter->present(
+        $pipelineContext->setResources($this->presenter->presentMany(
             $this->loadInMatchedOrder($matches->ids()),
             $pipelineContext->locale,
             $pipelineContext->currency,
@@ -219,11 +219,12 @@ readonly class ProductCollectionProvider implements ProviderInterface
         $unknown = [];
 
         foreach ($request->query->all() as $parameter => $value) {
-            // `knows()`, not `accepts()`: a name whose *other* spelling this operation takes
-            // is a known parameter in the wrong shape, and the shape check reports it with
-            // the spelling to use. Calling it unknown as well answered one mistake with two
-            // problems and offered a remedy — pick another name — that was not the right one.
-            if ($this->queryParameters->knows(OperationName::ProductCollection, (string) $parameter)) {
+            // `declaresInEitherShape()`, not `accepts()`: a name whose *other* spelling this
+            // operation takes is a known parameter in the wrong shape, and the shape check
+            // reports it with the spelling to use. Calling it unknown as well answered one
+            // mistake with two problems and offered a remedy — pick another name — that was
+            // not the right one.
+            if ($this->queryParameters->declaresInEitherShape(OperationName::ProductCollection, (string) $parameter)) {
                 continue;
             }
 

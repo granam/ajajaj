@@ -49,5 +49,5 @@ interface MigrationRunner
      * The database must already be fully migrated, or the diff describes the gap to whatever
      * the database happens to hold rather than the gap to the migrations.
      */
-    public function diff(string $group, string $label): string;
+    public function create(string $group, string $label): string;
 }

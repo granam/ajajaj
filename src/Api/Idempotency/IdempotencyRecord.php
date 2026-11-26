@@ -58,7 +58,7 @@ readonly class IdempotencyRecord
         return $this->status === null;
     }
 
-    public function matches(string $fingerprint): bool
+    public function matchesFingerprint(string $fingerprint): bool
     {
         // Constant time, because the fingerprint is derived from a client-supplied body and
         // an attacker who could learn one by timing could craft a request that replays

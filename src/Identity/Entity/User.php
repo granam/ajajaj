@@ -100,7 +100,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->password;
     }
 
-    public function changePassword(string $hashedPassword): void
+    public function setPassword(string $hashedPassword): void
     {
         $this->password = $hashedPassword;
     }

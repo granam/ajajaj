@@ -42,7 +42,7 @@ readonly class MergePatchProductWriter implements ProductWriter
      * under strict_types — a 500 for a request that deserved a 422. Refusing the shape removes
      * the class rather than patching the symptom, since a numeric locale was never meaningful.
      */
-    private const string LANGUAGE_TAG = '/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/';
+    private const string LANGUAGE_TAG_PATTERN = '/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/';
 
     public function __construct(
         private ProductFactory $productFactory,
@@ -453,7 +453,7 @@ readonly class MergePatchProductWriter implements ProductWriter
 
     private function isLanguageTag(string $locale): bool
     {
-        return \preg_match(self::LANGUAGE_TAG, $locale) === 1;
+        return \preg_match(self::LANGUAGE_TAG_PATTERN, $locale) === 1;
     }
 
     /**

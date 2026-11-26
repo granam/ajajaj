@@ -70,8 +70,8 @@ class VariantPriceResolverTest extends TestCase
     {
         $price = $this->resolver()->resolve($this->variantPriced(47000), new PriceContext('CZK'));
 
-        self::assertSame(47000, $price->forDisplay(taxInclusive: true)->amount);
-        self::assertSame($price->net->amount, $price->forDisplay(taxInclusive: false)->amount);
+        self::assertSame(47000, $price->forDisplay(includesTax: true)->amount);
+        self::assertSame($price->net->amount, $price->forDisplay(includesTax: false)->amount);
     }
 
     /**

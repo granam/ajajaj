@@ -45,7 +45,7 @@ class CreateMigrationCommand extends Command
         \assert(\is_string($group));
         \assert(\is_string($label));
 
-        $output->writeln($this->runner->diff($group, $label));
+        $output->writeln($this->runner->create($group, $label));
 
         return Command::SUCCESS;
     }

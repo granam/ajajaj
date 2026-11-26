@@ -31,7 +31,7 @@ readonly class TranslatingProductPresenter implements ProductPresenter
         private AvailabilityResolver $availabilityResolver,
     ) {}
 
-    public function present(array $products, string $locale, string $currency): array
+    public function presentMany(array $products, string $locale, string $currency): array
     {
         if ($products === []) {
             return [];
@@ -129,11 +129,11 @@ readonly class TranslatingProductPresenter implements ProductPresenter
         return $resources;
     }
 
-    public function presentOne(Product $product, string $locale, string $currency): ProductResource
+    public function present(Product $product, string $locale, string $currency): ProductResource
     {
         // Straight through present(), never a second assembly: one product costs a
         // generator drained over one element, and that is the whole price of the detail
         // and list endpoints being unable to describe a product differently.
-        return $this->present([$product], $locale, $currency)[0];
+        return $this->presentMany([$product], $locale, $currency)[0];
     }
 }

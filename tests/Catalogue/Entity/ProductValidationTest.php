@@ -135,7 +135,7 @@ class ProductValidationTest extends KernelTestCase
     }
 
     #[Test]
-    #[DataProvider('provideUnacceptableCodes')]
+    #[DataProvider('unacceptableCodes')]
     public function it_rejects_a_code_that_would_break_a_url_or_a_csv(string $code): void
     {
         self::bootKernel();
@@ -148,7 +148,7 @@ class ProductValidationTest extends KernelTestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function provideUnacceptableCodes(): iterable
+    public static function unacceptableCodes(): iterable
     {
         yield 'empty' => [''];
         yield 'whitespace' => ['16 24'];
@@ -162,7 +162,7 @@ class ProductValidationTest extends KernelTestCase
      * rejecting a format we merely dislike would block an import for no benefit.
      */
     #[Test]
-    #[DataProvider('provideAcceptableCodes')]
+    #[DataProvider('acceptableCodes')]
     public function it_accepts_the_shapes_real_suppliers_use(string $code): void
     {
         self::bootKernel();
@@ -176,7 +176,7 @@ class ProductValidationTest extends KernelTestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function provideAcceptableCodes(): iterable
+    public static function acceptableCodes(): iterable
     {
         yield 'numeric' => ['1560'];
         yield 'generated' => ['000001'];

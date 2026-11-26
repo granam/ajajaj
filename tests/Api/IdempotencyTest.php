@@ -540,7 +540,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
             public function complete(string $key, IdempotencyRecord $record): bool
             {
-                if (!isset($this->held[$key]) || !$this->held[$key]->matches($record->fingerprint)) {
+                if (!isset($this->held[$key]) || !$this->held[$key]->matchesFingerprint($record->fingerprint)) {
                     return false;
                 }
 
@@ -551,7 +551,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
             public function release(string $key, string $fingerprint): bool
             {
-                if (!isset($this->held[$key]) || !$this->held[$key]->matches($fingerprint)) {
+                if (!isset($this->held[$key]) || !$this->held[$key]->matchesFingerprint($fingerprint)) {
                     return false;
                 }
 
@@ -695,7 +695,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
         self::assertInstanceOf(IdempotencyRecord::class, $held);
         self::assertFalse($held->isInFlight());
         self::assertSame(201, $held->status);
-        self::assertTrue($held->matches($this->fingerprintOf($body)));
+        self::assertTrue($held->matchesFingerprint($this->fingerprintOf($body)));
     }
 
     /**

@@ -133,7 +133,7 @@ class ProductPresenterTest extends KernelTestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/returned no price for variant/');
 
-        $presenter->present([$product], 'cs', 'CZK');
+        $presenter->presentMany([$product], 'cs', 'CZK');
     }
 
     #[Test]
@@ -158,7 +158,7 @@ class ProductPresenterTest extends KernelTestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/returned no availability for variant/');
 
-        $presenter->present([$product], 'cs', 'CZK');
+        $presenter->presentMany([$product], 'cs', 'CZK');
     }
 
     /**
@@ -189,7 +189,7 @@ class ProductPresenterTest extends KernelTestCase
 
         $this->expectExceptionMessageMatches('/' . \preg_quote($silentlyIncomplete::class, '/') . '/');
 
-        $presenter->present([$product], 'cs', 'CZK');
+        $presenter->presentMany([$product], 'cs', 'CZK');
     }
 
     /**
@@ -216,13 +216,13 @@ class ProductPresenterTest extends KernelTestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/must be flushed/');
 
-        $presenter->present([$product], 'cs', 'CZK');
+        $presenter->presentMany([$product], 'cs', 'CZK');
     }
 
     /**
      * The detail endpoint is guarded too, and by the same code rather than a second copy.
      *
-     * `presentOne()` delegates to `present()`, so this passes for free today — which is
+     * `present()` delegates to `presentMany()`, so this passes for free today — which is
      * exactly why it is pinned: an implementation that stopped delegating would satisfy the
      * interface, keep every other test green, and quietly leave one endpoint reading a
      * property on null.
@@ -249,7 +249,7 @@ class ProductPresenterTest extends KernelTestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/returned no availability for variant/');
 
-        $presenter->presentOne($product, 'cs', 'CZK');
+        $presenter->present($product, 'cs', 'CZK');
     }
 
     /**
@@ -262,7 +262,7 @@ class ProductPresenterTest extends KernelTestCase
         $product = $this->persistProduct('2104');
 
         $presented = $this->presenterWith($this->answeringPrices(), $this->answeringAvailability())
-            ->present([$product], 'cs', 'CZK');
+            ->presentMany([$product], 'cs', 'CZK');
 
         self::assertCount(1, $presented);
         self::assertSame('2104', $presented[0]->code);

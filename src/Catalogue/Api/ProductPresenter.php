@@ -13,7 +13,7 @@ interface ProductPresenter
      *
      * @return list<ProductResource>
      */
-    public function present(array $products, string $locale, string $currency): array;
+    public function presentMany(array $products, string $locale, string $currency): array;
 
     /**
      * The detail endpoint's shape, so it need not unwrap a one-element list at the call
@@ -23,5 +23,5 @@ interface ProductPresenter
      * Mirrors resolve()/resolveMany() on PriceResolver and AvailabilityResolver: the
      * singular form is the convenience, the batched one is the contract.
      */
-    public function presentOne(Product $product, string $locale, string $currency): ProductResource;
+    public function present(Product $product, string $locale, string $currency): ProductResource;
 }

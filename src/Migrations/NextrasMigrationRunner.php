@@ -59,7 +59,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
      * set is flat and stays flat — the ordering that matters is by filename across groups,
      * which subdirectories only obscure.
      */
-    public function diff(string $group, string $label): string
+    public function create(string $group, string $label): string
     {
         $resolved = $this->group($group);
 
