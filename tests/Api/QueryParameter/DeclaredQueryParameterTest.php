@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\DeclaresQueryParameters;
-use Ajajaj\Api\QueryParameter\Exception\DuplicateQueryParameter;
+use Ajajaj\Api\QueryParameter\Exceptions\QueryParameterDeclaredTwice;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameter;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
@@ -194,7 +194,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
     #[Test]
     public function two_modules_declaring_one_name_on_one_operation_is_refused(): void
     {
-        $this->expectException(DuplicateQueryParameter::class);
+        $this->expectException(QueryParameterDeclaredTwice::class);
 
         new QueryParameterRegistry([
             self::declaring(new QueryParameter(
@@ -225,7 +225,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
     #[Test]
     public function two_modules_declaring_one_name_in_different_shapes_is_refused(): void
     {
-        $this->expectException(DuplicateQueryParameter::class);
+        $this->expectException(QueryParameterDeclaredTwice::class);
 
         new QueryParameterRegistry([
             self::declaring(new QueryParameter(
@@ -271,7 +271,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
         try {
             new QueryParameterRegistry([$first, $second]);
             self::fail('A duplicate declaration must be refused.');
-        } catch (DuplicateQueryParameter $collision) {
+        } catch (QueryParameterDeclaredTwice $collision) {
             self::assertStringContainsString($first::class, $collision->getMessage());
             self::assertStringContainsString($second::class, $collision->getMessage());
         }

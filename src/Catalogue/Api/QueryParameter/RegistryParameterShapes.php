@@ -6,7 +6,7 @@ namespace Ajajaj\Catalogue\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
-use Ajajaj\Catalogue\Api\Exception\MisshapenQueryParameter;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterHasWrongShape;
 
 readonly class RegistryParameterShapes implements ParameterShapes
 {
@@ -30,7 +30,7 @@ readonly class RegistryParameterShapes implements ParameterShapes
             $sent = $this->spellingOf($name, $value);
 
             if ($sent !== $accepted) {
-                $problems[] = new MisshapenQueryParameter($sent, $accepted, $allowed);
+                $problems[] = new QueryParameterHasWrongShape($sent, $accepted, $allowed);
             }
         }
 

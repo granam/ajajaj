@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Translation;
 
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Translation\Exception\NoTranslation;
+use Ajajaj\Catalogue\Translation\Exceptions\ProductLacksTranslation;
 
 /**
  * Resolves along the locale chain: requested → its parent → the shop default.
@@ -31,7 +31,7 @@ readonly class LocaleChainTranslationResolver implements TranslationResolver
             }
         }
 
-        throw new NoTranslation($product->getCode(), $locale);
+        throw new ProductLacksTranslation($product->getCode(), $locale);
     }
 
     /**

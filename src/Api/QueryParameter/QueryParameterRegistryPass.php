@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * issue's requirement is that two modules declaring one name fail at container compile
  * rather than at runtime, and this pass is what turns the one into the other: it instantiates
  * every tagged declaration while the container is still being built, and lets
- * DuplicateQueryParameter escape.
+ * QueryParameterDeclaredTwice escape.
  *
  * Instantiating them here is safe because a declaration is a description, not a service with
  * collaborators — it answers from constants. One that needed the container to be built before

@@ -26,7 +26,7 @@ fights, for a preference no source can justify.
 **An unknown parameter name is refused, in every mode.** Unknown *values* were already
 refused; unknown *names* were silently ignored, so `?limitt=5` returned the default page size
 and `?countmode=exact` a page with no total — both with a 200, both looking like the API had
-answered the question. That is the same failure `UnknownCriteriaField` exists to prevent for
+answered the question. That is the same failure `CriteriaFieldUnknown` exists to prevent for
 filter fields, and casing makes it sharper: names are case-sensitive, so a slip is a
 *different valid parameter* rather than an obvious error.
 

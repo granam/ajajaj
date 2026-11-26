@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-use Ajajaj\Api\Exception\InvalidRequestField;
-use Ajajaj\Api\Exception\MultipleProblems;
+use Ajajaj\Api\Exceptions\RequestFieldInvalid;
+use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -28,12 +28,12 @@ readonly class PointerViolationProblems implements ViolationProblems
         // One failure stays one problem — the same rule the query-parameter path applies, and
         // for the same reason: wrapping the common case would make every client unwrap a
         // single-element array forever.
-        return \count($problems) === 1 ? $problems[0] : new MultipleProblems($problems);
+        return \count($problems) === 1 ? $problems[0] : new RequestHasSeveralProblems($problems);
     }
 
-    private function problemFor(ConstraintViolationInterface $violation): InvalidRequestField
+    private function problemFor(ConstraintViolationInterface $violation): RequestFieldInvalid
     {
-        return new InvalidRequestField(
+        return new RequestFieldInvalid(
             pointer: ViolationPointer::fromPropertyPath($violation->getPropertyPath()),
             value: $violation->getInvalidValue(),
             // The constraint's own message, which is written in the entity next to the rule it

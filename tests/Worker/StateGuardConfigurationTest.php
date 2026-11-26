@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Worker;
 
 use Ajajaj\Worker\AjajajStateGuardBundle;
-use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
-use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\Exceptions\ChildOfSafeClassNotFlagged;
+use Ajajaj\Worker\Exceptions\ServiceKeepsUnsafeState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Test;
@@ -196,7 +196,7 @@ class StateGuardConfigurationTest extends TestCase
         $container = $this->containerWithTheBundle();
         $container->register('ajajaj.test.shop', $class)->setPublic(true);
 
-        $this->expectException(StateKeptBetweenRequests::class);
+        $this->expectException(ServiceKeepsUnsafeState::class);
         $this->expectExceptionMessageMatches('/lastCustomer/');
 
         $container->compile();
@@ -258,7 +258,7 @@ class StateGuardConfigurationTest extends TestCase
         try {
             $container->compile();
             self::fail('Expected the unflagged child to be asked.');
-        } catch (UnflaggedChildOfSafeClass $question) {
+        } catch (ChildOfSafeClassNotFlagged $question) {
             self::assertStringContainsString(EnvPlaceholderParameterBag::class . ' extends ', $question->getMessage());
             self::assertStringNotContainsString(FrozenParameterBag::class, $question->getMessage());
         }
@@ -269,7 +269,7 @@ class StateGuardConfigurationTest extends TestCase
         try {
             $container->compile();
             self::fail('Expected the included vendor class to be refused.');
-        } catch (StateKeptBetweenRequests $refusal) {
+        } catch (ServiceKeepsUnsafeState $refusal) {
             self::assertStringContainsString('parameters', $refusal->getMessage());
             self::assertStringNotContainsString('resolved', $refusal->getMessage());
         }

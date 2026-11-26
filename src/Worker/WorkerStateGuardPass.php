@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
-use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
-use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\Exceptions\ChildOfSafeClassNotFlagged;
+use Ajajaj\Worker\Exceptions\ServiceKeepsUnsafeState;
 use Symfony\Component\DependencyInjection\Argument\ArgumentInterface;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -75,7 +75,7 @@ class WorkerStateGuardPass implements CompilerPassInterface
 
         // First, because the answers decide what of those classes is checked.
         if ($questions !== []) {
-            throw new UnflaggedChildOfSafeClass(\sprintf(
+            throw new ChildOfSafeClassNotFlagged(\sprintf(
                 "%d class(es) extend a class flagged safe to keep between requests, and have to say "
                 . "whether that holds for them too:\n\n%s\n\nMark each #[%s] if any following request "
                 . 'can safely reuse all it keeps, inherited properties included, or #[%s] to have its '
@@ -93,7 +93,7 @@ class WorkerStateGuardPass implements CompilerPassInterface
             return;
         }
 
-        throw new StateKeptBetweenRequests(\sprintf(
+        throw new ServiceKeepsUnsafeState(\sprintf(
             "%d class(es) keep mutable state that would outlive their request under worker "
             . "mode:\n\n%s\n\nMake the class readonly, or implement %s on a shared service tagged "
             . 'kernel.reset, as autoconfigure tags it; neither helps a static property of a class '

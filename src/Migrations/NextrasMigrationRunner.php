@@ -76,7 +76,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
         $directory = \dirname($path);
 
         if (!@mkdir($directory, 0775, true) && !is_dir($directory)) {
-            throw new Exception\MigrationDirectoryNotWritable($directory);
+            throw new Exceptions\MigrationDirectoryNotCreated($directory);
         }
 
         // Refused rather than overwritten. The filename resolves to one second, so two diffs
@@ -84,7 +84,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
         // `make create-migration` and `bin/check-missing-migrations.sh` make reachable — would
         // otherwise have the second silently replace the first.
         if (file_exists($path)) {
-            throw new Exception\MigrationAlreadyExists($path);
+            throw new Exceptions\MigrationAlreadyExists($path);
         }
 
         // Written under a temporary name and renamed into place, because a migration is
@@ -101,13 +101,13 @@ readonly class NextrasMigrationRunner implements MigrationRunner
         if (file_put_contents($temporary, $content) !== \strlen($content)) {
             @unlink($temporary);
 
-            throw new Exception\MigrationNotWritten($path);
+            throw new Exceptions\MigrationNotWritten($path);
         }
 
         if (!rename($temporary, $path)) {
             @unlink($temporary);
 
-            throw new Exception\MigrationNotWritten($path);
+            throw new Exceptions\MigrationNotWritten($path);
         }
 
         return $path;
@@ -129,7 +129,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
             }
         }
 
-        throw new Exception\UnknownMigrationGroup($name, $this->configuration->getGroups());
+        throw new Exceptions\MigrationGroupUnknown($name, $this->configuration->getGroups());
     }
 
     /**
@@ -146,7 +146,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
         $slug = new AsciiSlugger('en')->slug($label)->lower()->toString();
 
         if ($slug === '') {
-            throw new Exception\UnusableMigrationLabel($label);
+            throw new Exceptions\MigrationLabelUnusable($label);
         }
 
         return $this->clock->now()->format('Y-m-d-His-') . $slug . '.' . $extension;

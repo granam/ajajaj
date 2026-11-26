@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Pipeline;
 
-use Ajajaj\Pipeline\Exception\RenderChangedPageMembership;
+use Ajajaj\Pipeline\Exceptions\RenderChangedPageMembership;
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
 
 /**

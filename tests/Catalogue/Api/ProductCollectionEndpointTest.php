@@ -554,7 +554,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
     /**
      * A malformed `limit` used to escape this endpoint's vocabulary entirely: `getInt()`
-     * throws before the range check can build an `InvalidQueryParameter`, so the client got
+     * throws before the range check can build a `QueryParameterInvalid`, so the client got
      * the framework's generic `bad-request` with an empty `metadata` and a `detail` naming a
      * PHP filter flag. The status was right and the remedy was missing — the endpoint
      * validated a price bound more carefully than its own page size.

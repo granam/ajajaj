@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\MergePatch;
 
-use Ajajaj\Api\Exception\UnreadableRequestBody;
-use Ajajaj\Api\Exception\UnsupportedRequestMediaType;
+use Ajajaj\Api\Exceptions\RequestBodyUnreadable;
+use Ajajaj\Api\Exceptions\RequestMediaTypeNotSupported;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -25,13 +25,13 @@ readonly class JsonMergePatchReader implements MergePatchReader
         $body = $request->getContent();
 
         if (\trim($body) === '') {
-            throw new UnreadableRequestBody('The request body is empty; send a JSON object.');
+            throw new RequestBodyUnreadable('The request body is empty; send a JSON object.');
         }
 
         try {
             $decoded = \json_decode($body, associative: true, flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $malformed) {
-            throw new UnreadableRequestBody(
+            throw new RequestBodyUnreadable(
                 \sprintf('The request body is not valid JSON: %s.', $malformed->getMessage()),
                 $malformed,
             );
@@ -47,7 +47,7 @@ readonly class JsonMergePatchReader implements MergePatchReader
         // legal no-op — which a client generating a patch from a diff will send whenever the
         // diff is empty.
         if (!\is_array($decoded) || ($decoded !== [] && \array_is_list($decoded))) {
-            throw new UnreadableRequestBody(\sprintf(
+            throw new RequestBodyUnreadable(\sprintf(
                 'The request body must be a JSON object, got %s.',
                 \get_debug_type($decoded),
             ));
@@ -75,7 +75,7 @@ readonly class JsonMergePatchReader implements MergePatchReader
         $mediaType = \strtolower(\trim(\explode(';', $contentType)[0]));
 
         if (!\in_array($mediaType, $acceptedMediaTypes, true)) {
-            throw new UnsupportedRequestMediaType($contentType, $acceptedMediaTypes);
+            throw new RequestMediaTypeNotSupported($contentType, $acceptedMediaTypes);
         }
     }
 }

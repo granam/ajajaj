@@ -82,7 +82,7 @@ return RectorConfig::configure()
         ReturnEarlyIfVariableRector::class,
 
         // Deletes a parent-delegating constructor, which is wrong when the override exists to
-        // narrow the signature: UnreadableRequestBody makes `$message` required where the
+        // narrow the signature: RequestBodyUnreadable makes `$message` required where the
         // parent defaults it to `''`, so removing it allows a problem with an empty `detail`.
         RemoveParentDelegatingConstructorRector::class,
     ]);

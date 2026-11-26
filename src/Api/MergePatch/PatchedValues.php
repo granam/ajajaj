@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\MergePatch;
 
-use Ajajaj\Api\Exception\InvalidRequestField;
+use Ajajaj\Api\Exceptions\RequestFieldInvalid;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 
 /**
@@ -124,7 +124,7 @@ class PatchedValues
      */
     public function refuseMember(string $member, mixed $value, string $message): void
     {
-        $this->problems[] = new InvalidRequestField(
+        $this->problems[] = new RequestFieldInvalid(
             pointer: $this->pointerPrefix . '/' . $member,
             value: $value,
             message: $message,

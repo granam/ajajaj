@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Catalogue\Entity;
 
 use Ajajaj\Catalogue\Entity\Money;
-use Ajajaj\Catalogue\Exception\InvalidCurrency;
+use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +39,7 @@ class MoneyTest extends TestCase
     #[DataProvider('unacceptableCurrencies')]
     public function it_rejects_anything_that_is_not_an_iso_4217_code(string $currency): void
     {
-        $this->expectException(InvalidCurrency::class);
+        $this->expectException(CurrencyInvalid::class);
 
         new Money(1, $currency);
     }

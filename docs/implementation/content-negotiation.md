@@ -41,7 +41,7 @@ the API's own documentation (`text/html` on `/docs`) and its own error type
 Platform keeps deciding format on its own routes, and `UnsupportedFormatExceptionListener`
 translates its bare `NotAcceptableHttpException` into `unsupported-api-format` afterwards — the
 decision stays where the knowledge is, and only the vocabulary is ours. That listener must
-exclude anything already implementing `ProvidesApiProblem`: `UnsupportedApiVersion` extends the
+exclude anything already implementing `ProvidesApiProblem`: `ApiVersionNotSupported` extends the
 same framework class, so a check for `NotAcceptableHttpException` alone rewrites a version
 problem into a format one and undoes the whole distinction.
 

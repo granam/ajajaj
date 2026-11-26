@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Migrations;
 use Ajajaj\Migrations\Console\ContinueMigrationsCommand;
 use Ajajaj\Migrations\Console\CreateMigrationCommand;
 use Ajajaj\Migrations\Console\ResetMigrationsCommand;
-use Ajajaj\Migrations\Exception\UnusableMigrationLabel;
+use Ajajaj\Migrations\Exceptions\MigrationLabelUnusable;
 use Ajajaj\Migrations\MigrationRunner;
 use Ajajaj\Migrations\NextrasMigrationRunner;
 use PHPUnit\Framework\Attributes\Test;
@@ -152,7 +152,7 @@ class MigrationRunnerSeamTest extends KernelTestCase
         try {
             $tester->execute(['group' => 'structures', 'label' => '+++']);
             self::fail('An unusable label is refused.');
-        } catch (UnusableMigrationLabel) {
+        } catch (MigrationLabelUnusable) {
             // The property worth pinning is the *ordering*: the refusal happens before
             // anything touches the filesystem, so a refactor moving the slug after the write
             // fails here rather than leaving a temp file behind.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Pricing\Price;
 
 use Ajajaj\Catalogue\Entity\ProductVariant;
-use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
 
 /**
  * Turns a variant plus a context into a price. The single seam every consumer of a price

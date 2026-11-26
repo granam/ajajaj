@@ -67,8 +67,9 @@ broken:
 
 - One concept, one word: `allowed` (not `supported`), admin, misshapen, `countMode`, registry.
 - An implementation is *how* + *interface* (`DoctrineProductSource`).
-- An exception is in an `Exception/` folder; one that renders a problem is in
-  `<Module>/Api/Exception/`.
+- An exception is in an `Exceptions/` folder; one that renders a problem is in
+  `<Module>/Api/Exceptions/`. No `Exception` suffix, and the name reads as what happened:
+  `SortFieldUnknown`, `ProductNotFound`, `ProductLacksVariant`.
 - Tags are `ajajaj.<module>.<thing>`, like service IDs, and singular.
 - A boolean column is `is_<state>`; an index we name is `idx_<table>_…` or `uniq_<table>_…`.
 

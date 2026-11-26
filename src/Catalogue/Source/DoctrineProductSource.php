@@ -7,8 +7,8 @@ namespace Ajajaj\Catalogue\Source;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Catalogue\Projection\ProjectionRow;
-use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
-use Ajajaj\Catalogue\Source\Exception\UnknownCriteriaField;
+use Ajajaj\Catalogue\Source\Exceptions\CriteriaFieldUnknown;
+use Ajajaj\Catalogue\Source\Exceptions\CursorInvalid;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -73,7 +73,7 @@ readonly class DoctrineProductSource implements ProductSource
 
         foreach ($criteria->filters() as $field => $value) {
             $column = self::FILTERABLE[$field]
-                ?? throw UnknownCriteriaField::filter($field, \array_keys(self::FILTERABLE));
+                ?? throw CriteriaFieldUnknown::filter($field, \array_keys(self::FILTERABLE));
 
             $queryBuilder
                 ->andWhere(\sprintf('%s = :filter_%s', $column, $field))
@@ -85,7 +85,7 @@ readonly class DoctrineProductSource implements ProductSource
         foreach ($sorting as $sort) {
             $queryBuilder->addOrderBy(
                 self::SORTABLE[$sort->field]
-                    ?? throw UnknownCriteriaField::sort($sort->field, \array_keys(self::SORTABLE)),
+                    ?? throw CriteriaFieldUnknown::sort($sort->field, \array_keys(self::SORTABLE)),
                 $sort->direction->value,
             );
         }
@@ -363,18 +363,18 @@ readonly class DoctrineProductSource implements ProductSource
         try {
             $payload = \json_decode((string) $decoded, true, flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $malformed) {
-            throw new InvalidCursor('The pagination cursor is not readable.', previous: $malformed);
+            throw new CursorInvalid('The pagination cursor is not readable.', previous: $malformed);
         }
 
         if (!\is_array($payload)) {
-            throw new InvalidCursor('The pagination cursor is not readable.');
+            throw new CursorInvalid('The pagination cursor is not readable.');
         }
 
         $ordering = $payload[self::CURSOR_ORDERING] ?? null;
         $values = $payload[self::CURSOR_VALUES] ?? null;
 
         if (!\is_array($ordering) || !\is_array($values)) {
-            throw new InvalidCursor('The pagination cursor is not readable.');
+            throw new CursorInvalid('The pagination cursor is not readable.');
         }
 
         // Comparing the ordering rather than its width, because widths differ only while
@@ -382,7 +382,7 @@ readonly class DoctrineProductSource implements ProductSource
         // every other ordering. A third sortable field ends that, and a same-width cursor
         // then resumes from a position that means something else entirely.
         if ($ordering !== self::orderingSignature($sorting) || \count($values) !== \count($sorting)) {
-            throw new InvalidCursor('The pagination cursor does not match the requested ordering.');
+            throw new CursorInvalid('The pagination cursor does not match the requested ordering.');
         }
 
         $decodedValues = [];
@@ -398,7 +398,7 @@ readonly class DoctrineProductSource implements ProductSource
             // null or an object binds and answers a page resuming from nowhere the client
             // asked for. A *string* out of the engine's range is decodeInstant()'s half.
             if (!\is_string($encoded)) {
-                throw new InvalidCursor('The pagination cursor is not readable.');
+                throw new CursorInvalid('The pagination cursor is not readable.');
             }
 
             // JSON carries a NUL byte losslessly and neither layer below tolerates one:
@@ -406,7 +406,7 @@ readonly class DoctrineProductSource implements ProductSource
             // of the value the cursor names, and `createFromFormat()` throws a ValueError
             // before it can report the string as unparsable.
             if (\str_contains($encoded, "\0")) {
-                throw new InvalidCursor('The pagination cursor is not readable.');
+                throw new CursorInvalid('The pagination cursor is not readable.');
             }
 
             $decodedValues[] = $sort->field === 'createdAt'
@@ -443,14 +443,14 @@ readonly class DoctrineProductSource implements ProductSource
         // silently overflows into the next year and parses, so checking only for `false`
         // accepts an instant the encoder could never have written.
         if ($instant === false || ($problems !== false && $problems['warning_count'] > 0)) {
-            throw new InvalidCursor('The pagination cursor is not readable.');
+            throw new CursorInvalid('The pagination cursor is not readable.');
         }
 
         // The *local* year, which is the one that reaches the database: the column is
         // `timestamp without time zone`, so Doctrine binds the wall-clock string and drops
         // the offset. `0001-01-01T00:00:00+14:00` is year zero in UTC and stores fine.
         if ((int) $instant->format('Y') < self::EARLIEST_BINDABLE_YEAR) {
-            throw new InvalidCursor('The pagination cursor is not readable.');
+            throw new CursorInvalid('The pagination cursor is not readable.');
         }
 
         return $instant;

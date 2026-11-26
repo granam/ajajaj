@@ -6,7 +6,7 @@ namespace Ajajaj\Pricing\Price;
 
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\ProductVariant;
-use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
 
 /**
  * P0 pricing: one gross price per variant, one currency, one VAT rate.

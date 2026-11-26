@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Authorization\Permission;
 
-use Ajajaj\Authorization\Permission\Exception\MalformedPermission;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionNameMalformed;
 use Ajajaj\Authorization\Permission\Permission;
 use Ajajaj\Authorization\Permission\PermissionVerb;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -103,7 +103,7 @@ class PermissionTest extends TestCase
     #[DataProvider('malformedNames')]
     public function a_malformed_name_is_refused(string $name): void
     {
-        $this->expectException(MalformedPermission::class);
+        $this->expectException(PermissionNameMalformed::class);
 
         Permission::fromName($name);
     }

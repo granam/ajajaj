@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-use Ajajaj\Api\Exception\MultipleProblems;
+use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -67,7 +67,7 @@ readonly class Rfc9457ProblemRenderer implements ProblemRenderer
         // it would say the wrong thing — and every client would unwrap a one-element array
         // forever. Each member is a whole problem, carrying the `type` a client branches on,
         // because the envelope's own type can only name one of several distinct failures.
-        if ($exception instanceof MultipleProblems) {
+        if ($exception instanceof RequestHasSeveralProblems) {
             $body['errors'] = \array_map(
                 fn(array $each): array => [
                     'type' => $this->typeUri($each['problem']->type),

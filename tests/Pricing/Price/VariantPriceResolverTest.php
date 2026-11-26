@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Pricing\Price;
 
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceBasis;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\VariantPriceResolver;

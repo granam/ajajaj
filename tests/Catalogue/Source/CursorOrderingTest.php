@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Catalogue\Source;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Source\Criteria;
-use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
+use Ajajaj\Catalogue\Source\Exceptions\CursorInvalid;
 use Ajajaj\Catalogue\Source\ProductSource;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Tests\FixedClock;
@@ -63,7 +63,7 @@ class CursorOrderingTest extends KernelTestCase
         $byCode->sortBy('code');
         $byCode->sortBy('createdAt');
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($byCode);
     }
@@ -84,7 +84,7 @@ class CursorOrderingTest extends KernelTestCase
         $descending = new Criteria(limit: 1, after: $cursor);
         $descending->sortBy('code', SortDirection::Descending);
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($descending);
     }
@@ -99,7 +99,7 @@ class CursorOrderingTest extends KernelTestCase
         $criteria = new Criteria(limit: 1, after: self::encode(['1560']));
         $criteria->sortBy('code');
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($criteria);
     }
@@ -127,7 +127,7 @@ class CursorOrderingTest extends KernelTestCase
         $criteria->sortBy('createdAt');
         $criteria->sortBy('code');
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($criteria);
     }
@@ -149,7 +149,7 @@ class CursorOrderingTest extends KernelTestCase
         $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['code'], [$value]));
         $criteria->sortBy('code');
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($criteria);
     }
@@ -165,7 +165,7 @@ class CursorOrderingTest extends KernelTestCase
         $criteria = new Criteria(limit: 1, after: $this->reissuedWithValues(['code'], ['9' => '1560']));
         $criteria->sortBy('code');
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($criteria);
     }
@@ -193,7 +193,7 @@ class CursorOrderingTest extends KernelTestCase
             $criteria->sortBy($sortField);
         }
 
-        $this->expectException(InvalidCursor::class);
+        $this->expectException(CursorInvalid::class);
 
         $this->productSource->matching($criteria);
     }

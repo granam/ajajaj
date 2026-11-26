@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Worker;
 
-use Ajajaj\Worker\Exception\InvalidStateGuardRule;
-use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
+use Ajajaj\Worker\Exceptions\ServiceKeepsUnsafeState;
+use Ajajaj\Worker\Exceptions\StateGuardRuleInvalid;
 use Ajajaj\Worker\StateGuardRules;
 use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -97,7 +97,7 @@ class StateGuardRulesTest extends TestCase
         $container = $this->containerWith($class, exclude: ['namespaces' => [$this->temporaryNamespace() . '\\Cart']]);
         $container->register('ajajaj.test.sibling', $this->temporaryNamespace() . '\\Cart\\Memo')->setPublic(true);
 
-        $this->expectException(StateKeptBetweenRequests::class);
+        $this->expectException(ServiceKeepsUnsafeState::class);
         $this->expectExceptionMessageMatches('/CartHistory/');
 
         (new WorkerStateGuardPass())->process($container);
@@ -155,7 +155,7 @@ class StateGuardRulesTest extends TestCase
         try {
             (new WorkerStateGuardPass())->process($container);
             self::fail('Expected the sibling to be refused.');
-        } catch (StateKeptBetweenRequests $refusal) {
+        } catch (ServiceKeepsUnsafeState $refusal) {
             self::assertStringContainsString('ajajaj.test.sibling', $refusal->getMessage());
             self::assertStringNotContainsString('ajajaj.test.subject', $refusal->getMessage());
             self::assertStringContainsString($parent, $refusal->getMessage());
@@ -238,7 +238,7 @@ class StateGuardRulesTest extends TestCase
     #[Test]
     public function a_namespace_and_a_directory_that_disagree_stop_the_build(): void
     {
-        $this->expectException(InvalidStateGuardRule::class);
+        $this->expectException(StateGuardRuleInvalid::class);
         $this->expectExceptionMessageMatches('/ParameterBag.*add a class rule/s');
 
         $this->process($this->containerWith(
@@ -251,7 +251,7 @@ class StateGuardRulesTest extends TestCase
     #[Test]
     public function an_entry_both_included_and_excluded_stops_the_build(): void
     {
-        $this->expectException(InvalidStateGuardRule::class);
+        $this->expectException(StateGuardRuleInvalid::class);
         $this->expectExceptionMessageMatches('/both include and exclude/');
 
         $this->process($this->containerWith(
@@ -289,7 +289,7 @@ class StateGuardRulesTest extends TestCase
             try {
                 $this->process($this->containerWith(ParameterBag::class, ...[$side => [$kind => [$entry]]]));
                 self::fail(\sprintf('Expected the %s rule to be refused.', $side));
-            } catch (InvalidStateGuardRule $refusal) {
+            } catch (StateGuardRuleInvalid $refusal) {
                 self::assertMatchesRegularExpression($reason, $refusal->getMessage());
                 self::assertStringContainsString($side . '.' . $kind, $refusal->getMessage());
             }
@@ -373,7 +373,7 @@ class StateGuardRulesTest extends TestCase
     {
         try {
             $this->process($this->containerWith($class, $include, $exclude));
-        } catch (StateKeptBetweenRequests $refusal) {
+        } catch (ServiceKeepsUnsafeState $refusal) {
             $this->addToAssertionCount(1);
 
             return $refusal->getMessage();

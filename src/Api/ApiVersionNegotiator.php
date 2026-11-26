@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
-use Ajajaj\Api\Exception\UnsupportedApiVersion;
+use Ajajaj\Api\Exceptions\ApiVersionNotSupported;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -88,7 +88,7 @@ class ApiVersionNegotiator
         }
 
         if ($unsupported !== null) {
-            throw new UnsupportedApiVersion($unsupported, ApiVersion::cases());
+            throw new ApiVersionNotSupported($unsupported, ApiVersion::cases());
         }
 
         return ApiVersion::default();

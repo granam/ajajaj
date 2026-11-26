@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization\Permission;
 
-use Ajajaj\Authorization\Permission\Exception\MalformedPermission;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionNameMalformed;
 
 /**
  * One thing someone may be allowed to do, named `module.resource:operation`.
@@ -87,7 +87,7 @@ readonly class Permission
     }
 
     /**
-     * @throws \Ajajaj\Authorization\Permission\Exception\MalformedPermission
+     * @throws \Ajajaj\Authorization\Permission\Exceptions\PermissionNameMalformed
      */
     public static function fromName(string $name): self
     {
@@ -96,7 +96,7 @@ readonly class Permission
         $colon = \strrpos($name, ':');
 
         if ($colon === false) {
-            throw MalformedPermission::missingVerb($name);
+            throw PermissionNameMalformed::missingVerb($name);
         }
 
         $address = \substr($name, 0, $colon);
@@ -109,7 +109,7 @@ readonly class Permission
             $dot = \strrpos($address, '.');
 
             if ($dot === false) {
-                throw MalformedPermission::missingModule($name);
+                throw PermissionNameMalformed::missingModule($name);
             }
 
             $module = self::component(\substr($address, 0, $dot), 'module', $name);
@@ -120,7 +120,7 @@ readonly class Permission
             return new self($module, $resource, self::WILDCARD);
         }
 
-        return new self($module, $resource, PermissionVerb::tryFrom($verb) ?? throw MalformedPermission::unknownVerb($name, $verb));
+        return new self($module, $resource, PermissionVerb::tryFrom($verb) ?? throw PermissionNameMalformed::unknownVerb($name, $verb));
     }
 
     public function name(): string
@@ -168,12 +168,12 @@ readonly class Permission
     }
 
     /**
-     * @throws \Ajajaj\Authorization\Permission\Exception\MalformedPermission
+     * @throws \Ajajaj\Authorization\Permission\Exceptions\PermissionNameMalformed
      */
     private static function component(string $value, string $part, ?string $name = null): string
     {
         if (\preg_match(self::COMPONENT_PATTERN, $value) !== 1) {
-            throw MalformedPermission::badComponent($name ?? $value, $part, $value);
+            throw PermissionNameMalformed::badComponent($name ?? $value, $part, $value);
         }
 
         return $value;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Pricing\Price;
 
 use Ajajaj\Catalogue\Entity\ProductVariant;
-use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
 
 /**
  * Asks a resolver for one variant across many contexts, using the resolver's own transpose

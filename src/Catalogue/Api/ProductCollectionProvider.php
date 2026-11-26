@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use Ajajaj\Api\Exception\MultipleProblems;
+use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Authorization\Viewer\ViewerResolver;
-use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
-use Ajajaj\Catalogue\Api\Exception\InvalidQueryParameter;
-use Ajajaj\Catalogue\Api\Exception\UnknownFilterField;
-use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
-use Ajajaj\Catalogue\Api\Exception\UnknownSortField;
-use Ajajaj\Catalogue\Api\Exception\UnreadableCursor;
+use Ajajaj\Catalogue\Api\Exceptions\CurrencyNotPriced;
+use Ajajaj\Catalogue\Api\Exceptions\CursorUnreadable;
+use Ajajaj\Catalogue\Api\Exceptions\FilterFieldUnknown;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterInvalid;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
+use Ajajaj\Catalogue\Api\Exceptions\SortFieldUnknown;
 use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Projection\ProjectedContexts;
@@ -22,8 +22,8 @@ use Ajajaj\Catalogue\Projection\ProjectedField;
 use Ajajaj\Catalogue\Projection\ProjectionCoordinates;
 use Ajajaj\Catalogue\Source\CountMode;
 use Ajajaj\Catalogue\Source\Criteria;
-use Ajajaj\Catalogue\Source\Exception\InvalidCursor;
-use Ajajaj\Catalogue\Source\Exception\UnknownCriteriaField;
+use Ajajaj\Catalogue\Source\Exceptions\CriteriaFieldUnknown;
+use Ajajaj\Catalogue\Source\Exceptions\CursorInvalid;
 use Ajajaj\Catalogue\Source\ProductSource;
 use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
@@ -90,7 +90,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
 
         try {
             $pipelineContext->setMatches($this->productSource->matching($pipelineContext->criteria));
-        } catch (UnknownCriteriaField $unknownField) {
+        } catch (CriteriaFieldUnknown $unknownField) {
             // 400, not 500: the client named a field we do not offer. Answering 500 would
             // blame the server for a request it correctly refused, and would bury genuine
             // faults among them.
@@ -98,10 +98,10 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // Sort and filter are separate types because the client's remedy differs, and
             // each publishes its own allowed set.
             throw $unknownField->isSort
-                ? new UnknownSortField($unknownField->field, $unknownField->allowed, $unknownField)
-                : new UnknownFilterField($unknownField->field, $unknownField->allowed, $unknownField);
-        } catch (InvalidCursor $badCursor) {
-            throw new UnreadableCursor($badCursor->getMessage(), $badCursor);
+                ? new SortFieldUnknown($unknownField->field, $unknownField->allowed, $unknownField)
+                : new FilterFieldUnknown($unknownField->field, $unknownField->allowed, $unknownField);
+        } catch (CursorInvalid $badCursor) {
+            throw new CursorUnreadable($badCursor->getMessage(), $badCursor);
         }
 
         $this->pipeline->run(PipelineStage::Fetch, $pipelineContext);
@@ -211,7 +211,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
      * plugin adding one does not edit this class. What it cannot do is add a name without
      * also documenting it: the same registry answers `/docs`.
      *
-     * @return list<UnknownQueryParameter>
+     * @return list<QueryParameterUnknown>
      */
     private function unknownParameters(Request $request): array
     {
@@ -234,7 +234,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // `availability[]` — invites it to conclude the brackets were the problem. One
             // implementation rather than a second copy here, which had already drifted into
             // reporting `bogus[]` for a `?bogus[foo]=x` nobody wrote that way.
-            $unknown[] = new UnknownQueryParameter(
+            $unknown[] = new QueryParameterUnknown(
                 $this->parameterShapes->spellingOf($parameter, $value),
                 $accepted,
             );
@@ -286,7 +286,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         $countMode = CountMode::tryFrom($requestedCount);
 
         if ($countMode === null) {
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 'countMode',
                 $requestedCount,
                 ['allowed' => $allowedCounts],
@@ -304,7 +304,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         $direction = SortDirection::tryFrom($requestedDirection);
 
         if ($direction === null) {
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 'direction',
                 $requestedDirection,
                 ['allowed' => $allowedDirections],
@@ -421,7 +421,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         }
 
         if ($problems !== []) {
-            throw new MultipleProblems($problems);
+            throw new RequestHasSeveralProblems($problems);
         }
     }
 
@@ -502,7 +502,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
      * publishes `given.parameter: "priceMin"` and a client can highlight the field the user
      * actually typed in. A packed range can only ever blame the whole string, and would need
      * its own grammar — and its own problem type for a malformed one — to say which half was
-     * wrong. Separate bounds also compose with the `InvalidQueryParameter` machinery already
+     * wrong. Separate bounds also compose with the `QueryParameterInvalid` machinery already
      * validating every other parameter here, rather than adding a second way to be invalid.
      *
      * **Minor units, matching the DTO's `price`.** `priceMax=50000` is 500,00 Kč. Never a
@@ -549,7 +549,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // `maximum` — that key means "the largest value this parameter may take", and a
             // client rendering it generically would tell the user their minimum may not exceed
             // 30000, which is not the rule.
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 'priceMin',
                 $minimum,
                 ['priceMax' => $maximum],
@@ -592,7 +592,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
      *
      * **Not `query->getInt()`**, which is what this endpoint used to read it with. That method
      * throws on anything `filter_var` will not take as an int, and it throws *before* the range
-     * check below can build an `InvalidQueryParameter` — so `?limit=abc` left this endpoint's
+     * check below can build a `QueryParameterInvalid` — so `?limit=abc` left this endpoint's
      * vocabulary entirely and answered the framework's generic `bad-request`, with an empty
      * `metadata` and a `detail` naming a PHP filter flag. The status was right and the remedy
      * was missing, which made the endpoint validate a price bound more carefully than its own
@@ -629,7 +629,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // Refused rather than clamped: silently returning 100 rows to a client that
             // asked for 5000 looks like the whole answer, and its paging logic never learns
             // otherwise.
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 'limit',
                 $limit,
                 $expected,
@@ -678,7 +678,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // not of its spelling: `0050000` passes too, which is why the canonical form is
         // checked separately below.
         if (!\ctype_digit($raw)) {
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 $parameter,
                 $raw,
                 $expected,
@@ -699,7 +699,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // Canonicalising first means the size check only ever sees a spelling whose length
         // reflects its magnitude.
         if ($raw !== \ltrim($raw, '0') && $raw !== '0') {
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 $parameter,
                 $raw,
                 ['pattern' => '^(0|[1-9][0-9]*)$'],
@@ -729,7 +729,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             // different failure than misspelling and neither wording fits both: a
             // twenty-three-digit price *is* a whole number of minor units, and a page size has
             // nothing to do with what the shop holds.
-            $problems[] = new InvalidQueryParameter(
+            $problems[] = new QueryParameterInvalid(
                 $parameter,
                 $raw,
                 $expected,
@@ -818,7 +818,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
             }
 
             if (Availability::tryFrom($state) === null) {
-                $problems[] = new InvalidQueryParameter(
+                $problems[] = new QueryParameterInvalid(
                     'availability[]',
                     $state,
                     ['allowed' => $allowed],

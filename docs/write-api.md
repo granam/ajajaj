@@ -2,7 +2,7 @@
 
 The API was read-only until this document. `GET /products` and `GET /products/{code}` were the
 only routes, and three pieces of the error contract — the `errors` array, `given.pointer`,
-`MultipleProblems` — were built for writes and had never carried one.
+`RequestHasSeveralProblems` — were built for writes and had never carried one.
 
 This settles the verb question before the first write endpoint rather than after, because the
 decision collides with one already taken for imports and the collision is silent.

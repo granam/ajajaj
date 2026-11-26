@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Catalogue\Translation;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Translation\Exception\NoTranslation;
+use Ajajaj\Catalogue\Translation\Exceptions\ProductLacksTranslation;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
 use Ajajaj\Tests\FixedClock;
 use Doctrine\ORM\EntityManagerInterface;
@@ -114,7 +114,7 @@ class LocaleChainTranslationResolverTest extends KernelTestCase
         self::bootKernel();
         $this->givenLocaleTree();
 
-        $this->expectException(NoTranslation::class);
+        $this->expectException(ProductLacksTranslation::class);
 
         $this->resolver()->resolve($this->product(), 'pl');
     }

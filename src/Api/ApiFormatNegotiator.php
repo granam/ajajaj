@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
-use Ajajaj\Api\Exception\UnsupportedApiFormat;
+use Ajajaj\Api\Exceptions\ApiFormatNotSupported;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -46,7 +46,7 @@ readonly class ApiFormatNegotiator
     }
 
     /**
-     * @throws \Ajajaj\Api\Exception\UnsupportedApiFormat when nothing this API can produce is acceptable
+     * @throws \Ajajaj\Api\Exceptions\ApiFormatNotSupported when nothing this API can produce is acceptable
      */
     public function negotiate(Request $request): void
     {
@@ -63,7 +63,7 @@ readonly class ApiFormatNegotiator
         // Everything the client listed, it also excluded with q=0. There is nothing left to
         // offer, which is a refusal rather than an absence of preference.
         if ($acceptable === []) {
-            throw new UnsupportedApiFormat($accept, $this->supportedMediaTypes);
+            throw new ApiFormatNotSupported($accept, $this->supportedMediaTypes);
         }
 
         foreach ($acceptable as $mediaType) {
@@ -72,7 +72,7 @@ readonly class ApiFormatNegotiator
             }
         }
 
-        throw new UnsupportedApiFormat($accept, $this->supportedMediaTypes);
+        throw new ApiFormatNotSupported($accept, $this->supportedMediaTypes);
     }
 
     /**

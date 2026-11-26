@@ -11,7 +11,7 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Source\Criteria;
 use Ajajaj\Pipeline\AlwaysActiveHookActivation;
-use Ajajaj\Pipeline\Exception\RenderChangedPageMembership;
+use Ajajaj\Pipeline\Exceptions\RenderChangedPageMembership;
 use Ajajaj\Pipeline\HookOrderResolver;
 use Ajajaj\Pipeline\OrderedPipeline;
 use Ajajaj\Pipeline\PipelineContext;

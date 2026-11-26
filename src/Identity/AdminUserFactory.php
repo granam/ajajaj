@@ -8,7 +8,7 @@ use Ajajaj\Identity\Entity\AdminUser;
 use Ajajaj\Identity\Entity\Role;
 use Ajajaj\Identity\Entity\User;
 use Ajajaj\Identity\Entity\UserApiToken;
-use Ajajaj\Identity\Exception\RoleNotFound;
+use Ajajaj\Identity\Exceptions\RoleNotFound;
 use Ajajaj\Identity\Security\ApiTokens;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;

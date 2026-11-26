@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Identity\Security;
 
-use Ajajaj\Identity\Api\Exception\AuthenticationRequired;
+use Ajajaj\Identity\Api\Exceptions\AuthenticationRequired;
 use Ajajaj\Identity\Entity\User;
 use Ajajaj\Identity\Entity\UserApiToken;
 use Doctrine\ORM\EntityManagerInterface;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
-use Ajajaj\Api\Exception\UnsupportedApiFormat;
+use Ajajaj\Api\Exceptions\ApiFormatNotSupported;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
@@ -12,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 /**
  * Gives API Platform's format refusal this API's own vocabulary.
  *
- * Our routes raise UnsupportedApiFormat, which names the header at fault and lists what we can
+ * Our routes raise ApiFormatNotSupported, which names the header at fault and lists what we can
  * serve in `metadata`. API Platform's operations refuse the same condition by throwing the
  * framework's bare NotAcceptableHttpException, rendered as a status-derived `not-acceptable`
  * with empty `metadata` and the supported types only in `detail` — prose RFC 9457 forbids
@@ -48,7 +48,7 @@ readonly class UnsupportedFormatExceptionListener
         $exception = $event->getThrowable();
 
         // Only the framework's own bare refusal. Anything implementing ProvidesApiProblem has
-        // already said what it is — including UnsupportedApiVersion, which extends the same
+        // already said what it is — including ApiVersionNotSupported, which extends the same
         // framework class, so a check for NotAcceptableHttpException alone rewrites a version
         // problem into a format one and undoes the distinction this module exists to draw.
         if (!$exception instanceof NotAcceptableHttpException || $exception instanceof ProvidesApiProblem) {
@@ -57,7 +57,7 @@ readonly class UnsupportedFormatExceptionListener
 
         $request = $event->getRequest();
 
-        $event->setThrowable(new UnsupportedApiFormat(
+        $event->setThrowable(new ApiFormatNotSupported(
             $request->headers->get('Accept') ?? '',
             $this->supportedTypesIn($exception->getMessage()),
             $exception,

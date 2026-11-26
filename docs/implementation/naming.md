@@ -31,10 +31,11 @@ spelling: `serialize`, `authorization`, `Content-Type`.
 - An interface is a noun for a role (`ProductSource`) or a verb phrase for a capability
   (`DeclaresPermissions`, `ProvidesApiProblem`, `RelativelyOrdered`).
 - ✔ **A class implementing one of our noun interfaces is named *how* + *interface*:**
-  `DoctrineProductSource`, `AlwaysActiveHookActivation`, `RecordingPipelineHook`. The same shape
-  serves a vendor interface that is a seam of ours (`NextrasMigrationsConfiguration`).
+  `DoctrineProductSource`, `AlwaysActiveHookActivation`, `RecordingPipelineHook`.
+- The same shape serves a vendor interface that is a seam of ours
+  (`NextrasMigrationsConfiguration`).
 - A class implementing a capability is named for what it is: `CataloguePermissions` (module +
-  what it declares), `ProductNotFoundDocumentation` (exception + `Documentation`).
+  what it declares), `ProductNotFoundDocumentation` (problem slug + `Documentation`).
 - No `Ajajaj` prefix, because the namespace already says it. A Symfony bundle is the exception
   (`AjajajStateGuardBundle`): Symfony derives the configuration key from the class name.
 - ✔ A short class name is used once across `src/` and `tests/`. A Foundry factory is therefore
@@ -42,35 +43,31 @@ spelling: `serialize`, `authorization`, `Content-Type`.
 - The role is the suffix, and some roles have a folder: `*Command` in `Console/`, `*Documentation`
   in `<Module>/Api/Problem/`, `*Fixtures` in `DataFixtures/`; also `*Listener`, `*Pass` (compiler
   pass), `*Provider` and `*Processor` (API Platform).
-- Words such as `Unknown…` and `Invalid…` start exception names. Other types say what they are:
-  the enum choosing what to do with an unknown target is `UnknownTargetPolicy`.
+- An enum is named for the thing it chooses between: `UnknownTargetPolicy`.
 
 Importing two classes with one short name has its own rule in CLAUDE.md, *Aliased imports*.
 
 ## Exceptions
 
-- ✔ An exception is always in a folder named `Exception/`, never beside the code that throws it.
-- ✔ One that renders a problem (`ProvidesApiProblem`) is in `<Module>/Api/Exception/`; for the
-  `Api` module that is `Api/Exception/`.
-- Any other one is in `Exception/` under the namespace whose contract it belongs to. A seam's
+- ✔ An exception is always in a folder named `Exceptions/`, so its namespace ends `\Exceptions`.
+- ✔ One that renders a problem (`ProvidesApiProblem`) is in `<Module>/Api/Exceptions/`; for the
+  `Api` module that is `Api/Exceptions/`.
+- Any other one is in `Exceptions/` under the namespace whose contract it belongs to. A seam's
   exceptions stay with the seam: every `ProductSource` throws
-  `Catalogue/Source/Exception/InvalidCursor`. What belongs to the module's model goes in
-  `<Module>/Exception/`.
-- The name says what went wrong. When it opens with one of these words, the word means this:
-
-| Word | Meaning |
-|---|---|
-| `Unknown` | names nothing in a closed set |
-| `Unsupported` | recognised, but cannot be served |
-| `Unreadable` | could not be parsed (a 400) |
-| `Invalid` | parsed, but breaks a rule |
-| `Misshapen` | has the wrong shape |
-| `Duplicate` | two claims of one name |
-| `Malformed` | a declaration in code is badly written |
-| `Unusable` | a caller supplied it, and it cannot be used as given |
+  `Catalogue/Source/Exceptions/CursorInvalid`. What belongs to the module's model goes in
+  `<Module>/Exceptions/`.
+- ✔ No `Exception` suffix.
+- **A name reads as what happened or what is wrong, never as a thing or an enum:**
+  `SortFieldUnknown`, not `UnknownSortField`, which reads as one kind of sort field.
+- Subject first, without "is" or "was": `ProductNotFound`, `CursorUnreadable`. Keep a verb where
+  the name reads badly without it: `MigrationIsNotSchemaMigration`.
+- "Lacks" rather than "HasNo" whenever it fits: `ProductLacksVariant`.
+- ✔ So a name neither opens with a describing word (`Unknown…`, `Invalid…`, `Duplicate…`,
+  `No…`) nor says `HasNo` or `Without`. The test knows the words that have been used so far;
+  a reviewer catches a new one.
 
 A source's exception and the API exception it is translated into keep their own names
-(`InvalidCursor` becomes `UnreadableCursor`).
+(`CursorInvalid` becomes `CursorUnreadable`).
 
 ## Methods and variables
 
@@ -90,9 +87,9 @@ A source's exception and the API exception it is translated into keep their own 
 
 - `UPPER_SNAKE_CASE`.
 - ✔ `MAXIMUM_` and `MINIMUM_` in full.
-- ✔ A constant holding a regular expression ends in `_PATTERN`.
-- ✔ A key we put on a request, in a route's defaults or in an operation's `extraProperties` starts
-  with `_ajajaj_`.
+- ✔ A constant holding a regular expression (delimited by `/`, `#` or `~`) ends in `_PATTERN`.
+- A key we put on a request, in a route's defaults or in an operation's `extraProperties` starts
+  with `_ajajaj_`. ✔ A constant spelling one without the underscore fails.
 
 ## Services, tags and parameters
 
@@ -108,7 +105,8 @@ A source's exception and the API exception it is translated into keep their own 
 - In tests, ✔ a public alias is `test.` + the real ID, and ✔ a test-only service is
   `ajajaj.test.<thing>`.
 - ✔ **A tag is `ajajaj.<module>.<thing>`, singular:** it names what *one* tagged service is, as
-  Symfony's `kernel.event_listener` does (`ajajaj.authorization.permission_declaration`).
+  Symfony's `kernel.event_listener` does (`ajajaj.authorization.permission_declaration`). For
+  "singular", the test only refuses a trailing `s`.
 - A parameter is `ajajaj.<module>.<name>`, with a feature segment when a feature has several
   settings (`ajajaj.api.idempotency.retention_seconds`).
 
@@ -122,17 +120,23 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - Query parameters and response members are camelCase; headers follow HTTP. A parameter is named
   for what it takes (`countMode`). Error details, OpenAPI descriptions and docblocks use its
   current name.
-- ✔ A problem slug is its exception's class name in kebab-case, and `<Class>Documentation`
-  documents it. The envelope for several problems, `invalid-request`, is the one exception.
+- A problem slug is a published name of its own. It keeps its spelling when its exception class
+  is renamed: `SortFieldUnknown` publishes `unknown-sort-field`.
+- ✔ A class documenting a problem type is named for the slug it documents
+  (`ProductNotFoundDocumentation` documents `product-not-found`), and an exception publishes that
+  slug. Not every problem type has such a class yet.
 - In `metadata.expected`, a limit on a value uses the JSON Schema keyword (`minimum`, `maximum`,
   `maxLength`, `pattern`), a list of acceptable values is `allowed`, and anything else is named for
   what was expected (`permission`, `parameter`). A rule relating two parameters names the other
   one (`priceMax`), never `maximum`, which means the largest value *this* parameter may take.
-- `metadata.given.parameter` always names a declared query parameter. Any other fact goes into a
-  named object (`product: {code}`, `filter: {field}`).
+- `metadata.given.parameter` is always the name of a query parameter: a declared one, or the
+  client's own spelling when the spelling is what is wrong (`unknown-query-parameter`,
+  `misshapen-query-parameter`). Any other fact goes into a named object (`product: {code}`,
+  `filter: {field}`).
 - A console command is `ajajaj:<subject>:<verb>`.
 - **One operation has one verb** in the command, the seam method and the Make target: `continue`,
-  `reset`, `create`.
+  `reset`, `create`. The one exception is `make migrate`, which runs `continue` under the word
+  every developer looks for.
 - Environment variables: our settings are `AJAJAJ_*`. A connection string keeps the ecosystem's
   name (`DATABASE_URL`, `VALKEY_URL`), and Symfony's stay `APP_*`. A published host port is
   `<WHAT>_HOST_MAPPING_PORT`, with its own `<WHAT>` for each environment: `APP_` (development),
@@ -159,10 +163,11 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
   that drives an endpoint may end `…EndpointTest`. A name must not read as the unit test of a
   class the file does not test.
 - Test methods are snake_case sentences with `#[Test]`.
-- ✔ A data provider has no `provide` prefix: name it with a plural noun for its cases
-  (`unacceptableCodes`).
-- A test double is named for what it does, then the interface (`RecordingPipelineHook`). Shared
-  ones live in `Fixture/`.
+- A data provider is a plural noun for its cases (`unacceptableCodes`). ✔ It has no `provide`
+  prefix.
+- A test double is named for what it does, then the interface (`RecordingPipelineHook`). One that
+  several tests of a folder share lives in its `Fixture/`. Helpers for the whole suite sit at the
+  root of `tests/` (`FixedClock`).
 
 ## Files and Make targets
 

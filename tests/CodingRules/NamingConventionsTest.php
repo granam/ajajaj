@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\CodingRules;
 
-use Ajajaj\Api\Exception\MultipleProblems;
 use Ajajaj\Api\Problem\DocumentsProblemType;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Doctrine\DBAL\Connection;
@@ -30,6 +29,9 @@ class NamingConventionsTest extends KernelTestCase
 
     private const string TAG_PATTERN = '/^ajajaj\.[a-z_]+\.[a-z0-9_]+(?<!s)$/';
 
+    /** How exception names read when they sound like a thing rather than like what happened. */
+    private const string THING_LIKE_NAME_PATTERN = '/^(Duplicate|Invalid|Malformed|Misshapen|Multiple|No(?=[A-Z])|Undeclared|Unflagged|Unknown|Unreadable|Unsupported|Unusable)|HasNo|Without/';
+
     #[Test]
     public function no_type_is_suffixed_with_its_kind(): void
     {
@@ -52,17 +54,29 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     #[Test]
-    public function every_exception_is_in_an_exception_folder(): void
+    public function every_exception_is_in_an_exceptions_folder(): void
     {
-        $misplaced = [];
+        $exceptions = self::exceptions();
+        self::assertNotSame([], $exceptions);
 
-        foreach (self::classes('src') as $class) {
-            if ($class->isSubclassOf(\Throwable::class) && !\str_ends_with($class->getNamespaceName(), '\\Exception')) {
-                $misplaced[] = $class->getName();
+        self::assertSame([], \array_values(\array_filter(
+            \array_map(static fn(\ReflectionClass $class): string => $class->getName(), $exceptions),
+            static fn(string $name): bool => \preg_match('/\\\\Exceptions\\\\[^\\\\]+$/', $name) !== 1,
+        )));
+    }
+
+    #[Test]
+    public function an_exception_name_reads_as_what_happened(): void
+    {
+        $thingLike = [];
+
+        foreach (self::exceptions() as $class) {
+            if (\preg_match(self::THING_LIKE_NAME_PATTERN, $class->getShortName()) === 1) {
+                $thingLike[] = $class->getName();
             }
         }
 
-        self::assertSame([], $misplaced);
+        self::assertSame([], $thingLike);
     }
 
     #[Test]
@@ -74,7 +88,7 @@ class NamingConventionsTest extends KernelTestCase
             if (
                 $class->implementsInterface(ProvidesApiProblem::class)
                 && !$class->isInterface()
-                && \preg_match('/^Ajajaj(\\\\[A-Za-z]+)?\\\\Api\\\\Exception$/', $class->getNamespaceName()) !== 1
+                && \preg_match('/^Ajajaj(\\\\[A-Za-z]+)?\\\\Api\\\\Exceptions$/', $class->getNamespaceName()) !== 1
             ) {
                 $misplaced[] = $class->getName();
             }
@@ -113,39 +127,36 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     #[Test]
-    public function a_problem_slug_is_its_exceptions_name(): void
+    public function a_problem_documentation_is_named_for_its_slug(): void
     {
-        $slugs = [];
-        $wrong = [];
+        $published = '';
+        $documentations = [];
 
         foreach (self::classes('src') as $class) {
-            if (
-                $class->isInterface()
-                || !$class->implementsInterface(ProvidesApiProblem::class)
-                || $class->getName() === MultipleProblems::class
-            ) {
+            if ($class->isInterface()) {
                 continue;
             }
 
-            $slug = \str_replace('_', '-', self::snakeCase($class->getShortName()));
-            $slugs[$class->getShortName()] = $slug;
+            if ($class->implementsInterface(ProvidesApiProblem::class)) {
+                $published .= (string) \file_get_contents((string) $class->getFileName());
+            }
 
-            if (!\str_contains((string) \file_get_contents((string) $class->getFileName()), "type: '" . $slug . "'")) {
-                $wrong[] = $class->getName() . ' should publish ' . $slug;
+            if ($class->implementsInterface(DocumentsProblemType::class)) {
+                $documentations[] = $class;
             }
         }
 
-        foreach (self::classes('src') as $class) {
-            if ($class->isInterface() || !$class->implementsInterface(DocumentsProblemType::class)) {
-                continue;
-            }
+        self::assertNotSame([], $documentations);
+        $wrong = [];
 
+        foreach ($documentations as $class) {
             $documentation = $class->newInstance();
             self::assertInstanceOf(DocumentsProblemType::class, $documentation);
-            $documented = \preg_replace('/Documentation$/', '', $class->getShortName(), count: $suffixes);
+            $slug = $documentation->typeSlug();
+            $named = \str_replace('_', '-', self::snakeCase($class->getShortName()));
 
-            if ($suffixes !== 1 || ($slugs[$documented] ?? null) !== $documentation->typeSlug()) {
-                $wrong[] = $class->getName() . ' documents ' . $documentation->typeSlug();
+            if ($named !== $slug . '-documentation' || !\str_contains($published, "type: '" . $slug . "'")) {
+                $wrong[] = $class->getName() . ' documents ' . $slug;
             }
         }
 
@@ -193,9 +204,21 @@ class NamingConventionsTest extends KernelTestCase
     #[Test]
     public function a_service_id_follows_from_its_class(): void
     {
+        $services = self::services('services.yaml');
+        $seams = [];
+
+        foreach ($services as $name => $definition) {
+            $target = \is_array($definition) ? ($definition['alias'] ?? null) : null;
+
+            if (\is_string($target) && \str_starts_with($name, 'Ajajaj\\') && \interface_exists($name)) {
+                $seams[$target] = self::reflect($name)->getShortName();
+            }
+        }
+
+        $checked = 0;
         $wrong = [];
 
-        foreach (self::services('services.yaml') as $id => $definition) {
+        foreach ($services as $id => $definition) {
             if (!\str_starts_with($id, 'ajajaj.')) {
                 continue;
             }
@@ -212,15 +235,17 @@ class NamingConventionsTest extends KernelTestCase
                 continue;
             }
 
-            $class = self::reflect($className);
+            ++$checked;
             $segment = \explode('\\', $className)[1];
             $module = $segment === 'Controller' ? 'api' : self::snakeCase($segment);
+            $names = isset($seams[$id]) ? [$seams[$id]] : self::namesOfNonSeam(self::reflect($className));
 
-            if ($parts['module'] !== $module || !\in_array($parts['thing'], self::thingsFor($class, $module), true)) {
+            if ($parts['module'] !== $module || !\in_array($parts['thing'], self::thingsFor($names, $module), true)) {
                 $wrong[] = $id . ' for ' . $className;
             }
         }
 
+        self::assertNotSame(0, $checked);
         self::assertSame([], $wrong);
     }
 
@@ -230,13 +255,16 @@ class NamingConventionsTest extends KernelTestCase
         $wrong = [];
 
         foreach (self::services('services_test.yaml') as $id => $definition) {
-            $alias = \is_array($definition) ? ($definition['alias'] ?? null) : null;
+            $target = \is_string($definition) ? \ltrim($definition, '@') : null;
+            $target ??= \is_array($definition) ? ($definition['alias'] ?? null) : null;
 
-            if (\str_starts_with($id, 'test.') && \is_string($alias) && $id !== 'test.' . $alias) {
-                $wrong[] = $id . ' aliases ' . $alias;
+            if (\str_starts_with($id, 'test.') && $id !== 'test.' . (\is_string($target) ? $target : '')) {
+                $wrong[] = $id . ' is not test.<the id it aliases>';
             }
 
-            if (\str_starts_with($id, 'ajajaj.') && \preg_match('/^ajajaj\.test\.[a-z0-9_]+$/', $id) !== 1) {
+            $isOwnService = \is_array($definition) && isset($definition['class']);
+
+            if ($isOwnService && \preg_match('/^ajajaj\.test\.[a-z0-9_]+$/', $id) !== 1) {
                 $wrong[] = $id . ' is not ajajaj.test.<thing>';
             }
         }
@@ -278,6 +306,8 @@ class NamingConventionsTest extends KernelTestCase
             }
         }
 
+        self::assertNotSame([], $definitions);
+        self::assertNotSame([], $usedByOurs);
         $undotted = [];
 
         foreach ($definitions as $id => $tags) {
@@ -475,25 +505,47 @@ class NamingConventionsTest extends KernelTestCase
         return \strtolower((string) \preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $name));
     }
 
+    /** @return list<\ReflectionClass<covariant object>> */
+    private static function exceptions(): array
+    {
+        return \array_values(\array_filter(
+            self::classes('src'),
+            static fn(\ReflectionClass $class): bool => $class->isSubclassOf(\Throwable::class),
+        ));
+    }
+
     /**
+     * What a service no one aliases by an interface of ours may be named after.
+     *
      * @param \ReflectionClass<object> $class
      *
      * @return list<string>
      */
-    private static function thingsFor(\ReflectionClass $class, string $module): array
+    private static function namesOfNonSeam(\ReflectionClass $class): array
     {
         $names = [$class->getShortName()];
 
         foreach ($class->getInterfaces() as $interface) {
             // A vendor interface names its role between an `I` prefix or an `Interface` suffix.
-            $names[] = (string) \preg_replace('/^I(?=[A-Z])|Interface$/', '', $interface->getShortName());
+            if (!\str_starts_with($interface->getName(), 'Ajajaj\\')) {
+                $names[] = (string) \preg_replace('/^I(?=[A-Z])|Interface$/', '', $interface->getShortName());
+            }
         }
 
+        return $names;
+    }
+
+    /**
+     * @param list<string> $names
+     *
+     * @return list<string>
+     */
+    private static function thingsFor(array $names, string $module): array
+    {
         $things = [];
 
         foreach ($names as $name) {
             $thing = self::snakeCase($name);
-            $things[] = $thing;
             $things[] = (string) \preg_replace('/^(' . $module . '|' . \rtrim($module, 's') . ')_/', '', $thing);
         }
 

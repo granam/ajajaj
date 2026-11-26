@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Authorization;
 
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
-use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionDeclaredTwice;
 use Ajajaj\Authorization\Permission\PermissionRegistryPass;
 use Ajajaj\Tests\Authorization\Fixture\PluginPermissions;
 use PHPUnit\Framework\Attributes\Test;
@@ -44,7 +44,7 @@ class CollisionFailsTheBuildTest extends TestCase
             'ajajaj.test.second' => SecondPluginPermissions::class,
         ]);
 
-        $this->expectException(DuplicatePermission::class);
+        $this->expectException(PermissionDeclaredTwice::class);
         $this->expectExceptionMessageMatches('/wishlist\.wishlist:read/');
 
         new PermissionRegistryPass()->process($container);

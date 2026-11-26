@@ -17,7 +17,7 @@ use Ajajaj\Catalogue\Entity\Product;
 interface TranslationResolver
 {
     /**
-     * @throws Exception\NoTranslation when neither the locale, its parent, nor the shop
+     * @throws Exceptions\ProductLacksTranslation when neither the locale, its parent, nor the shop
      *                                 default has one — a product with no name at all is
      *                                 a data error, not something to paper over.
      */

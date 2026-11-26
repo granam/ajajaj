@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization\Permission;
 
-use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
-use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionDeclaredTwice;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionNotDeclared;
 
 /**
  * Every permission this application knows, as the union of what its modules declared.
@@ -33,7 +33,7 @@ readonly class PermissionRegistry
     /**
      * @param iterable<DeclaresPermissions> $declarations
      *
-     * @throws DuplicatePermission when two modules claim one name
+     * @throws PermissionDeclaredTwice when two modules claim one name
      */
     public function __construct(iterable $declarations = [])
     {
@@ -54,7 +54,7 @@ readonly class PermissionRegistry
                 // answers the question that is actually being asked: did this name come from
                 // somewhere else?
                 if (isset($declaredBy[$name]) && $declaredBy[$name] !== $declaration) {
-                    throw new DuplicatePermission(
+                    throw new PermissionDeclaredTwice(
                         $name,
                         $declaration::class,
                         $declaredBy[$name]::class,
@@ -77,11 +77,11 @@ readonly class PermissionRegistry
     }
 
     /**
-     * @throws UndeclaredPermission
+     * @throws PermissionNotDeclared
      */
     public function named(string $name): Permission
     {
-        return $this->permissions[$name] ?? throw new UndeclaredPermission($name, $this->permissionNames());
+        return $this->permissions[$name] ?? throw new PermissionNotDeclared($name, $this->permissionNames());
     }
 
     /**

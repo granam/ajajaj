@@ -6,8 +6,8 @@ namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
-use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
-use Ajajaj\Catalogue\Api\Exception\UnknownQueryParameter;
+use Ajajaj\Catalogue\Api\Exceptions\ProductNotFound;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
 use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\RequestedLocale;
@@ -113,7 +113,7 @@ readonly class ProductProvider implements ProviderInterface
             // Spelled as the client wrote it, through the same rule the shape check uses, so
             // the name it sees refused is the one it sent — the accepted set beside it is
             // published in wire spellings.
-            throw new UnknownQueryParameter(
+            throw new QueryParameterUnknown(
                 $this->parameterShapes->spellingOf($parameter, $value),
                 $this->queryParameters->acceptedNames(OperationName::Product),
             );

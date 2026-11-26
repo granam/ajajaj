@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
-use Ajajaj\Catalogue\Exception\ProductWithoutVariant;
+use Ajajaj\Catalogue\Exceptions\ProductLacksVariant;
 use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -129,7 +129,7 @@ class Product
         $first = $this->variants->first();
 
         if ($first === false) {
-            throw new ProductWithoutVariant($this->code);
+            throw new ProductLacksVariant($this->code);
         }
 
         return $first;

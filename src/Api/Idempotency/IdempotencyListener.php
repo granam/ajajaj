@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Idempotency;
 
-use Ajajaj\Api\Exception\IdempotencyKeyReused;
-use Ajajaj\Api\Exception\RequestAlreadyInFlight;
-use Ajajaj\Api\Exception\UnusableIdempotencyKey;
+use Ajajaj\Api\Exceptions\IdempotencyKeyReused;
+use Ajajaj\Api\Exceptions\IdempotencyKeyUnusable;
+use Ajajaj\Api\Exceptions\RequestAlreadyInFlight;
 use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use Psr\Log\LoggerInterface;
@@ -299,7 +299,7 @@ readonly class IdempotencyListener
         // could spend a megabyte of the store per request. 255 is Stripe's cap, and printable
         // ASCII is what a key generated as a UUID or a ULID already is.
         if (\strlen($key) > self::MAXIMUM_KEY_LENGTH || \preg_match('/^[\x21-\x7e]+$/', $key) !== 1) {
-            throw new UnusableIdempotencyKey(self::HEADER, $key, self::MAXIMUM_KEY_LENGTH);
+            throw new IdempotencyKeyUnusable(self::HEADER, $key, self::MAXIMUM_KEY_LENGTH);
         }
 
         return $key;

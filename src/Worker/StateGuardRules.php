@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
-use Ajajaj\Worker\Exception\InvalidStateGuardRule;
+use Ajajaj\Worker\Exceptions\StateGuardRuleInvalid;
 use Symfony\Component\Config\Resource\ComposerResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -172,7 +172,7 @@ readonly class StateGuardRules
 
         // Either one winning would overrule, unseen, what someone said about this very class.
         if ($byClassRule !== null && $byAttribute !== null && $byClassRule !== $byAttribute) {
-            throw new InvalidStateGuardRule(\sprintf(
+            throw new StateGuardRuleInvalid(\sprintf(
                 'The rule ajajaj_state_guard.%s.classes "%s" contradicts the attribute on that class.',
                 \array_search($byClassRule, self::FLAG_SIDES, true),
                 $class->getName(),
@@ -193,7 +193,7 @@ readonly class StateGuardRules
         $notSafe = $class->getAttributes(NotSafeToKeepBetweenRequests::class) !== [];
 
         if ($safe && $notSafe) {
-            throw new InvalidStateGuardRule(\sprintf(
+            throw new StateGuardRuleInvalid(\sprintf(
                 '%s is marked both #[%s] and #[%s].',
                 $class->getName(),
                 SafeToKeepBetweenRequests::class,
@@ -227,7 +227,7 @@ readonly class StateGuardRules
         $byDirectory = $file === false ? null : $this->longestMatch($rules['directories'], $file);
 
         if ($byNamespace !== null && $byDirectory !== null && $byNamespace[1] !== $byDirectory[1]) {
-            throw new InvalidStateGuardRule(\sprintf(
+            throw new StateGuardRuleInvalid(\sprintf(
                 'ajajaj_state_guard: %s is %s by the namespace rule "%s" and %s by the directory rule '
                 . '"%s". Neither is more specific, so add a class rule for it.',
                 $class->getName(),
@@ -312,7 +312,7 @@ readonly class StateGuardRules
 
         foreach (\is_array($values) ? $values : [$values] as $value) {
             if (!\is_string($value)) {
-                throw new InvalidStateGuardRule(\sprintf(
+                throw new StateGuardRuleInvalid(\sprintf(
                     'ajajaj_state_guard.%s.%s takes strings, got %s.',
                     $side,
                     $kind,
@@ -358,7 +358,7 @@ readonly class StateGuardRules
                     };
 
                     if (($rules[$kind][$name] ?? $says) !== $says) {
-                        throw new InvalidStateGuardRule(\sprintf(
+                        throw new StateGuardRuleInvalid(\sprintf(
                             'ajajaj_state_guard.*.%s lists "%s" under both %s.',
                             $kind,
                             $entry,
@@ -498,7 +498,7 @@ readonly class StateGuardRules
 
     private static function refuse(string $rule, string $reason): never
     {
-        throw new InvalidStateGuardRule(\sprintf(
+        throw new StateGuardRuleInvalid(\sprintf(
             'The rule %s %s. A rule for code that only some environments have belongs under when@<env>.',
             $rule,
             $reason,

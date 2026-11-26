@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Catalogue\Entity;
 
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Exception\ProductWithoutVariant;
+use Ajajaj\Catalogue\Exceptions\ProductLacksVariant;
 use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +36,7 @@ class ProductTest extends TestCase
         $product = new Product('1560', new Money(47000, 'CZK'), FixedClock::instant());
         $product->getVariants()->clear();
 
-        $this->expectException(ProductWithoutVariant::class);
+        $this->expectException(ProductLacksVariant::class);
 
         $product->getDefaultVariant();
     }

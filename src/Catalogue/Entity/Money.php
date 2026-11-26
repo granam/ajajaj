@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
-use Ajajaj\Catalogue\Exception\InvalidCurrency;
+use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -35,7 +35,7 @@ readonly class Money
         // both are byte-based, and "Kč" is three bytes of two characters, so it passes a
         // naive length check and is unchanged by an ASCII upper-casing.
         if (\preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
-            throw new InvalidCurrency($currency);
+            throw new CurrencyInvalid($currency);
         }
     }
 

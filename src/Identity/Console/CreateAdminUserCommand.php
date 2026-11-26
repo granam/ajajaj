@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Identity\Console;
 
 use Ajajaj\Identity\AdminUserFactory;
-use Ajajaj\Identity\Exception\RoleNotFound;
+use Ajajaj\Identity\Exceptions\RoleNotFound;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;

@@ -11,7 +11,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * The rule it exists to apply in one place is the same one criteriaFrom() applies to query
  * parameters, and it is easy to get wrong per endpoint: **a single failure stays a single
- * problem**, while several become MultipleProblems. Wrapping one violation in an `errors`
+ * problem**, while several become RequestHasSeveralProblems. Wrapping one violation in an `errors`
  * array would make every client unwrap a one-element array forever, for what is by far the
  * common case.
  */

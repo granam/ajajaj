@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\Write;
 
 use Ajajaj\Api\MergePatch\MergePatchReader;
-use Ajajaj\Catalogue\Api\Exception\ProductNotFound;
+use Ajajaj\Catalogue\Api\Exceptions\ProductNotFound;
 use Ajajaj\Catalogue\Api\ProductPresenter;
 use Ajajaj\Catalogue\Api\ProductResource;
 use Ajajaj\Catalogue\Entity\Product;

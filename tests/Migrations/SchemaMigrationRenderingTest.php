@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Migrations;
 
-use Ajajaj\Migrations\Exception\SequencesNotSupported;
+use Ajajaj\Migrations\Exceptions\SequencesNotSupported;
 use Ajajaj\Migrations\PlatformSchema;
 use Ajajaj\Migrations\SchemaMigration;
 use Doctrine\DBAL\Platforms\AbstractPlatform;

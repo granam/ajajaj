@@ -51,7 +51,7 @@ readonly class SchemaMigrationHandler implements IExtensionHandler
         $returned = require $path;
 
         if (!$returned instanceof SchemaMigration) {
-            throw new Exception\MigrationIsNotSchemaMigration($path, $returned);
+            throw new Exceptions\MigrationIsNotSchemaMigration($path, $returned);
         }
 
         return $returned;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Worker;
 
-use Ajajaj\Worker\Exception\InvalidStateGuardRule;
-use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
-use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\Exceptions\ChildOfSafeClassNotFlagged;
+use Ajajaj\Worker\Exceptions\ServiceKeepsUnsafeState;
+use Ajajaj\Worker\Exceptions\StateGuardRuleInvalid;
 use Ajajaj\Worker\StateGuardRules;
 use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -68,7 +68,7 @@ class SafeFlagInheritanceTest extends TestCase
         $container = $this->containerWith($leaf);
         $container->register('ajajaj.test.middle', $middle)->setPublic(true);
 
-        $question = $this->refusalBy($container, UnflaggedChildOfSafeClass::class);
+        $question = $this->refusalBy($container, ChildOfSafeClassNotFlagged::class);
 
         self::assertSame(1, \substr_count($question, $middle . ' extends '));
         self::assertSame(1, \substr_count($question, $leaf . ' extends '));
@@ -105,7 +105,7 @@ class SafeFlagInheritanceTest extends TestCase
         $container = new ContainerBuilder();
         $container->register('ajajaj.test.unused', $child)->setShared(false);
 
-        $this->refusalBy($container, UnflaggedChildOfSafeClass::class);
+        $this->refusalBy($container, ChildOfSafeClassNotFlagged::class);
     }
 
     #[Test]
@@ -218,7 +218,7 @@ class SafeFlagInheritanceTest extends TestCase
     {
         $class = $this->declareClass('Shop', '{}', attributes: self::SAFE . "\n" . self::NOT_SAFE);
 
-        $refusal = $this->refusalBy($this->containerWith($class), InvalidStateGuardRule::class);
+        $refusal = $this->refusalBy($this->containerWith($class), StateGuardRuleInvalid::class);
 
         self::assertStringContainsString($class, $refusal);
     }
@@ -260,7 +260,7 @@ class SafeFlagInheritanceTest extends TestCase
 
         $question = $this->refusalBy(
             $this->containerWith($child, ['safe_to_keep_between_requests' => ['classes' => [$parent]]]),
-            UnflaggedChildOfSafeClass::class,
+            ChildOfSafeClassNotFlagged::class,
         );
 
         self::assertStringContainsString($child . ' extends ' . $parent, $question);
@@ -333,7 +333,7 @@ class SafeFlagInheritanceTest extends TestCase
 
         $refusal = $this->refusalBy(
             $this->containerWith($class, [$side => ['classes' => [$class]]]),
-            InvalidStateGuardRule::class,
+            StateGuardRuleInvalid::class,
         );
 
         self::assertStringContainsString($side . '.classes', $refusal);
@@ -357,7 +357,7 @@ class SafeFlagInheritanceTest extends TestCase
                 'safe_to_keep_between_requests' => ['classes' => [$class]],
                 'not_safe_to_keep_between_requests' => ['classes' => ['\\' . $class]],
             ]),
-            InvalidStateGuardRule::class,
+            StateGuardRuleInvalid::class,
         );
 
         self::assertStringContainsString('both safe_to_keep_between_requests and not_safe_to_keep_between_requests', $refusal);
@@ -373,7 +373,7 @@ class SafeFlagInheritanceTest extends TestCase
                 'safe_to_keep_between_requests' => ['namespaces' => [$this->temporaryNamespace()]],
                 'not_safe_to_keep_between_requests' => ['directories' => ['plugin']],
             ]),
-            InvalidStateGuardRule::class,
+            StateGuardRuleInvalid::class,
         );
 
         self::assertStringContainsString('add a class rule', $refusal);
@@ -401,7 +401,7 @@ class SafeFlagInheritanceTest extends TestCase
     ): void {
         $refusal = $this->refusalBy(
             $this->containerWith($this->declareClass('Shop', '{}'), [$side => [$kind => [$entry]]]),
-            InvalidStateGuardRule::class,
+            StateGuardRuleInvalid::class,
         );
 
         self::assertMatchesRegularExpression($reason, $refusal);
@@ -433,7 +433,7 @@ class SafeFlagInheritanceTest extends TestCase
 
         $question = $this->refusalBy(
             $this->containerWith($child, ['safe_to_keep_between_requests' => ['classes' => [ParameterBag::class]]]),
-            UnflaggedChildOfSafeClass::class,
+            ChildOfSafeClassNotFlagged::class,
         );
 
         self::assertStringContainsString($child . ' extends ' . ParameterBag::class, $question);
@@ -467,12 +467,12 @@ class SafeFlagInheritanceTest extends TestCase
      */
     private function stateRefusalOf(string $class, array $configuration = []): string
     {
-        return $this->refusalBy($this->containerWith($class, $configuration), StateKeptBetweenRequests::class);
+        return $this->refusalBy($this->containerWith($class, $configuration), ServiceKeepsUnsafeState::class);
     }
 
     private function questionAbout(string $class): string
     {
-        return $this->refusalBy($this->containerWith($class), UnflaggedChildOfSafeClass::class);
+        return $this->refusalBy($this->containerWith($class), ChildOfSafeClassNotFlagged::class);
     }
 
     /**

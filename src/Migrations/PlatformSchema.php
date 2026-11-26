@@ -73,13 +73,13 @@ readonly class PlatformSchema
     }
 
     /**
-     * @throws Exception\SequencesNotSupported when the platform has none — see the class
+     * @throws Exceptions\SequencesNotSupported when the platform has none — see the class
      *                                          docblock for why this cannot be left to DBAL
      */
     public function createSequence(string $name): Sequence
     {
         if (!$this->platform->supportsSequences()) {
-            throw new Exception\SequencesNotSupported($name, $this->platform);
+            throw new Exceptions\SequencesNotSupported($name, $this->platform);
         }
 
         return $this->schema->createSequence($name);
@@ -91,7 +91,7 @@ readonly class PlatformSchema
     }
 
     /**
-     * @throws Exception\SequencesNotSupported when the platform has none
+     * @throws Exceptions\SequencesNotSupported when the platform has none
      */
     public function dropSequence(string $name): void
     {
@@ -99,7 +99,7 @@ readonly class PlatformSchema
         // dropped sequences inside one `if supportsSequences()` — so a drop is omitted just as
         // quietly, and the migration is recorded as executed having left the object in place.
         if (!$this->platform->supportsSequences()) {
-            throw new Exception\SequencesNotSupported($name, $this->platform);
+            throw new Exceptions\SequencesNotSupported($name, $this->platform);
         }
 
         $this->schema->dropSequence($name);

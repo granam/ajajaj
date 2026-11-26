@@ -6,8 +6,8 @@ namespace Ajajaj\Tests\Authorization\Permission;
 
 use Ajajaj\Authorization\Permission\CrudPermissions;
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
-use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
-use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionDeclaredTwice;
+use Ajajaj\Authorization\Permission\Exceptions\PermissionNotDeclared;
 use Ajajaj\Authorization\Permission\Permission;
 use Ajajaj\Authorization\Permission\PermissionRegistry;
 use PHPUnit\Framework\Attributes\Test;
@@ -52,7 +52,7 @@ class PermissionRegistryTest extends TestCase
     #[Test]
     public function two_modules_declaring_one_name_is_refused(): void
     {
-        $this->expectException(DuplicatePermission::class);
+        $this->expectException(PermissionDeclaredTwice::class);
         // Both declaring classes are named, because the remedy is to rename one of them and
         // a message naming only the winner does not say which two are in conflict.
         $this->expectExceptionMessageMatches('/catalogue\.product:read/');
@@ -86,7 +86,7 @@ class PermissionRegistryTest extends TestCase
     {
         $registry = new PermissionRegistry([self::declaring(CrudPermissions::for('catalogue', 'product'))]);
 
-        $this->expectException(UndeclaredPermission::class);
+        $this->expectException(PermissionNotDeclared::class);
         $this->expectExceptionMessageMatches('/DeclaresPermissions/');
 
         $registry->named('catalogue.prodcut:write');

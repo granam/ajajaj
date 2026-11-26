@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api\Write;
 
-use Ajajaj\Api\Exception\InvalidRequestField;
-use Ajajaj\Api\Exception\MultipleProblems;
+use Ajajaj\Api\Exceptions\RequestFieldInvalid;
+use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Ajajaj\Api\MergePatch\MergePatchDocument;
 use Ajajaj\Api\MergePatch\PatchedValues;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
@@ -13,7 +13,7 @@ use Ajajaj\Api\Problem\ViolationProblems;
 use Ajajaj\Catalogue\Code\ProductFactory;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Exception\InvalidCurrency;
+use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -62,7 +62,7 @@ readonly class MergePatchProductWriter implements ProductWriter
         // the price alone, but a product cannot come into existence without one. Reported as
         // a missing field rather than defaulted, because no number here would be right.
         if (!$write->namesPrice()) {
-            $problems[] = new InvalidRequestField('/price', null, 'price is required when creating a product.');
+            $problems[] = new RequestFieldInvalid('/price', null, 'price is required when creating a product.');
         }
 
         $amount = $write->namesPrice() ? $values->unsignedInteger('price', $write->price()) : null;
@@ -140,7 +140,7 @@ readonly class MergePatchProductWriter implements ProductWriter
         // own operation if it is ever wanted. Refused rather than ignored: a client that
         // asked to rename must not get a 200 that renamed nothing.
         if ($write->namesCode()) {
-            $problems[] = new InvalidRequestField(
+            $problems[] = new RequestFieldInvalid(
                 '/code',
                 $write->code(),
                 'A product code cannot be changed; it is the identifier this product is addressed by.',
@@ -201,7 +201,7 @@ readonly class MergePatchProductWriter implements ProductWriter
 
         try {
             $variant->setPrice(new Money($amount, $currency));
-        } catch (InvalidCurrency $invalid) {
+        } catch (CurrencyInvalid $invalid) {
             // Money refuses a malformed code by throwing, which outside a write path is a
             // programming error and is left to fail loudly. Here the value came from a client,
             // so it is a 422 naming the field rather than a 500 naming us.
@@ -534,7 +534,7 @@ readonly class MergePatchProductWriter implements ProductWriter
                 // populated contradicts that — which is most confusing exactly where this error
                 // fires, when someone is looking at a typo'd field name wondering what reached
                 // the server.
-                $problems[] = new InvalidRequestField('/' . $member, $write->value($member), \sprintf(
+                $problems[] = new RequestFieldInvalid('/' . $member, $write->value($member), \sprintf(
                     'A product has no member "%s". Known members: %s.',
                     $member,
                     \implode(', ', self::WRITABLE_MEMBERS),
@@ -569,6 +569,6 @@ readonly class MergePatchProductWriter implements ProductWriter
     {
         // One failure stays one problem, the rule this API applies everywhere: wrapping the
         // common case would make every client unwrap a single-element array forever.
-        return \count($problems) === 1 ? $problems[0] : new MultipleProblems($problems);
+        return \count($problems) === 1 ? $problems[0] : new RequestHasSeveralProblems($problems);
     }
 }

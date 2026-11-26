@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use Ajajaj\Catalogue\Api\Exception\CurrencyNotPriced;
+use Ajajaj\Catalogue\Api\Exceptions\CurrencyNotPriced;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
-use Ajajaj\Pricing\Exception\PriceNotAvailable;
+use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
 use Ajajaj\Stock\Availability\AvailabilityResolver;
