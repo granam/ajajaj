@@ -48,8 +48,8 @@ readonly class ApiEntrypointController
         $response = new JsonResponse([
             'api' => 'ajajaj',
             'version' => $version->value,
-            'media_type' => $version->mediaType(),
-            'supported_versions' => \array_map(
+            'mediaType' => $version->mediaType(),
+            'supportedVersions' => \array_map(
                 static fn(ApiVersion $supported): string => $supported->mediaType(),
                 ApiVersion::cases(),
             ),

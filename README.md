@@ -103,8 +103,8 @@ Two routes exist so far:
 Both are also deployed: **<https://ajajaj.drdplus.info/>** — see [deploy/README.md](deploy/README.md).
 
 ```json
-{"api":"ajajaj","version":"1","media_type":"application/vnd.ajajaj.v1+json",
- "supported_versions":["application/vnd.ajajaj.v1+json"],"resources":{}}
+{"api":"ajajaj","version":"1","mediaType":"application/vnd.ajajaj.v1+json",
+ "supportedVersions":["application/vnd.ajajaj.v1+json"],"resources":{}}
 ```
 
 `/health` reports only what it can observe from inside the process. Backing services are

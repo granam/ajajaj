@@ -50,14 +50,14 @@ readonly class HealthController
             'environment' => $this->kernel->getEnvironment(),
             'php' => \PHP_VERSION,
             'symfony' => \Symfony\Component\HttpKernel\Kernel::VERSION,
-            'worker_mode' => \function_exists('frankenphp_handle_request'),
+            'workerMode' => \function_exists('frankenphp_handle_request'),
             'opcache' => [
-                'validate_timestamps' => (bool) \ini_get('opcache.validate_timestamps'),
-                'preloaded_scripts' => $this->countPreloadedScripts(),
+                'validateTimestamps' => (bool) \ini_get('opcache.validate_timestamps'),
+                'preloadedScripts' => $this->countPreloadedScripts(),
             ],
             'directories' => [
-                'build_dir' => $this->kernel->getBuildDir(),
-                'cache_dir' => $this->kernel->getCacheDir(),
+                'buildDir' => $this->kernel->getBuildDir(),
+                'cacheDir' => $this->kernel->getCacheDir(),
                 'split' => $this->kernel->getBuildDir() !== $this->kernel->getCacheDir(),
             ],
         ]);
