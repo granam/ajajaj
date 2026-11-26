@@ -126,7 +126,8 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
   is renamed: `SortFieldUnknown` publishes `unknown-sort-field`.
 - ✔ A class documenting a problem type is named for the slug it documents
   (`ProductNotFoundDocumentation` documents `product-not-found`), and an exception publishes that
-  slug. Not every problem type has such a class yet.
+  slug. Each problem exception writes exactly one slug, as a literal, and no two share one. Not
+  every problem type has such a documenting class yet.
 - In `metadata.expected`, a limit on a value uses the JSON Schema keyword (`minimum`, `maximum`,
   `maxLength`, `pattern`), a list of acceptable values is `allowed`, and anything else is named for
   what was expected (`permission`, `parameter`). A rule relating two parameters names the other
@@ -167,8 +168,9 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - Test methods are snake_case sentences with `#[Test]`.
 - A data provider is a plural noun for its cases (`unacceptableCodes`). ✔ It has no `provide`
   prefix.
-- A test double is named for what it does, then the interface (`RecordingPipelineHook`). One that
-  several tests of a folder share lives in that folder's `Fixture/`.
+- A test double is named for what it does, then the interface (`RecordingPipelineHook`). A shared
+  one lives in the `Fixture/` of the part it stands in for. One that stands in for nothing of
+  ours sits at the root of `tests/` (`FixedClock`).
 
 ## Files and Make targets
 

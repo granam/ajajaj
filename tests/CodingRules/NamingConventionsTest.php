@@ -146,7 +146,13 @@ class NamingConventionsTest extends KernelTestCase
                     $wrong[] = $class->getName() . ' should publish exactly one literal slug';
                 }
 
-                \array_push($published, ...$types[1]);
+                foreach ($types[1] as $type) {
+                    if (isset($published[$type])) {
+                        $wrong[] = $class->getName() . ' and ' . $published[$type] . ' both publish ' . $type;
+                    }
+
+                    $published[$type] = $class->getName();
+                }
             }
 
             if ($class->implementsInterface(DocumentsProblemType::class)) {
@@ -155,7 +161,6 @@ class NamingConventionsTest extends KernelTestCase
         }
 
         self::assertNotSame([], $documentations);
-        self::assertSame(\array_unique($published), $published, 'Two exceptions publish one slug.');
 
         foreach ($documentations as $class) {
             $documentation = $class->newInstance();
@@ -163,7 +168,7 @@ class NamingConventionsTest extends KernelTestCase
             $slug = $documentation->typeSlug();
             $named = \str_replace('_', '-', self::snakeCase($class->getShortName()));
 
-            if ($named !== $slug . '-documentation' || !\in_array($slug, $published, true)) {
+            if ($named !== $slug . '-documentation' || !isset($published[$slug])) {
                 $wrong[] = $class->getName() . ' documents ' . $slug;
             }
         }
@@ -267,7 +272,9 @@ class NamingConventionsTest extends KernelTestCase
             $target = \is_string($definition) ? \ltrim($definition, '@') : null;
             $target ??= \is_array($definition) ? ($definition['alias'] ?? null) : null;
 
-            if (\str_starts_with($id, 'test.')) {
+            $isPublicAlias = $target !== null && \is_array($definition) && ($definition['public'] ?? false) === true;
+
+            if ($isPublicAlias || \str_starts_with($id, 'test.')) {
                 if ($id !== 'test.' . (\is_string($target) ? $target : '')) {
                     $wrong[] = $id . ' is not test.<the id it aliases>';
                 }
@@ -276,7 +283,9 @@ class NamingConventionsTest extends KernelTestCase
             }
 
             // An abstract definition under its class name is a template, never a service.
-            if ($target !== null || (\is_array($definition) && ($definition['abstract'] ?? false) === true)) {
+            $isTemplate = \class_exists($id) && \is_array($definition) && ($definition['abstract'] ?? false) === true;
+
+            if ($target !== null || $isTemplate) {
                 continue;
             }
 
