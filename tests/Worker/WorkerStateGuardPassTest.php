@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Worker;
 
+use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
+use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
-use Ajajaj\Worker\StatefulResidentService;
-use Ajajaj\Worker\UnflaggedChildOfSafeClass;
 use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -57,7 +57,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_shared_service_holding_mutable_state(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/ajajaj\.test\.subject/');
         $this->expectExceptionMessageMatches('/memoised/');
 
@@ -86,7 +86,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_resettable_service_the_kernel_is_not_told_to_reset(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
 
         $this->process($this->containerWith(ResettableSubject::class));
@@ -107,7 +107,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_decorated_service_when_no_decorator_is_tagged_either(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
 
         $this->decoratedTwice(autoconfigured: false)->compile();
@@ -135,7 +135,7 @@ class WorkerStateGuardPassTest extends TestCase
         $container->setAlias('ajajaj.test.alias', 'ajajaj.test.subject');
         $this->decorate($container, 'ajajaj.test.decorator', 'ajajaj.test.alias')->setAutoconfigured(true);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
 
         $container->compile();
@@ -150,7 +150,7 @@ class WorkerStateGuardPassTest extends TestCase
         $container = $this->compilingAsTheFrameworkDoes(autoconfigured: true);
         $this->decorate($container, 'ajajaj.test.decorator', 'ajajaj.test.subject')->setShared(false);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
 
         $container->compile();
@@ -167,7 +167,7 @@ class WorkerStateGuardPassTest extends TestCase
             ->setClass(StatefulDecoratorSubject::class);
         $this->decorate($container, 'ajajaj.test.outer_decorator', 'ajajaj.test.subject');
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/StatefulDecoratorSubject/');
 
         $container->compile();
@@ -295,7 +295,7 @@ class WorkerStateGuardPassTest extends TestCase
             ->setPublic(true)
             ->setArguments([new TaggedIteratorArgument('ajajaj.test.thing')]);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -311,7 +311,7 @@ class WorkerStateGuardPassTest extends TestCase
                 'subject' => new Reference('ajajaj.test.subject'),
             ])]);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -325,7 +325,7 @@ class WorkerStateGuardPassTest extends TestCase
             ->setPublic(true)
             ->setDecoratedService('ajajaj.test.subject');
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -348,7 +348,7 @@ class WorkerStateGuardPassTest extends TestCase
                 'subject' => new ServiceClosureArgument(new Reference('ajajaj.test.subject')),
             ]]);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -362,7 +362,7 @@ class WorkerStateGuardPassTest extends TestCase
             ->setPublic(true)
             ->setFactory([new Reference('ajajaj.test.subject'), 'build']);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -376,7 +376,7 @@ class WorkerStateGuardPassTest extends TestCase
             ->setPublic(true)
             ->setConfigurator([new Reference('ajajaj.test.subject'), 'configure']);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -391,7 +391,7 @@ class WorkerStateGuardPassTest extends TestCase
     {
         $container = $this->containerWith(ChildOfStatefulSubject::class);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/inherited/');
         $this->expectExceptionMessageMatches('/ParentWithState/');
 
@@ -405,7 +405,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_private_state_a_service_inherits(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/privatelyInherited \(from .*ParentWithPrivateState\)/');
 
         $this->process($this->containerWith(ChildOfPrivatelyStatefulSubject::class));
@@ -414,7 +414,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_private_state_inherited_from_further_up(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/privatelyInherited \(from .*ParentWithPrivateState\)/');
 
         $this->process($this->containerWith(GrandchildOfPrivatelyStatefulSubject::class));
@@ -431,7 +431,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_static_property(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/static rememberedByClass/');
 
         $this->process($this->containerWith(StaticallyStatefulSubject::class));
@@ -443,7 +443,7 @@ class WorkerStateGuardPassTest extends TestCase
         $container = $this->containerWith(StaticallyStatefulSubject::class);
         $container->getDefinition('ajajaj.test.subject')->setShared(false);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -454,7 +454,7 @@ class WorkerStateGuardPassTest extends TestCase
         $container = $this->containerWith(StaticallyStatefulSubject::class);
         $container->getDefinition('ajajaj.test.subject')->setPublic(false);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -462,7 +462,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_private_static_property_a_class_inherits(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/static calls \(from .*ParentWithPrivateStaticState\)/');
 
         $this->process($this->containerWith(ChildOfStaticallyStatefulParent::class));
@@ -477,7 +477,7 @@ class WorkerStateGuardPassTest extends TestCase
         try {
             $this->process($container);
             self::fail('Expected the pass to refuse the static property.');
-        } catch (StatefulResidentService $refusal) {
+        } catch (StateKeptBetweenRequests $refusal) {
             self::assertStringContainsString('static perClass', $refusal->getMessage());
             self::assertStringNotContainsString('perInstance', $refusal->getMessage());
         }
@@ -501,7 +501,7 @@ class WorkerStateGuardPassTest extends TestCase
         $container = $this->containerResetting(ResettableStaticSubject::class);
         $container->getDefinition('ajajaj.test.subject')->setShared(false);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
 
         $this->process($container);
     }
@@ -536,7 +536,7 @@ class WorkerStateGuardPassTest extends TestCase
         try {
             $this->process($this->containerWith(PartlyMarkedSubject::class));
             self::fail('Expected the pass to refuse the unmarked property.');
-        } catch (StatefulResidentService $refusal) {
+        } catch (StateKeptBetweenRequests $refusal) {
             self::assertStringContainsString('leftUnmarked', $refusal->getMessage());
             self::assertStringNotContainsString('markedOne', $refusal->getMessage());
         }
@@ -551,7 +551,7 @@ class WorkerStateGuardPassTest extends TestCase
     {
         $class = $this->declareClass('Cart\\CartMemo', '{ public ?string $lastCustomer = null; }');
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/lastCustomer/');
 
         $this->process($this->containerWith($class));
@@ -582,7 +582,7 @@ class WorkerStateGuardPassTest extends TestCase
         try {
             $this->process($this->containerWith($class));
             self::fail('Expected the pass to refuse the shop property.');
-        } catch (StatefulResidentService $refusal) {
+        } catch (StateKeptBetweenRequests $refusal) {
             self::assertStringContainsString('lastCustomer', $refusal->getMessage());
             self::assertStringNotContainsString('resolved', $refusal->getMessage());
         }
@@ -591,7 +591,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_names_every_way_out_when_it_refuses(): void
     {
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/readonly.*ResetInterface.*SafeToKeepBetweenRequests.*ajajaj_state_guard/s');
 
         $this->process($this->containerWith(StatefulSubject::class));
@@ -623,7 +623,7 @@ class WorkerStateGuardPassTest extends TestCase
             try {
                 $this->process($container);
                 self::fail('Expected the pass to refuse the stateful service.');
-            } catch (StatefulResidentService $refusal) {
+            } catch (StateKeptBetweenRequests $refusal) {
                 self::assertStringContainsString('ajajaj.test.subject', $refusal->getMessage());
                 self::assertStringNotContainsString('ajajaj.test.orphan', $refusal->getMessage());
             }
@@ -672,7 +672,7 @@ class WorkerStateGuardPassTest extends TestCase
         try {
             $this->process($container);
             self::fail('Expected the pass to refuse both services.');
-        } catch (StatefulResidentService $refusal) {
+        } catch (StateKeptBetweenRequests $refusal) {
             self::assertStringContainsString('ajajaj.test.subject', $refusal->getMessage());
             self::assertStringContainsString('ajajaj.test.other', $refusal->getMessage());
         }

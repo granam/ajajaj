@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Worker;
 
 use Ajajaj\Worker\AjajajStateGuardBundle;
-use Ajajaj\Worker\StatefulResidentService;
-use Ajajaj\Worker\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
+use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Test;
@@ -196,7 +196,7 @@ class StateGuardConfigurationTest extends TestCase
         $container = $this->containerWithTheBundle();
         $container->register('ajajaj.test.shop', $class)->setPublic(true);
 
-        $this->expectException(StatefulResidentService::class);
+        $this->expectException(StateKeptBetweenRequests::class);
         $this->expectExceptionMessageMatches('/lastCustomer/');
 
         $container->compile();
@@ -269,7 +269,7 @@ class StateGuardConfigurationTest extends TestCase
         try {
             $container->compile();
             self::fail('Expected the included vendor class to be refused.');
-        } catch (StatefulResidentService $refusal) {
+        } catch (StateKeptBetweenRequests $refusal) {
             self::assertStringContainsString('parameters', $refusal->getMessage());
             self::assertStringNotContainsString('resolved', $refusal->getMessage());
         }

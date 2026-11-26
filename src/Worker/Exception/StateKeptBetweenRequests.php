@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Worker;
+namespace Ajajaj\Worker\Exception;
 
 /**
  * Thrown while the container compiles, so a stateful service fails the build.
  */
-class StatefulResidentService extends \LogicException {}
+class StateKeptBetweenRequests extends \LogicException {}

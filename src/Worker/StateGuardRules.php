@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
+use Ajajaj\Worker\Exception\InvalidStateGuardRule;
 use Symfony\Component\Config\Resource\ComposerResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;

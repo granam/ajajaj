@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Worker;
 
-use Ajajaj\Worker\InvalidStateGuardRule;
-use Ajajaj\Worker\StatefulResidentService;
+use Ajajaj\Worker\Exception\InvalidStateGuardRule;
+use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
+use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
 use Ajajaj\Worker\StateGuardRules;
-use Ajajaj\Worker\UnflaggedChildOfSafeClass;
 use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -467,7 +467,7 @@ class SafeFlagInheritanceTest extends TestCase
      */
     private function stateRefusalOf(string $class, array $configuration = []): string
     {
-        return $this->refusalBy($this->containerWith($class, $configuration), StatefulResidentService::class);
+        return $this->refusalBy($this->containerWith($class, $configuration), StateKeptBetweenRequests::class);
     }
 
     private function questionAbout(string $class): string

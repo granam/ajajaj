@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Worker;
+namespace Ajajaj\Worker\Exception;
 
 /**
  * A rule under `ajajaj_state_guard` that contradicts another or names nothing. It stops the

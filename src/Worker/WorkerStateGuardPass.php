@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Worker;
 
+use Ajajaj\Worker\Exception\StateKeptBetweenRequests;
+use Ajajaj\Worker\Exception\UnflaggedChildOfSafeClass;
 use Symfony\Component\DependencyInjection\Argument\ArgumentInterface;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -91,7 +93,7 @@ class WorkerStateGuardPass implements CompilerPassInterface
             return;
         }
 
-        throw new StatefulResidentService(\sprintf(
+        throw new StateKeptBetweenRequests(\sprintf(
             "%d class(es) keep mutable state that would outlive their request under worker "
             . "mode:\n\n%s\n\nMake the class readonly, or implement %s on a shared service tagged "
             . 'kernel.reset, as autoconfigure tags it; neither helps a static property of a class '
