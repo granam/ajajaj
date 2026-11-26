@@ -7,7 +7,7 @@ namespace Ajajaj\Tests\Worker;
 use Ajajaj\Worker\InvalidStateGuardRule;
 use Ajajaj\Worker\StatefulResidentService;
 use Ajajaj\Worker\StateGuardRules;
-use Ajajaj\Worker\StatelessResidentServicesPass;
+use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -100,7 +100,7 @@ class StateGuardRulesTest extends TestCase
         $this->expectException(StatefulResidentService::class);
         $this->expectExceptionMessageMatches('/CartHistory/');
 
-        (new StatelessResidentServicesPass())->process($container);
+        (new WorkerStateGuardPass())->process($container);
     }
 
     #[Test]
@@ -153,7 +153,7 @@ class StateGuardRulesTest extends TestCase
         $container->register('ajajaj.test.sibling', $sibling)->setPublic(true);
 
         try {
-            (new StatelessResidentServicesPass())->process($container);
+            (new WorkerStateGuardPass())->process($container);
             self::fail('Expected the sibling to be refused.');
         } catch (StatefulResidentService $refusal) {
             self::assertStringContainsString('ajajaj.test.sibling', $refusal->getMessage());
@@ -339,7 +339,7 @@ class StateGuardRulesTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new StatelessResidentServicesPass())->process($container);
+        (new WorkerStateGuardPass())->process($container);
     }
 
     /**

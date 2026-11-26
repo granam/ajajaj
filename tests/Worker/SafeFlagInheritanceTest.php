@@ -7,8 +7,8 @@ namespace Ajajaj\Tests\Worker;
 use Ajajaj\Worker\InvalidStateGuardRule;
 use Ajajaj\Worker\StatefulResidentService;
 use Ajajaj\Worker\StateGuardRules;
-use Ajajaj\Worker\StatelessResidentServicesPass;
 use Ajajaj\Worker\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -457,7 +457,7 @@ class SafeFlagInheritanceTest extends TestCase
      */
     private function assertAccepted(string $class, array $configuration = []): void
     {
-        (new StatelessResidentServicesPass())->process($this->containerWith($class, $configuration));
+        (new WorkerStateGuardPass())->process($this->containerWith($class, $configuration));
 
         $this->addToAssertionCount(1);
     }
@@ -481,7 +481,7 @@ class SafeFlagInheritanceTest extends TestCase
     private function refusalBy(ContainerBuilder $container, string $expected): string
     {
         try {
-            (new StatelessResidentServicesPass())->process($container);
+            (new WorkerStateGuardPass())->process($container);
         } catch (\Throwable $refusal) {
             self::assertSame($expected, $refusal::class, $refusal->getMessage());
 

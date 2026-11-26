@@ -47,7 +47,7 @@ class AjajajStateGuardBundle extends AbstractBundle
         // Below 0, so that a bundle listed after this one has added its references, which
         // decide what is reachable. Above -32, where the test container references every
         // private service and so makes each entity and DTO reachable.
-        $container->addCompilerPass(new StatelessResidentServicesPass(), PassConfig::TYPE_BEFORE_REMOVING, -16);
+        $container->addCompilerPass(new WorkerStateGuardPass(), PassConfig::TYPE_BEFORE_REMOVING, -16);
     }
 
     /**

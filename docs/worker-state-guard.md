@@ -1,7 +1,7 @@
 # The worker-state guard
 
 Production runs FrankenPHP in worker mode, so state left on a resident service or in a static
-property is read by the next request, another customer's. `StatelessResidentServicesPass` fails
+property is read by the next request, another customer's. `WorkerStateGuardPass` fails
 the container build over such state. Why it exists is in
 [worker-mode.md](implementation/worker-mode.md). This page is how to decide what it looks at and
 what it takes as safe.

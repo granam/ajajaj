@@ -37,7 +37,7 @@ use Symfony\Component\Filesystem\Filesystem;
  * on deploy. That gap is why `make ci` keeps warming a real prod cache as well; this does
  * not replace it.
  *
- * Compiling is what is being tested: `StatelessResidentServicesPass` and the ordering passes
+ * Compiling is what is being tested: `WorkerStateGuardPass` and the ordering passes
  * all throw while the container is built, so a real failure arrives as an exception from
  * `boot()` rather than as a false assertion. What is asserted afterwards only rules out the
  * degenerate pass — a `boot()` that threw nothing because it produced nothing.

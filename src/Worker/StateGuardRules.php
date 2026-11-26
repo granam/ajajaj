@@ -9,7 +9,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
 /**
- * What {@see StatelessResidentServicesPass} looks at, by default anything under `Ajajaj\` or in
+ * What {@see WorkerStateGuardPass} looks at, by default anything under `Ajajaj\` or in
  * a file outside `vendor/`, and which classes are flagged, by attribute or `ajajaj_state_guard`.
  * The more specific rule wins; docs/worker-state-guard.md has the order.
  */

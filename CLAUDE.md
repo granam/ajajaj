@@ -497,7 +497,7 @@ Full text: [tests.md](docs/implementation/tests.md)
 
 ### The rule is enforced at compile time, not left to reviewers
 
-`StatelessResidentServicesPass` fails the build over a mutable instance property of a reachable
+`WorkerStateGuardPass` fails the build over a mutable instance property of a reachable
 shared service, and a mutable **static** property of any concrete class the container registers, a
 parent's `private` ones included. `readonly` passes (prefer it), and so does a reachable shared
 service implementing `ResetInterface`. `#[SafeToKeepBetweenRequests]` exempts one property or, on

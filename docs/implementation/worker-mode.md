@@ -35,7 +35,7 @@ request, or the build.
 
 ### The rule is enforced at compile time, not left to reviewers
 
-`StatelessResidentServicesPass` refuses mutable state that could outlive its request: an instance
+`WorkerStateGuardPass` refuses mutable state that could outlive its request: an instance
 property of a **shared** service, unless the service is `readonly` or implements `ResetInterface`,
 and a **static** property of any concrete class the container registers. A parent's properties
 count, `private` ones included. `#[SafeToKeepBetweenRequests]` exempts one property or, on a

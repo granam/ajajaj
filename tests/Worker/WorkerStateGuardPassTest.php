@@ -6,8 +6,8 @@ namespace Ajajaj\Tests\Worker;
 
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
 use Ajajaj\Worker\StatefulResidentService;
-use Ajajaj\Worker\StatelessResidentServicesPass;
 use Ajajaj\Worker\UnflaggedChildOfSafeClass;
+use Ajajaj\Worker\WorkerStateGuardPass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
@@ -24,7 +24,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * application container proves only that today's services pass; these prove the rule still
  * refuses what it is meant to refuse.
  */
-class StatelessResidentServicesPassTest extends TestCase
+class WorkerStateGuardPassTest extends TestCase
 {
     use DeclaresTemporaryClasses;
 
@@ -38,7 +38,7 @@ class StatelessResidentServicesPassTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new StatelessResidentServicesPass())->process($container);
+        (new WorkerStateGuardPass())->process($container);
     }
 
     #[Test]
