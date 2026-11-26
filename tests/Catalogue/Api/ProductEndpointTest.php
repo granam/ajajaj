@@ -252,7 +252,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -280,7 +280,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
 
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
         self::assertSame(
-            '/errors/misshaped-query-parameter',
+            '/errors/misshapen-query-parameter',
             ResponseBody::json($this->client->getResponse())['type'],
         );
     }

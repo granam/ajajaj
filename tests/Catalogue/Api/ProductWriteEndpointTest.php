@@ -768,7 +768,7 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
         self::assertSame('Content-Type', self::given($body, 'header'));
         self::assertSame(
             [self::MERGE_PATCH],
-            self::expectedSupported($body),
+            self::expectedMediaTypes($body),
         );
     }
 
@@ -851,16 +851,16 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
      *
      * @return list<mixed>
      */
-    private static function expectedSupported(array $body): array
+    private static function expectedMediaTypes(array $body): array
     {
         self::assertArrayHasKey('metadata', $body);
         self::assertIsArray($body['metadata']);
         self::assertArrayHasKey('expected', $body['metadata']);
         self::assertIsArray($body['metadata']['expected']);
-        self::assertArrayHasKey('supported', $body['metadata']['expected']);
-        self::assertIsList($body['metadata']['expected']['supported']);
+        self::assertArrayHasKey('allowed', $body['metadata']['expected']);
+        self::assertIsList($body['metadata']['expected']['allowed']);
 
-        return $body['metadata']['expected']['supported'];
+        return $body['metadata']['expected']['allowed'];
     }
 
     /**

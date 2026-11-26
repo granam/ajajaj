@@ -131,7 +131,7 @@ readonly class TranslatingProductPresenter implements ProductPresenter
 
     public function present(Product $product, string $locale, string $currency): ProductResource
     {
-        // Straight through present(), never a second assembly: one product costs a
+        // Straight through presentMany(), never a second assembly: one product costs a
         // generator drained over one element, and that is the whole price of the detail
         // and list endpoints being unable to describe a product differently.
         return $this->presentMany([$product], $locale, $currency)[0];

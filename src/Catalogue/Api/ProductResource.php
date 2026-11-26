@@ -55,7 +55,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     client pages would shift every later page, silently repeating one product
                     and hiding another.
 
-                    **Counting is opt-in** via `count`. The default `none` returns no total,
+                    **Counting is opt-in** via `countMode`. The default `none` returns no total,
                     because counting a filtered catalogue costs a scan that most callers
                     never read. `exact` returns `total`.
 

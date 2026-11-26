@@ -357,7 +357,7 @@ query only runs if the client actually selects the field.
 
 ### Verdict
 
-`?count=none|estimate|exact`, **defaulting to `none`**. Never return a total the client did not ask
+`?countMode=none|estimate|exact`, **defaulting to `none`**. Never return a total the client did not ask
 for. For `estimate`, prefer PostgreSQL `EXPLAIN (FORMAT JSON)` row estimates or a `LIMIT n+1` probe
 ("1000+ results") over Shopware's row-fetch hack.
 

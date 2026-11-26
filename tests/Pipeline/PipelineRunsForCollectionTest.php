@@ -86,6 +86,30 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
         self::assertSame(['1002'], \array_column($page['products'], 'code'));
     }
 
+    /** No query parameter is called `filter`, so the field is not reported as one that was `given`. */
+    #[Test]
+    public function an_unknown_filter_field_is_named_without_blaming_a_parameter(): void
+    {
+        $client = self::createClient();
+        $this->seedCatalogue('1001');
+
+        RecordingPipelineHook::$onBuild = static function (PipelineContext $context): void {
+            $context->criteria->filterBy('brand', 'acme');
+        };
+
+        $client->request('GET', '/products');
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($client->getResponse());
+
+        self::assertSame('/errors/unknown-filter-field', $problem['type']);
+        self::assertSame(
+            ['expected' => ['allowed' => ['code']], 'filter' => ['field' => 'brand']],
+            $problem['metadata'],
+        );
+    }
+
     /**
      * The detail endpoint does not run the pipeline: a single product by code has no
      * criteria to resolve and no page to build. Asserted rather than left implicit, so that

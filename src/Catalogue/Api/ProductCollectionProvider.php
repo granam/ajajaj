@@ -290,7 +290,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
                 'countMode',
                 $requestedCount,
                 ['allowed' => $allowedCounts],
-                \sprintf('count must be one of: %s.', \implode(', ', $allowedCounts)),
+                \sprintf('countMode must be one of: %s.', \implode(', ', $allowedCounts)),
             );
         }
 

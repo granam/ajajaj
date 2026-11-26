@@ -140,7 +140,7 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
         // with the bracketed one as the remedy.
         $problem = $this->jsonFor('/products?warehouse=brno');
 
-        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
         self::assertSame('warehouse', self::givenParameter($problem));
 
         $metadata = $problem['metadata'];

@@ -50,7 +50,7 @@ Without these there is nothing, or what exists cannot be built on.
 | # | Thing | Note |
 |---|---|---|
 | 1 | ✅ **Persistence** — Doctrine, migrations, test infrastructure | Nothing can be built without it |
-| 2 | ✅ **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?count=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below. **Auth is the one part still outstanding** |
+| 2 | ✅ **API conventions** — pagination, filtering, error shape, auth | Every endpoint inherits these; retrofitting them breaks published contracts. Shape settled by [core-code-study.md](core-code-study.md) — keyset-first with a tiebreaker, `?countMode=none\|estimate\|exact` defaulting to `none`, typed Criteria object, unknown filters rejected loudly. Plus the operational conventions below. **Auth is the one part still outstanding** |
 | 3 | ✅ **Product + variant entities** — price and stock on the *variant* | The atom. See below on why the variant is here and not in P1 |
 | 4 | ✅ **Product read API** — list and detail | The minimum that makes the shop *knowable* |
 | 5 | **Product write API / import** | A product nobody can create is not a product. **Bulk mutation is part of this, not a later addition** — see below |

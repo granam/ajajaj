@@ -25,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * `given.value` — an array has no scalar form — and `InvalidQueryParameter` publishes that
  * member on every instance, deliberately, so that it means one thing everywhere.
  */
-class MisshapedQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
+class MisshapenQueryParameter extends BadRequestHttpException implements ProvidesApiProblem
 {
     /**
      * @param string       $given    the name as sent, with `[]` when a list arrived — so a
@@ -55,8 +55,8 @@ class MisshapedQueryParameter extends BadRequestHttpException implements Provide
     public function apiProblem(): ApiProblem
     {
         return new ApiProblem(
-            type: 'misshaped-query-parameter',
-            title: 'Misshaped query parameter',
+            type: 'misshapen-query-parameter',
+            title: 'Misshapen query parameter',
             status: 400,
             // No `given.value`: half the cases carry an array, and there is no scalar that
             // faithfully stands for one. Omitted in both directions rather than published for

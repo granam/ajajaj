@@ -17,7 +17,7 @@ interface ProductPresenter
 
     /**
      * The detail endpoint's shape, so it need not unwrap a one-element list at the call
-     * site. An implementation must answer it by the same code path as present(), or the
+     * site. An implementation must answer it by the same code path as presentMany(), or the
      * drift this interface exists to prevent comes back through the second method.
      *
      * Mirrors resolve()/resolveMany() on PriceResolver and AvailabilityResolver: the

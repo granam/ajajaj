@@ -688,10 +688,10 @@ services:
     Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation:
         alias: ajajaj.authorization.permission_denied_documentation
 
-    ajajaj.catalogue.misshaped_query_parameter_documentation:
-        class: Ajajaj\Catalogue\Api\Problem\MisshapedQueryParameterDocumentation
-    Ajajaj\Catalogue\Api\Problem\MisshapedQueryParameterDocumentation:
-        alias: ajajaj.catalogue.misshaped_query_parameter_documentation
+    ajajaj.catalogue.misshapen_query_parameter_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\MisshapenQueryParameterDocumentation
+    Ajajaj\Catalogue\Api\Problem\MisshapenQueryParameterDocumentation:
+        alias: ajajaj.catalogue.misshapen_query_parameter_documentation
 
     ajajaj.catalogue.product_not_found_documentation:
         class: Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation

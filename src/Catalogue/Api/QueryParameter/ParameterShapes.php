@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\OperationName;
-use Ajajaj\Catalogue\Api\Exception\MisshapedQueryParameter;
+use Ajajaj\Catalogue\Api\Exception\MisshapenQueryParameter;
 
 /**
  * Refuses a parameter whose value arrived in the wrong shape, before that value is read.
@@ -39,7 +39,7 @@ interface ParameterShapes
      *
      * @param array<array-key, mixed> $query as `$request->query->all()` returns it, uncoerced
      *
-     * @return list<MisshapedQueryParameter>
+     * @return list<MisshapenQueryParameter>
      */
     public function refuseMisshapenValues(array $query, OperationName $operation): array;
 

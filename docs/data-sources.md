@@ -125,7 +125,7 @@ interface ProductSource
 
 - **`Criteria`** — the typed object from the Build stage. Filters, sorting, pagination, requested
   aggregations. It names **fields, not columns**, and contains no SQL, DQL or OpenSearch DSL.
-- **`ResultSet`** — identifiers, a total (subject to `?count=`), and facet counts. **Not entities.**
+- **`ResultSet`** — identifiers, a total (subject to `?countMode=`), and facet counts. **Not entities.**
 
 Implementations: `DoctrineProductSource`, `OpenSearchProductSource`, later a `CachedProductSource`
 decorating either, or a `PimProductSource` for a catalogue we do not own.

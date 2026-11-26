@@ -31,7 +31,11 @@ class UnknownFilterField extends BadRequestHttpException implements ProvidesApiP
             type: 'unknown-filter-field',
             title: 'Unknown filter field',
             status: 400,
-            metadata: ProblemMetadata::forParameter('filter', $this->field, ['allowed' => $this->allowed]),
+            // No query parameter is called `filter`, so nothing is reported as `given`.
+            metadata: new ProblemMetadata(
+                expected: ['allowed' => $this->allowed],
+                extra: ['filter' => ['field' => $this->field]],
+            ),
         );
     }
 }

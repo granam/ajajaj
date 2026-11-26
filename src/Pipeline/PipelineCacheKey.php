@@ -74,7 +74,7 @@ readonly class PipelineCacheKey
         $parts = [
             self::join(['limit', (string) $criteria->limit()]),
             self::join(['after', $criteria->after() ?? '']),
-            self::join(['count', $criteria->countMode()->value]),
+            self::join(['countMode', $criteria->countMode()->value]),
         ];
 
         foreach ($filters as $field => $value) {

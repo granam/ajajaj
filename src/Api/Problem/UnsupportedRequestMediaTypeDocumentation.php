@@ -25,7 +25,7 @@ readonly class UnsupportedRequestMediaTypeDocumentation implements DocumentsProb
     public function description(): string
     {
         return 'The request body arrived under a Content-Type this operation does not accept. '
-            . '`expected.supported` lists the ones it does, so a client can correct itself '
+            . '`expected.allowed` lists the ones it does, so a client can correct itself '
             . 'without reading the documentation. This matters most on PATCH, where the media '
             . 'type is the contract: `application/merge-patch+json` is what says an omitted '
             . 'member is preserved rather than cleared, and accepting a patch sent as plain '

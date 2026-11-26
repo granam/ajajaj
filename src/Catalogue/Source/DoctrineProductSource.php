@@ -133,7 +133,7 @@ readonly class DoctrineProductSource implements ProductSource
      *
      * **An EXISTS subquery per filter, never a join**, and the choice is load-bearing three
      * times over. A join multiplies a product by its matching variants, so a two-variant
-     * product in range appears twice in the page and twice in `count=exact` — the cheap
+     * product in range appears twice in the page and twice in `countMode=exact` — the cheap
      * mistake this issue's sibling warned about. `EXISTS` asks a yes/no question about the
      * set instead, so a product appears once however many variants match.
      *

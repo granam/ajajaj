@@ -7,17 +7,17 @@ namespace Ajajaj\Catalogue\Api\Problem;
 use Ajajaj\Api\Problem\DocumentsProblemType;
 
 /**
- * What a `misshaped-query-parameter` body carries beyond the standard members.
+ * What a `misshapen-query-parameter` body carries beyond the standard members.
  *
  * `expected.parameter` is its own: the accepted spelling of the same parameter, which is the
  * whole remedy and is not derivable from `expected.allowed` without knowing the convention.
  * Declared so a client reading the documentation can find the error before receiving it.
  */
-readonly class MisshapedQueryParameterDocumentation implements DocumentsProblemType
+readonly class MisshapenQueryParameterDocumentation implements DocumentsProblemType
 {
     public function typeSlug(): string
     {
-        return 'misshaped-query-parameter';
+        return 'misshapen-query-parameter';
     }
 
     public function metadataProperties(): array

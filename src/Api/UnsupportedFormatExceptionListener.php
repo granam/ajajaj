@@ -31,7 +31,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
  * The supported types are recovered from the exception's message because that is the only place
  * the framework puts them. That is ordinarily the thing this API tells clients never to do —
  * and it is why it happens exactly once, here, so that no *client* ever has to: the parsed
- * result is republished as `expected.supported`, a member they can read. If the message ever
+ * result is republished as `expected.allowed`, a member they can read. If the message ever
  * stops matching, the list is simply absent and the type, status and `given` still stand.
  */
 readonly class UnsupportedFormatExceptionListener

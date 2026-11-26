@@ -97,6 +97,7 @@ class ProblemTypeTest extends WorkerModeWebTestCase
         self::assertSame('countMode', $problem['metadata']['given']['parameter']);
         self::assertSame('maybe', $problem['metadata']['given']['value']);
         self::assertSame(['none', 'estimate', 'exact'], $problem['metadata']['expected']['allowed']);
+        self::assertSame('countMode must be one of: none, estimate, exact.', $problem['detail']);
     }
 
     /**

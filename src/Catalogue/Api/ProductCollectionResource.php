@@ -28,7 +28,7 @@ readonly class ProductCollectionResource
          * than an empty string: a client checks one thing.
          */
         public ?string $next = null,
-        /** Present only when `count` asked for it. */
+        /** Present only when `countMode` asked for it. */
         public ?int $total = null,
         /**
          * Whether `total` is a precise figure or a lower bound, absent whenever `total` is.

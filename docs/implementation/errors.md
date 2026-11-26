@@ -55,7 +55,7 @@ of the three: correct, but it spells out a relationship the structure could expr
 
 **`errors` carries several distinct failures, and nothing else.** RFC 9457 defines it as
 *"an array that describes the details of each validation error"*, so it appears only when a
-request genuinely failed in more than one place — `?limit=5000&count=maybe` reports both.
+request genuinely failed in more than one place — `?limit=5000&countMode=maybe` reports both.
 Each member is a **whole problem**: its own `type`, `title`, `status`, `detail` and
 `metadata`, read exactly as a single-error body is read, with no reduced variant to learn.
 

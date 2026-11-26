@@ -351,7 +351,7 @@ class ProjectionTest extends KernelTestCase
     /**
      * A product matches once however many of its variants do. A join would return it per
      * matching variant, so a two-variant product would appear twice in the page and twice in
-     * `count=exact` — the reason the predicate is EXISTS.
+     * `countMode=exact` — the reason the predicate is EXISTS.
      */
     #[Test]
     public function a_product_with_several_matching_variants_appears_once(): void

@@ -53,10 +53,10 @@ class UnsupportedApiFormat extends NotAcceptableHttpException implements Provide
             metadata: ProblemMetadata::forHeader(
                 'Accept',
                 $this->requestedMediaTypes,
-                // Omitted rather than published empty when unknown: `expected.supported` says
+                // Omitted rather than published empty when unknown: `expected.allowed` says
                 // "these would have been accepted", and an empty list says the API accepts
                 // nothing, which is a different and false claim.
-                $this->supportedMediaTypes === [] ? [] : ['supported' => $this->supportedMediaTypes],
+                $this->supportedMediaTypes === [] ? [] : ['allowed' => $this->supportedMediaTypes],
             ),
         );
     }

@@ -16,5 +16,5 @@ namespace Ajajaj\Api\Idempotency;
  */
 class AcceptsIdempotencyKey
 {
-    public const string KEY = 'ajajaj_accepts_idempotency_key';
+    public const string KEY = '_ajajaj_accepts_idempotency_key';
 }

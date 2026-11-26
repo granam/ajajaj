@@ -1551,7 +1551,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1586,7 +1586,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         $problem = ResponseBody::json($this->client->getResponse());
 
-        self::assertSame('/errors/misshaped-query-parameter', $problem['type']);
+        self::assertSame('/errors/misshapen-query-parameter', $problem['type']);
 
         $metadata = $problem['metadata'];
         self::assertIsArray($metadata);
@@ -1625,7 +1625,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/misshaped-query-parameter', $problem['type'], $wrong);
+            self::assertSame('/errors/misshapen-query-parameter', $problem['type'], $wrong);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1687,7 +1687,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
         foreach ($errors as $error) {
             self::assertIsArray($error);
-            self::assertSame('/errors/misshaped-query-parameter', $error['type']);
+            self::assertSame('/errors/misshapen-query-parameter', $error['type']);
 
             $metadata = $error['metadata'];
             self::assertIsArray($metadata);
@@ -1725,7 +1725,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             $types[] = $error['type'];
         }
 
-        self::assertContains('/errors/misshaped-query-parameter', $types);
+        self::assertContains('/errors/misshapen-query-parameter', $types);
         self::assertContains('/errors/unknown-query-parameter', $types);
     }
 
@@ -1750,7 +1750,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshaped-query-parameter',
+            '/errors/misshapen-query-parameter',
             $problem['type'],
             'A value that was never read cannot be reported as invalid.',
         );
@@ -1772,7 +1772,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         }
 
         self::assertSame(
-            ['/errors/unknown-query-parameter', '/errors/misshaped-query-parameter'],
+            ['/errors/unknown-query-parameter', '/errors/misshapen-query-parameter'],
             $types,
             'The unknown name is reported beside the shape; the unread limit still is not.',
         );
@@ -1792,7 +1792,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshaped-query-parameter',
+            '/errors/misshapen-query-parameter',
             $problem['type'],
             'One mistake is one problem: the value was never read, so there is nothing to report as invalid.',
         );
@@ -1818,7 +1818,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
 
             $problem = ResponseBody::json($this->client->getResponse());
 
-            self::assertSame('/errors/misshaped-query-parameter', $problem['type'], $query);
+            self::assertSame('/errors/misshapen-query-parameter', $problem['type'], $query);
 
             $metadata = $problem['metadata'];
             self::assertIsArray($metadata);
@@ -1847,7 +1847,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         $problem = ResponseBody::json($this->client->getResponse());
 
         self::assertSame(
-            '/errors/misshaped-query-parameter',
+            '/errors/misshapen-query-parameter',
             $problem['type'],
             'One mistake stays one problem rather than being wrapped in an envelope.',
         );
@@ -1920,7 +1920,7 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
             );
 
             self::assertSame(
-                '/errors/misshaped-query-parameter',
+                '/errors/misshapen-query-parameter',
                 ResponseBody::json($this->client->getResponse())['type'],
                 $query,
             );

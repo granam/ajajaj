@@ -153,7 +153,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             self::assertSame('9', $given['value'], $uri);
             self::assertSame(
                 $supported,
-                $this->expectedOf($uri, 'application/vnd.ajajaj.v9+json')['supported'],
+                $this->expectedOf($uri, 'application/vnd.ajajaj.v9+json')['allowed'],
                 $uri,
             );
         }
@@ -194,7 +194,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             self::assertSame('Accept', $given['header'], $uri);
             self::assertSame('text/csv', $given['value'], $uri);
 
-            $supported = $this->expectedOf($uri, 'text/csv')['supported'] ?? null;
+            $supported = $this->expectedOf($uri, 'text/csv')['allowed'] ?? null;
             self::assertIsArray($supported, $uri);
             self::assertContains(ApiVersion::default()->mediaType(), $supported, $uri);
         }

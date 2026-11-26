@@ -54,7 +54,7 @@ class UnsupportedRequestMediaType extends UnsupportedMediaTypeHttpException impl
             metadata: ProblemMetadata::forHeader(
                 'Content-Type',
                 $this->given,
-                ['supported' => $this->supported],
+                ['allowed' => $this->supported],
             ),
         );
     }

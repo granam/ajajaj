@@ -50,7 +50,7 @@ class UnsupportedApiVersion extends NotAcceptableHttpException implements Provid
             metadata: ProblemMetadata::forHeader(
                 'Accept',
                 $this->requestedVersion,
-                ['supported' => $this->supportedMediaTypes],
+                ['allowed' => $this->supportedMediaTypes],
             ),
         );
     }
