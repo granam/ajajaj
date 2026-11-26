@@ -25,8 +25,9 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * Three ways to satisfy it, and the first is much the best: make the class `readonly`, so
  * PHP enforces the property at every call site rather than a check doing it here. Failing
- * that, implement {@see ResetInterface} — `autoconfigure` adds `kernel.reset`, and the
- * kernel clears the service between requests. Or say that keeping it is fine, with
+ * that, implement {@see ResetInterface} on a service tagged `kernel.reset`, which
+ * `autoconfigure` adds: the kernel then clears it between requests. It passes whole, statics
+ * included, so `reset()` has to clear those too. Or say that keeping it is fine, with
  * {@see SafeToKeepBetweenRequests} on one property, or on a class for all of them. A class
  * below one flagged that way must say whether it holds there too, so it fails the build until
  * it is flagged itself, safe or {@see NotSafeToKeepBetweenRequests}.
@@ -37,8 +38,9 @@ use Symfony\Contracts\Service\ResetInterface;
  * looked at, and {@see AjajajStateGuardBundle} registers this pass.
  *
  * Instance properties are checked only on a *shared* service: a non-shared one is constructed
- * per injection and carries none of them over. A static property belongs to the class, so it
- * is checked on every class the container registers, shared, reachable or neither.
+ * per injection. One that a shared service holds lives as long as its holder, which the pass
+ * does not follow. A static property belongs to the class, so it is checked on every class the
+ * container registers, shared, reachable or neither.
  *
  * The check sees properties, not what they point at, so a `readonly` class holding a
  * mutable collaborator still passes. That is a deliberate floor rather than an oversight:
@@ -90,10 +92,11 @@ class WorkerStateGuardPass implements CompilerPassInterface
 
         throw new StatefulResidentService(\sprintf(
             "%d class(es) keep mutable state that would outlive their request under worker "
-            . "mode:\n\n%s\n\nMake the class readonly, or implement %s (on a shared service). If "
-            . 'any following request can safely reuse what is kept, mark the property or the '
-            . 'class #[%s]. For code you cannot change, add an exclude rule under '
-            . 'ajajaj_state_guard (docs/worker-state-guard.md).',
+            . "mode:\n\n%s\n\nMake the class readonly, or implement %s on a shared service tagged "
+            . 'kernel.reset, as autoconfigure tags it. Neither helps a static property of a class '
+            . 'nothing resets: remove it. If any following request can safely reuse what is kept, '
+            . 'mark the property or the class #[%s]. For code you cannot change, add an exclude '
+            . 'rule under ajajaj_state_guard (docs/worker-state-guard.md).',
             \count($offences),
             \implode("\n", $offences),
             ResetInterface::class,
@@ -146,8 +149,12 @@ class WorkerStateGuardPass implements CompilerPassInterface
         // something actually resolves this id.
         $keepsInstance = $definition->isShared() && $this->isReachable($container, $serviceId);
 
-        // The kernel resets only an instance it keeps.
-        if ($keepsInstance && $reflection->implementsInterface(ResetInterface::class)) {
+        // The kernel resets only an instance it keeps, and only if the tag tells it to.
+        if (
+            $keepsInstance
+            && $definition->hasTag('kernel.reset')
+            && $reflection->implementsInterface(ResetInterface::class)
+        ) {
             return null;
         }
 

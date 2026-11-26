@@ -27,7 +27,7 @@ it look at any other.
 | In the code | Covers |
 |---|---|
 | `readonly` property or class | the best choice: PHP enforces it |
-| `ResetInterface` on a shared service | the whole service, which the kernel resets between requests |
+| `ResetInterface` on a shared service tagged `kernel.reset`, as `autoconfigure` tags it | the whole service, which the kernel resets between requests, statics included, so `reset()` has to clear them too |
 | `#[SafeToKeepBetweenRequests]` on a property | that one property |
 | `#[SafeToKeepBetweenRequests]` on a class | all of the class, inherited properties and ones added later included |
 

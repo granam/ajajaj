@@ -36,9 +36,9 @@ request, or the build.
 ### The rule is enforced at compile time, not left to reviewers
 
 `WorkerStateGuardPass` refuses mutable state that could outlive its request: an instance
-property of a **shared** service, unless the service is `readonly` or implements `ResetInterface`,
-and a **static** property of any concrete class the container registers. A parent's properties
-count, `private` ones included. `#[SafeToKeepBetweenRequests]` exempts one property or, on a
+property of a **shared** service, unless the service is `readonly`, or implements `ResetInterface`
+and is tagged `kernel.reset`, and a **static** property of any concrete class the container
+registers. A parent's properties count, `private` ones included. `#[SafeToKeepBetweenRequests]` exempts one property or, on a
 class, all of it. `AjajajStateGuardBundle` runs the check at `TYPE_BEFORE_REMOVING`, so it sees the
 container a deployment actually gets. Verified by reverting the locale-cache fix: the build fails
 and names the service, so the defect that prompted all of this could not ship again.
@@ -70,7 +70,8 @@ parent keeps `private` stays safe, since the child has no access to it. The rule
 reach. Autowiring registers every class under the PSR-4 root as a candidate definition, so entities
 and DTOs sit in the container without ever being fetched from it; reporting an entity's own fields
 as worker state would make the rule absurd and train people to annotate their way past it. A static
-property belongs to the class, so neither condition applies to it.
+property belongs to the class, so neither condition applies to it. A service the kernel resets
+passes whole, statics included, so its `reset()` has to clear those too.
 
 ### Tests do not reboot the kernel between requests
 

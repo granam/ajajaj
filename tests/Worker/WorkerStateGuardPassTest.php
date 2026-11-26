@@ -36,6 +36,17 @@ class WorkerStateGuardPassTest extends TestCase
         return $container;
     }
 
+    /**
+     * As autoconfiguration leaves a resettable service: with the tag the kernel resets by.
+     */
+    private function containerResetting(string $class): ContainerBuilder
+    {
+        $container = $this->containerWith($class);
+        $container->getDefinition('ajajaj.test.subject')->addTag('kernel.reset', ['method' => 'reset']);
+
+        return $container;
+    }
+
     private function process(ContainerBuilder $container): void
     {
         (new WorkerStateGuardPass())->process($container);
@@ -62,9 +73,21 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_accepts_a_service_that_can_reset_itself(): void
     {
-        $this->process($this->containerWith(ResettableSubject::class));
+        $this->process($this->containerResetting(ResettableSubject::class));
 
         $this->expectNotToPerformAssertions();
+    }
+
+    /**
+     * The interface alone resets nothing: the kernel calls only services tagged for it.
+     */
+    #[Test]
+    public function it_refuses_a_resettable_service_the_kernel_is_not_told_to_reset(): void
+    {
+        $this->expectException(StatefulResidentService::class);
+        $this->expectExceptionMessageMatches('/ResettableSubject.*kernel\.reset/s');
+
+        $this->process($this->containerWith(ResettableSubject::class));
     }
 
     #[Test]
@@ -334,7 +357,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_accepts_a_static_property_of_a_service_that_can_reset_itself(): void
     {
-        $this->process($this->containerWith(ResettableStaticSubject::class));
+        $this->process($this->containerResetting(ResettableStaticSubject::class));
 
         $this->expectNotToPerformAssertions();
     }
@@ -346,7 +369,7 @@ class WorkerStateGuardPassTest extends TestCase
     #[Test]
     public function it_refuses_a_static_property_that_nothing_will_reset(): void
     {
-        $container = $this->containerWith(ResettableStaticSubject::class);
+        $container = $this->containerResetting(ResettableStaticSubject::class);
         $container->getDefinition('ajajaj.test.subject')->setShared(false);
 
         $this->expectException(StatefulResidentService::class);

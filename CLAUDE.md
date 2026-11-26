@@ -500,7 +500,7 @@ Full text: [tests.md](docs/implementation/tests.md)
 `WorkerStateGuardPass` fails the build over a mutable instance property of a reachable
 shared service, and a mutable **static** property of any concrete class the container registers, a
 parent's `private` ones included. `readonly` passes (prefer it), and so does a reachable shared
-service implementing `ResetInterface`. `#[SafeToKeepBetweenRequests]` exempts one property or, on
+service implementing `ResetInterface` and tagged `kernel.reset`, as `autoconfigure` tags it. `#[SafeToKeepBetweenRequests]` exempts one property or, on
 a class, all of it: you decided any following request can safely reuse what is kept. Every class
 below one flagged that way must be flagged too, by attribute or config, with it or with
 `#[NotSafeToKeepBetweenRequests]`, which checks all but what a safe parent keeps `private`.
