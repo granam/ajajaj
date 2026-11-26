@@ -20,8 +20,8 @@ services:
     test.ajajaj.doctrine.id_generator:
         alias: ajajaj.doctrine.id_generator
         public: true
-    test.Ajajaj\Doctrine\PostgresUuidV7Generator:
-        alias: Ajajaj\Doctrine\PostgresUuidV7Generator
+    test.Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator:
+        alias: Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator
         public: true
     Doctrine\DBAL\Connection: '@doctrine.dbal.default_connection'
     Doctrine\ORM\EntityManagerInterface: '@doctrine.orm.default_entity_manager'
@@ -30,26 +30,26 @@ services:
     # pipeline. Registered here rather than injected at runtime because the tagged iterator
     # is built at compile time — a hook the test constructs would never be collected, and
     # the assertion would pass against a pipeline that had not run.
-    Ajajaj\Tests\Pipeline\Fixture\RecordingHook:
+    Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook:
         abstract: true
 
     ajajaj.test.recording_hook.resolve:
-        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Resolve ]
         tags: [ 'ajajaj.pipeline_hook' ]
 
     ajajaj.test.recording_hook.build:
-        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Build ]
         tags: [ 'ajajaj.pipeline_hook' ]
 
     ajajaj.test.recording_hook.fetch:
-        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Fetch ]
         tags: [ 'ajajaj.pipeline_hook' ]
 
     ajajaj.test.recording_hook.render:
-        class: Ajajaj\Tests\Pipeline\Fixture\RecordingHook
+        class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Render ]
         tags: [ 'ajajaj.pipeline_hook' ]
 

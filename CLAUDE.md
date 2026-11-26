@@ -334,7 +334,7 @@ Full text: [idempotency.md](docs/implementation/idempotency.md)
   permissions with no special branch. `$held->satisfies($required)` is asymmetric: a narrow
   permission never satisfies a wildcard requirement.
 - A module declares through `DeclaresPermissions`, core included. Two modules claiming one name
-  **fail the container build**; every guard in `PermissionVocabularyPass` throws rather than skips.
+  **fail the container build**; every guard in `PermissionRegistryPass` throws rather than skips.
 - The vocabulary is **closed**, and never validated against what anything requires: removing a
   plugin must not make existing roles unloadable.
 

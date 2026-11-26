@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Tests\Authorization;
+namespace Ajajaj\Tests\Authorization\Permission;
 
 use Ajajaj\Authorization\Permission\CrudPermissions;
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
 use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
 use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
 use Ajajaj\Authorization\Permission\Permission;
-use Ajajaj\Authorization\Permission\PermissionVocabulary;
+use Ajajaj\Authorization\Permission\PermissionRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -17,19 +17,19 @@ use PHPUnit\Framework\TestCase;
  * The union, and the two ways it refuses: a name nobody declared, and a name two modules
  * declared.
  */
-class PermissionVocabularyTest extends TestCase
+class PermissionRegistryTest extends TestCase
 {
     #[Test]
     public function the_vocabulary_is_the_union_of_what_modules_declared(): void
     {
-        $vocabulary = new PermissionVocabulary([
+        $registry = new PermissionRegistry([
             self::declaring(CrudPermissions::for('catalogue', 'product')),
             self::declaring(CrudPermissions::for('wishlist', 'wishlist')),
         ]);
 
-        self::assertTrue($vocabulary->has('catalogue.product:write'));
-        self::assertTrue($vocabulary->has('wishlist.wishlist:read'));
-        self::assertCount(6, $vocabulary->all());
+        self::assertTrue($registry->has('catalogue.product:write'));
+        self::assertTrue($registry->has('wishlist.wishlist:read'));
+        self::assertCount(6, $registry->all());
     }
 
     /**
@@ -41,8 +41,8 @@ class PermissionVocabularyTest extends TestCase
     {
         $catalogue = self::declaring(CrudPermissions::for('catalogue', 'product'));
 
-        $before = new PermissionVocabulary([$catalogue]);
-        $after = new PermissionVocabulary([$catalogue, self::declaring(CrudPermissions::for('wishlist', 'wishlist'))]);
+        $before = new PermissionRegistry([$catalogue]);
+        $after = new PermissionRegistry([$catalogue, self::declaring(CrudPermissions::for('wishlist', 'wishlist'))]);
 
         foreach ($before->names() as $name) {
             self::assertTrue($after->has($name), $name);
@@ -57,7 +57,7 @@ class PermissionVocabularyTest extends TestCase
         // a message naming only the winner does not say which two are in conflict.
         $this->expectExceptionMessageMatches('/catalogue\.product:read/');
 
-        new PermissionVocabulary([
+        new PermissionRegistry([
             self::declaring([Permission::fromName('catalogue.product:read')]),
             self::declaring([Permission::fromName('catalogue.product:read')]),
         ]);
@@ -71,32 +71,32 @@ class PermissionVocabularyTest extends TestCase
     #[Test]
     public function one_module_repeating_itself_is_not_a_collision(): void
     {
-        $vocabulary = new PermissionVocabulary([
+        $registry = new PermissionRegistry([
             self::declaring([
                 Permission::fromName('catalogue.product:read'),
                 Permission::fromName('catalogue.product:read'),
             ]),
         ]);
 
-        self::assertSame(['catalogue.product:read'], $vocabulary->names());
+        self::assertSame(['catalogue.product:read'], $registry->names());
     }
 
     #[Test]
     public function a_name_nobody_declared_is_refused_and_the_message_says_where_to_look(): void
     {
-        $vocabulary = new PermissionVocabulary([self::declaring(CrudPermissions::for('catalogue', 'product'))]);
+        $registry = new PermissionRegistry([self::declaring(CrudPermissions::for('catalogue', 'product'))]);
 
         $this->expectException(UndeclaredPermission::class);
         $this->expectExceptionMessageMatches('/DeclaresPermissions/');
 
-        $vocabulary->named('catalogue.prodcut:write');
+        $registry->named('catalogue.prodcut:write');
     }
 
     #[Test]
     public function an_empty_vocabulary_declares_nothing_rather_than_everything(): void
     {
-        self::assertSame([], new PermissionVocabulary()->names());
-        self::assertFalse(new PermissionVocabulary()->has('catalogue.product:write'));
+        self::assertSame([], new PermissionRegistry()->names());
+        self::assertFalse(new PermissionRegistry()->has('catalogue.product:write'));
     }
 
     /**

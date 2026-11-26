@@ -24,7 +24,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  * perfectly valid single-error body, the second a 200 having quietly emptied a column — so
  * neither is visible without a test that looks for it specifically.
  */
-class ProductWriteTest extends WorkerModeWebTestCase
+class ProductWriteEndpointTest extends WorkerModeWebTestCase
 {
     private const string MERGE_PATCH = 'application/merge-patch+json';
 

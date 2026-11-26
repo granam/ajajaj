@@ -10,14 +10,14 @@ use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Source\Criteria;
-use Ajajaj\Pipeline\AllHooksActive;
+use Ajajaj\Pipeline\AlwaysActiveHookActivation;
 use Ajajaj\Pipeline\Exception\RenderChangedPageMembership;
 use Ajajaj\Pipeline\HookOrderResolver;
 use Ajajaj\Pipeline\OrderedPipeline;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineStage;
 use Ajajaj\Tests\FixedClock;
-use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
+use Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook;
 use Ajajaj\Tests\ResponseBody;
 use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,7 +50,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
         $this->client = self::createClient();
         $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
-        RecordingHook::reset();
+        RecordingPipelineHook::reset();
 
         $this->entityManager->persist(new Locale('cs', default: true));
 
@@ -68,7 +68,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
     {
         // The recorder is static, so a closure left behind would run inside every later
         // test in the process and fail them somewhere else entirely.
-        RecordingHook::reset();
+        RecordingPipelineHook::reset();
 
         parent::tearDown();
     }
@@ -104,7 +104,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
     #[Test]
     public function a_render_hook_that_drops_a_product_is_refused(): void
     {
-        RecordingHook::$onRender = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onRender = static function (PipelineContext $context): void {
             $resources = $context->resources();
             \array_pop($resources);
             $context->setResources($resources);
@@ -126,7 +126,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
     #[Test]
     public function a_render_hook_that_adds_a_product_is_refused(): void
     {
-        RecordingHook::$onRender = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onRender = static function (PipelineContext $context): void {
             $resources = $context->resources();
 
             // Built from nothing rather than copied from a resource in the page: an
@@ -160,7 +160,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
     #[Test]
     public function the_refusal_names_the_offending_hook(): void
     {
-        RecordingHook::$onRender = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onRender = static function (PipelineContext $context): void {
             $context->setResources([]);
         };
 
@@ -177,7 +177,7 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
     #[Test]
     public function a_render_hook_may_still_reshape_a_resource(): void
     {
-        RecordingHook::$onRender = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onRender = static function (PipelineContext $context): void {
             $reshaped = [];
 
             foreach ($context->resources() as $resource) {
@@ -232,13 +232,13 @@ class RenderHookMembershipTest extends WorkerModeWebTestCase
         // request-time arrangement can turn it off. Production runs the other branch, and
         // an untested branch is how a performance switch quietly becomes a correctness one.
         $pipeline = new OrderedPipeline(
-            hooks: [new RecordingHook(PipelineStage::Render)],
+            hooks: [new RecordingPipelineHook(PipelineStage::Render)],
             orderResolver: new HookOrderResolver(),
-            activation: new AllHooksActive(),
+            activation: new AlwaysActiveHookActivation(),
             guardPageMembership: false,
         );
 
-        RecordingHook::$onRender = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onRender = static function (PipelineContext $context): void {
             $context->setResources([]);
         };
 

@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Authorization;
 
 use Ajajaj\Authorization\Permission\DeclaresPermissions;
 use Ajajaj\Authorization\Permission\Exception\DuplicatePermission;
-use Ajajaj\Authorization\Permission\PermissionVocabularyPass;
+use Ajajaj\Authorization\Permission\PermissionRegistryPass;
 use Ajajaj\Tests\Authorization\Fixture\PluginPermissions;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +16,7 @@ use Symfony\Component\DependencyInjection\Definition;
 /**
  * That a collision stops the *build* rather than a request.
  *
- * PermissionVocabularyTest proves the vocabulary refuses a duplicate when it is constructed;
+ * PermissionRegistryTest proves the vocabulary refuses a duplicate when it is constructed;
  * this proves the construction actually happens while the container compiles. They are
  * different claims, and only this one is the issue's requirement — a registry that detected
  * the duplicate lazily would satisfy the first test and still let the collision reach
@@ -47,7 +47,7 @@ class CollisionFailsTheBuildTest extends TestCase
         $this->expectException(DuplicatePermission::class);
         $this->expectExceptionMessageMatches('/wishlist\.wishlist:read/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     #[Test]
@@ -55,7 +55,7 @@ class CollisionFailsTheBuildTest extends TestCase
     {
         $container = self::containerDeclaring(['ajajaj.test.only' => PluginPermissions::class]);
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
 
         self::addToAssertionCount(1);
     }
@@ -68,7 +68,7 @@ class CollisionFailsTheBuildTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/constructor argument/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     #[Test]
@@ -77,13 +77,13 @@ class CollisionFailsTheBuildTest extends TestCase
         $container = new ContainerBuilder();
         $definition = new Definition(OptionalPermissions::class);
         $definition->setArguments(['wishlist']);
-        $definition->addTag(PermissionVocabularyPass::TAG);
+        $definition->addTag(PermissionRegistryPass::TAG);
         $container->setDefinition('ajajaj.test.configured', $definition);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/passes constructor arguments/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     /**
@@ -100,13 +100,13 @@ class CollisionFailsTheBuildTest extends TestCase
         $container = new ContainerBuilder();
         $definition = new Definition(SettablePermissions::class);
         $definition->addMethodCall('setModule', ['catalogue']);
-        $definition->addTag(PermissionVocabularyPass::TAG);
+        $definition->addTag(PermissionRegistryPass::TAG);
         $container->setDefinition('ajajaj.test.setter', $definition);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/configures method calls/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     #[Test]
@@ -115,13 +115,13 @@ class CollisionFailsTheBuildTest extends TestCase
         $container = new ContainerBuilder();
         $definition = new Definition(SettablePermissions::class);
         $definition->setFactory([PermissionsFactory::class, 'create']);
-        $definition->addTag(PermissionVocabularyPass::TAG);
+        $definition->addTag(PermissionRegistryPass::TAG);
         $container->setDefinition('ajajaj.test.factory', $definition);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/built by a factory/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     /**
@@ -135,13 +135,13 @@ class CollisionFailsTheBuildTest extends TestCase
         $container = new ContainerBuilder();
         $definition = new Definition(SettablePermissions::class);
         $definition->setSynthetic(true);
-        $definition->addTag(PermissionVocabularyPass::TAG);
+        $definition->addTag(PermissionRegistryPass::TAG);
         $container->setDefinition('ajajaj.test.synthetic', $definition);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/is synthetic/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     #[Test]
@@ -152,7 +152,7 @@ class CollisionFailsTheBuildTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/does not implement/');
 
-        new PermissionVocabularyPass()->process($container);
+        new PermissionRegistryPass()->process($container);
     }
 
     /**
@@ -164,7 +164,7 @@ class CollisionFailsTheBuildTest extends TestCase
 
         foreach ($declarations as $serviceId => $class) {
             $definition = new Definition($class);
-            $definition->addTag(PermissionVocabularyPass::TAG);
+            $definition->addTag(PermissionRegistryPass::TAG);
             $container->setDefinition($serviceId, $definition);
         }
 

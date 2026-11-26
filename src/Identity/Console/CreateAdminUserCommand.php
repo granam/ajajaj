@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Identity\Console;
 
-use Ajajaj\Identity\AdministratorFactory;
+use Ajajaj\Identity\AdminUserFactory;
 use Ajajaj\Identity\Exception\RoleNotFound;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -42,7 +42,7 @@ class CreateAdminUserCommand extends Command
     private const string DEFAULT_ROLE = 'super-admin';
 
     public function __construct(
-        private readonly AdministratorFactory $administrators,
+        private readonly AdminUserFactory $adminUsers,
         private readonly EntityManagerInterface $entityManager,
     ) {
         parent::__construct();
@@ -66,7 +66,7 @@ class CreateAdminUserCommand extends Command
         $role = $input->getOption('role');
         \assert(\is_string($role));
 
-        if ($this->administrators->accountExists($email)) {
+        if ($this->adminUsers->accountExists($email)) {
             // Refused rather than updated: "create" that quietly resets an existing
             // administrator's password is how an account gets taken over by someone who only
             // meant to add one.
@@ -78,7 +78,7 @@ class CreateAdminUserCommand extends Command
         $password = $this->password($io, $input);
 
         try {
-            $created = $this->administrators->create($email, $password, $displayName, $role);
+            $created = $this->adminUsers->create($email, $password, $displayName, $role);
         } catch (RoleNotFound $missing) {
             $io->error($missing->getMessage());
 

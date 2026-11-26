@@ -30,7 +30,7 @@ class PermissionsNamedByOperationsExistTest extends KernelTestCase
 
         // No narrowing asserts: phpstan-symfony resolves each id to its class from the
         // compiled container, so one would restate what the analyser has already proved.
-        $vocabulary = $container->get('test.ajajaj.authorization.permission_vocabulary');
+        $registry = $container->get('test.ajajaj.authorization.permission_vocabulary');
         $resourceNames = $container->get('test.api_platform.metadata.resource.name_collection_factory');
         $metadata = $container->get('test.api_platform.metadata.resource.metadata_collection_factory');
 
@@ -54,7 +54,7 @@ class PermissionsNamedByOperationsExistTest extends KernelTestCase
 
         foreach ($required as $permission => $operations) {
             self::assertTrue(
-                $vocabulary->has($permission),
+                $registry->has($permission),
                 \sprintf(
                     'Operation(s) %s require "%s", which no module declares. Either it is '
                     . 'misspelled, or the module owning it does not implement DeclaresPermissions.',

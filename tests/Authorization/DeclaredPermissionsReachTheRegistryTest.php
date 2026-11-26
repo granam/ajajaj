@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Authorization;
 
-use Ajajaj\Authorization\Permission\PermissionVocabulary;
+use Ajajaj\Authorization\Permission\PermissionRegistry;
 use Ajajaj\Catalogue\Authorization\CataloguePermissions;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -12,15 +12,15 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 /**
  * The wiring, asserted against the real container rather than a hand-built vocabulary.
  *
- * PermissionVocabularyTest proves the union is computed correctly from declarations it is
+ * PermissionRegistryTest proves the union is computed correctly from declarations it is
  * handed. This proves declarations actually arrive — that `_instanceof` tags them, that the
  * tagged iterator collects them, and that a module implementing the interface therefore
  * needs to do nothing else. Those are different failures: the first is arithmetic, the
  * second is configuration, and configuration is the one that breaks silently.
  */
-class DeclaredPermissionsReachTheVocabularyTest extends KernelTestCase
+class DeclaredPermissionsReachTheRegistryTest extends KernelTestCase
 {
-    private function vocabulary(): PermissionVocabulary
+    private function registry(): PermissionRegistry
     {
         self::bootKernel();
 
@@ -32,11 +32,11 @@ class DeclaredPermissionsReachTheVocabularyTest extends KernelTestCase
     #[Test]
     public function the_catalogue_declares_its_own_permissions_through_the_interface(): void
     {
-        $vocabulary = $this->vocabulary();
+        $registry = $this->registry();
 
         foreach (new CataloguePermissions()->permissions() as $permission) {
             self::assertTrue(
-                $vocabulary->has($permission->name()),
+                $registry->has($permission->name()),
                 \sprintf('%s should have reached the vocabulary', $permission->name()),
             );
         }
@@ -49,15 +49,15 @@ class DeclaredPermissionsReachTheVocabularyTest extends KernelTestCase
     #[Test]
     public function a_declaration_from_outside_the_catalogue_widens_the_vocabulary(): void
     {
-        $vocabulary = $this->vocabulary();
+        $registry = $this->registry();
 
-        self::assertTrue($vocabulary->has('wishlist.wishlist:write'));
-        self::assertTrue($vocabulary->has('wishlist.share:*'));
+        self::assertTrue($registry->has('wishlist.wishlist:write'));
+        self::assertTrue($registry->has('wishlist.share:*'));
     }
 
     #[Test]
     public function a_name_nobody_declared_is_not_in_the_vocabulary(): void
     {
-        self::assertFalse($this->vocabulary()->has('catalogue.product:publish'));
+        self::assertFalse($this->registry()->has('catalogue.product:publish'));
     }
 }

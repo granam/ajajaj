@@ -18,7 +18,7 @@ use Ajajaj\Pricing\Price\PriceContext;
  * resolver ignores and the contexts enumerate is wasted rows, and one the resolver honours
  * and the contexts omit is a filter that silently cannot find anything.
  */
-readonly class ConfiguredContexts implements ProjectedContexts
+readonly class ConfiguredProjectedContexts implements ProjectedContexts
 {
     /**
      * @param list<string> $currencies

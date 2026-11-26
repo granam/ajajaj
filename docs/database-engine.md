@@ -19,7 +19,7 @@ Because a core that supports the weakest engine can only publish the weakest con
 Several decisions in `CLAUDE.md` are PostgreSQL *reasoning* rather than PostgreSQL
 *syntax*, so "swap the driver" would silently weaken them rather than translate them:
 
-**Identity.** `PostgresUuidV7Generator` runs `SELECT uuidv7()` because one database has one
+**Identity.** `PostgresUuidV7EntityIdGenerator` runs `SELECT uuidv7()` because one database has one
 clock and we run several FrankenPHP containers — application-side UUIDv7 ordering is only
 as good as NTP across those containers. MySQL has no `uuidv7()` at all (its `UUID()` is v1),
 and SQL Server's `NEWSEQUENTIALID()` is a different guarantee again. Generating in PHP on
@@ -217,7 +217,7 @@ two generators named above:
 
 | Where | SQL |
 |---|---|
-| `PostgresUuidV7Generator` | `SELECT uuidv7()` |
+| `PostgresUuidV7EntityIdGenerator` | `SELECT uuidv7()` |
 | `SequenceCodeGenerator` | `CREATE SEQUENCE IF NOT EXISTS …` |
 | `SequenceCodeGenerator` | `SELECT nextval(…)` |
 

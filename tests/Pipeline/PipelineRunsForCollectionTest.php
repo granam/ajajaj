@@ -9,7 +9,7 @@ use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Tests\FixedClock;
-use Ajajaj\Tests\Pipeline\Fixture\RecordingHook;
+use Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook;
 use Ajajaj\Tests\ResponseBody;
 use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,12 +26,12 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
 {
     protected function setUp(): void
     {
-        RecordingHook::reset();
+        RecordingPipelineHook::reset();
     }
 
     protected function tearDown(): void
     {
-        RecordingHook::reset();
+        RecordingPipelineHook::reset();
 
         parent::tearDown();
     }
@@ -59,7 +59,7 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
         $client->request('GET', '/products');
 
         self::assertSame(200, $client->getResponse()->getStatusCode());
-        self::assertSame(['resolve', 'build', 'fetch', 'render'], RecordingHook::$stagesRun);
+        self::assertSame(['resolve', 'build', 'fetch', 'render'], RecordingPipelineHook::$stagesRun);
     }
 
     /**
@@ -75,7 +75,7 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
         $client = self::createClient();
         $this->seedCatalogue('1001', '1002');
 
-        RecordingHook::$onBuild = static function (PipelineContext $context): void {
+        RecordingPipelineHook::$onBuild = static function (PipelineContext $context): void {
             $context->criteria->filterBy('code', '1002');
         };
 
@@ -101,6 +101,6 @@ class PipelineRunsForCollectionTest extends WorkerModeWebTestCase
         $client->request('GET', '/products/1001');
 
         self::assertSame(200, $client->getResponse()->getStatusCode());
-        self::assertSame([], RecordingHook::$stagesRun);
+        self::assertSame([], RecordingPipelineHook::$stagesRun);
     }
 }

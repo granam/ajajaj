@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Doctrine;
 
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Doctrine\PostgresUuidV7Generator;
+use Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManager;
@@ -94,7 +94,7 @@ class EntityIdGeneratorSeamTest extends KernelTestCase
 
         self::assertSame(
             self::getContainer()->get('test.ajajaj.doctrine.id_generator'),
-            self::getContainer()->get('test.' . PostgresUuidV7Generator::class),
+            self::getContainer()->get('test.' . PostgresUuidV7EntityIdGenerator::class),
             'The FQCN must alias the dotted service, not be a second instance of it.',
         );
     }
@@ -146,7 +146,7 @@ class EntityIdGeneratorSeamTest extends KernelTestCase
 
         $this->expectException(DbalException::class);
 
-        new PostgresUuidV7Generator()->generate($entityManager);
+        new PostgresUuidV7EntityIdGenerator()->generate($entityManager);
     }
 
     /**
@@ -159,7 +159,7 @@ class EntityIdGeneratorSeamTest extends KernelTestCase
 
         self::assertInstanceOf(
             UuidV7::class,
-            new PostgresUuidV7Generator()->generate($this->entityManager()),
+            new PostgresUuidV7EntityIdGenerator()->generate($this->entityManager()),
             'Identity is UUIDv7, for index locality.',
         );
     }

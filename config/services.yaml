@@ -199,7 +199,7 @@ services:
     # names *this service id* rather than a class: the ORM's own path would do
     # `new $class()`, with no constructor arguments and no container.
     ajajaj.doctrine.id_generator:
-        class: Ajajaj\Doctrine\PostgresUuidV7Generator
+        class: Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator
     Ajajaj\Doctrine\EntityIdGenerator:
         alias: ajajaj.doctrine.id_generator
 
@@ -209,7 +209,7 @@ services:
     # ajajaj.doctrine.id_generator as documented, the FQCN copy keeps constructing the
     # PostgreSQL generator, and anything reaching it serves ids from the wrong engine with
     # nothing to show for it. An alias collapses the two onto one instance.
-    Ajajaj\Doctrine\PostgresUuidV7Generator:
+    Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator:
         alias: ajajaj.doctrine.id_generator
 
     ajajaj.catalogue.code_generator:
@@ -232,12 +232,12 @@ services:
     # and nextras builds its handler list inside a deprecated class with no way to add one.
     # The groups it declares are identical; only the handler set differs.
     ajajaj.migrations.configuration:
-        class: Ajajaj\Migrations\AjajajMigrationsConfiguration
+        class: Ajajaj\Migrations\NextrasMigrationsConfiguration
         arguments:
             $directory: '%env(resolve:AJAJAJ_MIGRATIONS_DIR)%'
             $driver: '@nextras_migrations.driver'
             $structureDiffGenerator: '@nextras_migrations.structure_diff_generator'
-    Ajajaj\Migrations\AjajajMigrationsConfiguration:
+    Ajajaj\Migrations\NextrasMigrationsConfiguration:
         alias: ajajaj.migrations.configuration
 
     # Turns a declared schema change into statements for whichever platform is connected —
@@ -289,7 +289,7 @@ services:
     # attribute arguments must be constant expressions, so a set collected from tagged
     # services cannot be written into #[ApiResource] at all.
     ajajaj.api.declared_parameter_open_api_factory:
-        class: Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory
+        class: Ajajaj\Api\QueryParameter\DeclaredQueryParameterOpenApiFactory
         decorates: api_platform.openapi.factory
         tags:
             # `after` is call order, the same sentence PipelineHook's after/before make: this
@@ -298,7 +298,7 @@ services:
             - { name: ajajaj.ordered_decorator, decorator: declared_parameters, after: [problem_schema] }
         arguments:
             $decorated: '@.inner'
-    Ajajaj\Api\QueryParameter\DeclaredParameterOpenApiFactory:
+    Ajajaj\Api\QueryParameter\DeclaredQueryParameterOpenApiFactory:
         alias: ajajaj.api.declared_parameter_open_api_factory
 
     ajajaj.catalogue.api.query_parameters:
@@ -320,10 +320,10 @@ services:
     # declared cannot be granted or required — which is what lets the vocabulary be
     # published as a contract rather than described approximately.
     ajajaj.authorization.permission_vocabulary:
-        class: Ajajaj\Authorization\Permission\PermissionVocabulary
+        class: Ajajaj\Authorization\Permission\PermissionRegistry
         arguments:
             $declarations: !tagged_iterator ajajaj.authorization.permissions
-    Ajajaj\Authorization\Permission\PermissionVocabulary:
+    Ajajaj\Authorization\Permission\PermissionRegistry:
         alias: ajajaj.authorization.permission_vocabulary
 
     ajajaj.catalogue.authorization.permissions:
@@ -460,8 +460,8 @@ services:
         alias: ajajaj.identity.authentication_entry_point
 
     ajajaj.identity.administrator_factory:
-        class: Ajajaj\Identity\AdministratorFactory
-    Ajajaj\Identity\AdministratorFactory:
+        class: Ajajaj\Identity\AdminUserFactory
+    Ajajaj\Identity\AdminUserFactory:
         alias: ajajaj.identity.administrator_factory
 
     ajajaj.catalogue.api.product_provider:
@@ -536,7 +536,7 @@ services:
     # would multiply rows without varying a value. Replaced alongside the resolver that
     # starts distinguishing groups or countries.
     ajajaj.catalogue.projected_contexts:
-        class: Ajajaj\Catalogue\Projection\ConfiguredContexts
+        class: Ajajaj\Catalogue\Projection\ConfiguredProjectedContexts
         arguments:
             $currencies: [ '%env(AJAJAJ_DEFAULT_CURRENCY)%' ]
     Ajajaj\Catalogue\Projection\ProjectedContexts:
@@ -586,7 +586,7 @@ services:
         alias: ajajaj.pipeline.hook_order_resolver
 
     ajajaj.pipeline.hook_activation:
-        class: Ajajaj\Pipeline\AllHooksActive
+        class: Ajajaj\Pipeline\AlwaysActiveHookActivation
     Ajajaj\Pipeline\HookActivation:
         alias: ajajaj.pipeline.hook_activation
 

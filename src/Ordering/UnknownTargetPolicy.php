@@ -20,7 +20,7 @@ namespace Ajajaj\Ordering;
  * Stated per caller rather than defaulted, so neither mechanism inherits the other's answer
  * by accident — the two are opposite and both are deliberate.
  */
-enum UnknownTarget
+enum UnknownTargetPolicy
 {
     case Ignore;
     case Refuse;

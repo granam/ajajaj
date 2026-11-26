@@ -51,7 +51,7 @@ use Symfony\Component\Uid\Uuid;
 trait IdentifiableEntity
 {
     #[ORM\Id]
-    // No column default: PostgresUuidV7Generator fetches the value before the INSERT, so
+    // No column default: PostgresUuidV7EntityIdGenerator fetches the value before the INSERT, so
     // the id exists in PHP and a DEFAULT would never fire. Declaring one also makes
     // Doctrine propagate it onto every foreign key that references this column.
     #[ORM\Column(type: 'uuid', unique: true)]

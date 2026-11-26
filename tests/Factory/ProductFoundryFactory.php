@@ -12,7 +12,7 @@ use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 /**
  * @extends PersistentObjectFactory<Product>
  */
-class ProductFactory extends PersistentObjectFactory
+class ProductFoundryFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

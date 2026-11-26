@@ -34,9 +34,9 @@ class PipelineCacheKeyTest extends TestCase
     public function two_viewers_do_not_share_a_key(): void
     {
         $anonymous = self::keyFor(Viewer::anonymous());
-        $administrator = self::keyFor(self::viewerHolding('catalogue.product:write'));
+        $admin = self::keyFor(self::viewerHolding('catalogue.product:write'));
 
-        self::assertNotSame($anonymous, $administrator);
+        self::assertNotSame($anonymous, $admin);
     }
 
     /**

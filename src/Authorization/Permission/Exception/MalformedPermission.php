@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ajajaj\Authorization\Permission\Exception;
 
 use Ajajaj\Authorization\Permission\Permission;
+use Ajajaj\Authorization\Permission\PermissionRegistry;
 use Ajajaj\Authorization\Permission\PermissionVerb;
-use Ajajaj\Authorization\Permission\PermissionVocabulary;
 
 /**
  * A permission name that is not one.
@@ -15,7 +15,7 @@ use Ajajaj\Authorization\Permission\PermissionVocabulary;
  * input: it is written in a declaration or an attribute, so a bad one is a programming
  * error found while the container compiles, not a request to refuse. The day a name does
  * arrive from outside — a role edited through an admin API — that endpoint validates
- * against {@see PermissionVocabulary} and raises its own problem, and this stays what it is.
+ * against {@see PermissionRegistry} and raises its own problem, and this stays what it is.
  *
  * Each message names the offending part rather than only the whole, because the whole is
  * usually right in three of its four components and reading which one is wrong out of

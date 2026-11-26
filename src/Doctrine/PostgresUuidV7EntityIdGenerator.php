@@ -38,7 +38,7 @@ use Symfony\Component\Uid\Uuid;
  * the mapping's value is a service id rather than a class — so it throws
  * `InvalidCustomGenerator` on the first persist rather than quietly generating anything.
  */
-class PostgresUuidV7Generator extends AbstractIdGenerator implements EntityIdGenerator
+class PostgresUuidV7EntityIdGenerator extends AbstractIdGenerator implements EntityIdGenerator
 {
     public function generate(EntityManagerInterface $entityManager): Uuid
     {

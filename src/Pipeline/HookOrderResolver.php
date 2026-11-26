@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Pipeline;
 
 use Ajajaj\Ordering\RelativeOrderResolver;
-use Ajajaj\Ordering\UnknownTarget;
+use Ajajaj\Ordering\UnknownTargetPolicy;
 
 /**
  * Orders the pipeline's hooks by their own after/before constraints.
@@ -25,7 +25,7 @@ readonly class HookOrderResolver
 
     public function __construct()
     {
-        $this->resolver = new RelativeOrderResolver(UnknownTarget::Ignore, 'Pipeline hooks');
+        $this->resolver = new RelativeOrderResolver(UnknownTargetPolicy::Ignore, 'Pipeline hooks');
     }
 
     /**

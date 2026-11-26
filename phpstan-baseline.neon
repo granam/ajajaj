@@ -52,19 +52,19 @@ parameters:
 			message: '#^Cannot access offset ''given'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: tests/Api/ProblemMetadataTest.php
+			path: tests/Api/Problem/ProblemMetadataTest.php
 
 		-
 			message: '#^Cannot access offset ''value'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
-			path: tests/Api/ProblemMetadataTest.php
+			path: tests/Api/Problem/ProblemMetadataTest.php
 
 		-
-			message: '#^Method Ajajaj\\Tests\\Api\\ProblemMetadataTest\:\:render\(\) should return array\<string, mixed\> but returns mixed\.$#'
+			message: '#^Method Ajajaj\\Tests\\Api\\Problem\\ProblemMetadataTest\:\:render\(\) should return array\<string, mixed\> but returns mixed\.$#'
 			identifier: return.type
 			count: 1
-			path: tests/Api/ProblemMetadataTest.php
+			path: tests/Api/Problem/ProblemMetadataTest.php
 
 		-
 			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'

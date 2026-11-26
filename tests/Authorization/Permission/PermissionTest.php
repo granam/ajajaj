@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Tests\Authorization;
+namespace Ajajaj\Tests\Authorization\Permission;
 
 use Ajajaj\Authorization\Permission\Exception\MalformedPermission;
 use Ajajaj\Authorization\Permission\Permission;

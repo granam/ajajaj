@@ -82,7 +82,7 @@ class OrderedListenerPass implements CompilerPassInterface
             // Every listener we order is compiled into one container, so a name nothing
             // declares is a typo rather than an uninstalled plugin — the same reasoning as
             // decoration, and the opposite of the pipeline's.
-            UnknownTarget::Refuse,
+            UnknownTargetPolicy::Refuse,
             \sprintf('Listeners on "%s"', $event),
         );
 

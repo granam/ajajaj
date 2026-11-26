@@ -28,7 +28,7 @@ namespace Ajajaj\Ordering;
 readonly class RelativeOrderResolver
 {
     public function __construct(
-        private UnknownTarget $unknownTarget,
+        private UnknownTargetPolicy $unknownTargetPolicy,
         /**
          * What the members are, in the message a failure prints — "Pipeline hooks", "Decorators
          * of api_platform.openapi.factory". A resolver shared by two mechanisms cannot name one
@@ -105,7 +105,7 @@ readonly class RelativeOrderResolver
             return true;
         }
 
-        if ($this->unknownTarget === UnknownTarget::Ignore) {
+        if ($this->unknownTargetPolicy === UnknownTargetPolicy::Ignore) {
             return false;
         }
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Authorization;
 
 use Ajajaj\Authorization\Api\Exception\PermissionDenied;
-use Ajajaj\Authorization\Permission\PermissionVocabulary;
+use Ajajaj\Authorization\Permission\PermissionRegistry;
 use Ajajaj\Authorization\Viewer\ViewerResolver;
 use Ajajaj\Identity\Api\Exception\AuthenticationRequired;
 use ApiPlatform\Metadata\HttpOperation;
@@ -37,7 +37,7 @@ readonly class PermissionListener
 {
     public function __construct(
         private ViewerResolver $viewerResolver,
-        private PermissionVocabulary $vocabulary,
+        private PermissionRegistry $registry,
         private ResourceMetadataCollectionFactoryInterface $resourceMetadata,
     ) {}
 
@@ -71,7 +71,7 @@ readonly class PermissionListener
             ));
         }
 
-        $permission = $this->vocabulary->named($required);
+        $permission = $this->registry->named($required);
         $viewer = $this->viewerResolver->resolve();
 
         if ($viewer->may($permission)) {

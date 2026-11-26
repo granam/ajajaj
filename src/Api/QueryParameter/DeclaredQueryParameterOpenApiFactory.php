@@ -27,7 +27,7 @@ use ApiPlatform\OpenApi\OpenApi;
  * hand-written `Accept-Language` header — a header, not a query parameter, and outside this
  * mechanism — is preserved rather than replaced.
  */
-readonly class DeclaredParameterOpenApiFactory implements OpenApiFactoryInterface
+readonly class DeclaredQueryParameterOpenApiFactory implements OpenApiFactoryInterface
 {
     public function __construct(
         private OpenApiFactoryInterface $decorated,

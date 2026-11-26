@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Tests\Api;
+namespace Ajajaj\Tests\Api\Problem;
 
 use Ajajaj\Api\Problem\ApiProblem;
 use Ajajaj\Api\Problem\ProblemMetadata;

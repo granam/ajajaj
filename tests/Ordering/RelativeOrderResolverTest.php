@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Ordering;
 
 use Ajajaj\Ordering\RelativelyOrdered;
 use Ajajaj\Ordering\RelativeOrderResolver;
-use Ajajaj\Ordering\UnknownTarget;
+use Ajajaj\Ordering\UnknownTargetPolicy;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -62,11 +62,11 @@ class RelativeOrderResolverTest extends TestCase
      *
      * @return list<string>
      */
-    private function orderedNames(array $members, UnknownTarget $unknownTarget = UnknownTarget::Refuse): array
+    private function orderedNames(array $members, UnknownTargetPolicy $unknownTargetPolicy = UnknownTargetPolicy::Refuse): array
     {
         return \array_map(
             static fn(RelativelyOrdered $member): string => $member->name(),
-            new RelativeOrderResolver($unknownTarget, 'Members')->order($members),
+            new RelativeOrderResolver($unknownTargetPolicy, 'Members')->order($members),
         );
     }
 
@@ -140,7 +140,7 @@ class RelativeOrderResolverTest extends TestCase
     {
         self::assertSame(['render'], $this->orderedNames(
             [$this->member('render', after: ['not_installed'])],
-            UnknownTarget::Ignore,
+            UnknownTargetPolicy::Ignore,
         ));
     }
 
@@ -192,7 +192,7 @@ class RelativeOrderResolverTest extends TestCase
     {
         $this->expectExceptionMessageMatches('/^Decorators of "x"/');
 
-        new RelativeOrderResolver(UnknownTarget::Refuse, 'Decorators of "x"')->order([
+        new RelativeOrderResolver(UnknownTargetPolicy::Refuse, 'Decorators of "x"')->order([
             $this->member('one', after: ['one']),
         ]);
     }

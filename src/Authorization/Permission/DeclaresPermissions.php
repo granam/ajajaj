@@ -17,7 +17,7 @@ namespace Ajajaj\Authorization\Permission;
  * mechanism additive: a plugin declaring `wishlist.wishlist:write` widens the vocabulary
  * without touching a core file, and core never holds a central list to keep in step. Two
  * modules claiming one name fail the container build rather than the request — see
- * {@see PermissionVocabularyPass}.
+ * {@see PermissionRegistryPass}.
  *
  * Closed rather than open, deliberately: a wildcard *prefix* — "this plugin may declare
  * anything under `wishlist.`" — was considered and refused, because a vocabulary that

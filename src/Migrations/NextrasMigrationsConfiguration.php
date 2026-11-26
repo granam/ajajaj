@@ -22,7 +22,7 @@ use Nextras\Migrations\IExtensionHandler;
  * The groups are the same three with the same dependencies, because those are the project's
  * rather than the library's: `structures` before `basic-data` before `dummy-data`.
  */
-readonly class AjajajMigrationsConfiguration implements IConfiguration
+readonly class NextrasMigrationsConfiguration implements IConfiguration
 {
     public function __construct(
         private string $directory,

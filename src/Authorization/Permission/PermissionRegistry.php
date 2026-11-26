@@ -25,7 +25,7 @@ use Ajajaj\Authorization\Permission\Exception\UndeclaredPermission;
  * and a deployment that removed a plugin would otherwise fail to read the roles that
  * mention its permissions instead of merely failing to satisfy them.
  */
-readonly class PermissionVocabulary
+readonly class PermissionRegistry
 {
     /** @var array<string, Permission> keyed by name */
     private array $permissions;
@@ -33,7 +33,7 @@ readonly class PermissionVocabulary
     /**
      * @param iterable<DeclaresPermissions> $declarations
      *
-     * @throws \Ajajaj\Authorization\Permission\Exception\DuplicatePermission when two modules claim one name
+     * @throws DuplicatePermission when two modules claim one name
      */
     public function __construct(iterable $declarations = [])
     {
@@ -77,7 +77,7 @@ readonly class PermissionVocabulary
     }
 
     /**
-     * @throws \Ajajaj\Authorization\Permission\Exception\UndeclaredPermission
+     * @throws UndeclaredPermission
      */
     public function named(string $name): Permission
     {

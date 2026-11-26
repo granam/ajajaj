@@ -44,7 +44,7 @@ offering declaration only to plugins. A mechanism core exempts itself from is on
 exercises — the day a plugin's declaration stopped reaching the vocabulary, nothing in core
 would have been using the path that broke.
 
-**Two modules claiming one name fail the container build**, from `PermissionVocabularyPass`, not
+**Two modules claiming one name fail the container build**, from `PermissionRegistryPass`, not
 the request. Resolved by renaming, deliberately: last-wins would make a permission's meaning
 depend on service registration order, and first-wins would ignore a plugin's declaration while
 still accepting the name — so the plugin's own checks would pass against another module's

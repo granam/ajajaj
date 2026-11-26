@@ -105,7 +105,7 @@ order, not by one that asserts the integers.
 is an uninstalled plugin, which is a normal configuration; for decorators there is no such case,
 because every decorator of one service is compiled into one container. A name nothing declares is
 therefore a typo, and ignoring it would restore precisely the silent arbitrary order this replaces.
-`UnknownTarget` is the enum that makes each caller say which it means, so neither inherits the
+`UnknownTargetPolicy` is the enum that makes each caller say which it means, so neither inherits the
 other's answer by accident.
 
 **Getting it wrong costs more here than for listeners.** A listener ordered wrongly usually still

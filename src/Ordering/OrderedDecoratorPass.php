@@ -83,7 +83,7 @@ class OrderedDecoratorPass implements CompilerPassInterface
             // A name nothing declares is a typo, not an uninstalled plugin: every decorator of
             // one service is compiled into one container, so the whole set is visible here.
             // Ignoring it would restore exactly the silent arbitrary order this replaces.
-            UnknownTarget::Refuse,
+            UnknownTargetPolicy::Refuse,
             \sprintf('Decorators of "%s"', $decorated),
         );
 

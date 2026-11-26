@@ -11,7 +11,7 @@ namespace Ajajaj\Pipeline;
  * yet, so anything else here would be a guess dressed as a policy. Replaced by a
  * registry-backed implementation when the plugin mechanism lands; the seam is the point.
  */
-class AllHooksActive implements HookActivation
+class AlwaysActiveHookActivation implements HookActivation
 {
     public function isActive(PipelineHook $hook): bool
     {

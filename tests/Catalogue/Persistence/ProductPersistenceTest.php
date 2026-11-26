@@ -6,7 +6,7 @@ namespace Ajajaj\Tests\Catalogue\Persistence;
 
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Tests\Factory\ProductFactory;
+use Ajajaj\Tests\Factory\ProductFoundryFactory;
 use Ajajaj\Tests\FixedClock;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -94,7 +94,7 @@ class ProductPersistenceTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $product = ProductFactory::createOne();
+        $product = ProductFoundryFactory::createOne();
 
         self::assertNotNull($product->getId());
         self::assertCount(1, $product->getVariants());

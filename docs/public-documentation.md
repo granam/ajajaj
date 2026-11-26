@@ -157,7 +157,7 @@ plain `.md` that GitHub still renders; and it puts no JS toolchain in the tree, 
 copy-pasteable because the suite compiles and asserts the file it came from — not because a linter
 parsed the markdown.
 
-**One constraint found while proving it.** `tests/Pipeline/Fixture/RecordingHook.php` is compiled and
+**One constraint found while proving it.** `tests/Pipeline/Fixture/RecordingPipelineHook.php` is compiled and
 exercised, but its own docblock says the static recorder *"would be a bug in any real hook — under
 worker mode it would leak across requests"*. Extracting arbitrary test internals would publish
 anti-patterns as canonical examples. Doc examples therefore need dedicated fixtures under
