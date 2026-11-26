@@ -38,7 +38,8 @@ return new class implements SchemaMigration {
 
         $variant = $schema->getTable('product_variant');
 
-        // renameColumn(), never a drop and an add: only this renders as a rename and keeps the values.
+        // renameColumn() states the rename. After a drop and an add DBAL has to guess it, and a
+        // guess that fails drops the values.
         if ($variant->hasColumn('available')) {
             $variant->renameColumn('available', 'is_available');
         }

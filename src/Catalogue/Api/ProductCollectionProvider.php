@@ -220,10 +220,9 @@ readonly class ProductCollectionProvider implements ProviderInterface
 
         foreach ($request->query->all() as $parameter => $value) {
             // `declaresInEitherShape()`, not `accepts()`: a name whose *other* spelling this
-            // operation takes is a known parameter in the wrong shape, and the shape check
-            // reports it with the spelling to use. Calling it unknown as well answered one
-            // mistake with two problems and offered a remedy — pick another name — that was
-            // not the right one.
+            // operation takes is a known parameter in the wrong shape, which the shape check
+            // reports with the spelling to use. Calling it unknown too answered one mistake
+            // with two problems and offered the wrong remedy: pick another name.
             if ($this->queryParameters->declaresInEitherShape(OperationName::ProductCollection, (string) $parameter)) {
                 continue;
             }

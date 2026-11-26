@@ -123,7 +123,7 @@ class Criteria
         return $this->limit;
     }
 
-    public function limitTo(int $limit): void
+    public function setLimit(int $limit): void
     {
         $this->limit = $limit;
     }

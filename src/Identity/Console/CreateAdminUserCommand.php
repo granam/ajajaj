@@ -59,10 +59,10 @@ class CreateAdminUserCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
+        $style = new SymfonyStyle($input, $output);
 
-        $email = $this->ask($io, $input, 'email', 'E-mail');
-        $displayName = $this->ask($io, $input, 'display-name', 'Display name');
+        $email = $this->ask($style, $input, 'email', 'E-mail');
+        $displayName = $this->ask($style, $input, 'display-name', 'Display name');
         $role = $input->getOption('role');
         \assert(\is_string($role));
 
@@ -70,36 +70,36 @@ class CreateAdminUserCommand extends Command
             // Refused rather than updated: "create" that quietly resets an existing
             // administrator's password is how an account gets taken over by someone who only
             // meant to add one.
-            $io->error(\sprintf('An account with e-mail "%s" already exists.', $email));
+            $style->error(\sprintf('An account with e-mail "%s" already exists.', $email));
 
             return Command::FAILURE;
         }
 
-        $password = $this->password($io, $input);
+        $password = $this->password($style, $input);
 
         try {
             $created = $this->adminUsers->create($email, $password, $displayName, $role);
         } catch (RoleNotFound $missing) {
-            $io->error($missing->getMessage());
+            $style->error($missing->getMessage());
 
             return Command::FAILURE;
         }
 
         $this->entityManager->flush();
 
-        $io->success(\sprintf('Created %s with the role "%s".', $email, $role));
+        $style->success(\sprintf('Created %s with the role "%s".', $email, $role));
 
         // Shown once, because only its hash is stored and nothing can recover it afterwards.
-        $io->writeln('Its API token, which is not recoverable and is shown only now:');
-        $io->writeln('');
-        $io->writeln('  ' . $created['token']);
-        $io->writeln('');
-        $io->writeln('Send it as: <comment>Authorization: Bearer ' . $created['token'] . '</comment>');
+        $style->writeln('Its API token, which is not recoverable and is shown only now:');
+        $style->writeln('');
+        $style->writeln('  ' . $created['token']);
+        $style->writeln('');
+        $style->writeln('Send it as: <comment>Authorization: Bearer ' . $created['token'] . '</comment>');
 
         return Command::SUCCESS;
     }
 
-    private function ask(SymfonyStyle $io, InputInterface $input, string $option, string $label): string
+    private function ask(SymfonyStyle $style, InputInterface $input, string $option, string $label): string
     {
         $given = $input->getOption($option);
 
@@ -109,7 +109,7 @@ class CreateAdminUserCommand extends Command
 
         // The console API is `mixed` on both sides — an option's value and an answer's — so
         // both are narrowed here, where they enter, rather than cast and hoped for.
-        $answered = $io->ask($label, null, static function (mixed $answer): string {
+        $answered = $style->ask($label, null, static function (mixed $answer): string {
             $given = \is_string($answer) ? \trim($answer) : '';
 
             if ($given === '') {
@@ -124,7 +124,7 @@ class CreateAdminUserCommand extends Command
         return $answered;
     }
 
-    private function password(SymfonyStyle $io, InputInterface $input): string
+    private function password(SymfonyStyle $style, InputInterface $input): string
     {
         $given = $input->getOption('password');
 
@@ -146,7 +146,7 @@ class CreateAdminUserCommand extends Command
             return $answer;
         });
 
-        $answered = $io->askQuestion($question);
+        $answered = $style->askQuestion($question);
         \assert(\is_string($answered));
 
         return $answered;

@@ -51,7 +51,7 @@ class IdempotencyKeyReused extends ConflictHttpException implements ProvidesApiP
             title: 'Idempotency key reused',
             status: $this->getStatusCode(),
             // No `expected`, matching RequestAlreadyInFlight: that half holds machine-readable
-            // rules — `allowed`, `minimum`, `supported` — and what this key had to satisfy
+            // rules — `allowed`, `minimum`, `maximum` — and what this key had to satisfy
             // cannot be written as one. "A key you have not used before" is prose, which is
             // what `detail` is for, and putting it here would hand a client reading
             // `metadata.expected` generically a sentence where every other type gives it data.

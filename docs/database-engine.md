@@ -127,7 +127,7 @@ Implement `Ajajaj\Doctrine\EntityIdGenerator` and point one service at it:
 
 ```yaml
 ajajaj.doctrine.entity_id_generator:
-    class: My\Port\PhpUuidV7Generator
+    class: My\Port\PhpUuidV7EntityIdGenerator
 ```
 
 No entity changes. `IdentifiableEntity` names the **service id**

@@ -37,7 +37,7 @@ readonly class ProblemMetadata
      *                                       flattening it is what lets a client tell a query
      *                                       parameter from a body field without guessing
      * @param array<string, mixed> $expected what the value had to satisfy — `allowed`,
-     *                                       `minimum`, `maximum`, `supported`. Absent when the
+     *                                       `minimum`, `maximum`. Absent when the
      *                                       problem is not about a value failing a rule
      * @param array<string, mixed> $extra    anything else this problem type publishes, and which
      *                                       is neither the input nor the rule — `product`, for
