@@ -9,10 +9,10 @@ use Ajajaj\Tests\WorkerModeWebTestCase;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * The entrypoint and `/health` are written by hand, so no serializer keeps their members
- * camelCase the way it does for resources.
+ * The entrypoint and `/health` are written by hand, so nothing but a test keeps their member
+ * names camelCase.
  */
-class UnversionedAnswersAreCamelCaseTest extends WorkerModeWebTestCase
+class HandWrittenAnswersAreCamelCaseTest extends WorkerModeWebTestCase
 {
     #[Test]
     public function the_entrypoint_names_its_members_in_camel_case(): void
@@ -28,7 +28,10 @@ class UnversionedAnswersAreCamelCaseTest extends WorkerModeWebTestCase
     {
         $health = $this->answerTo('/health');
 
-        self::assertArrayHasKey('workerMode', $health);
+        self::assertSame(
+            ['status', 'application', 'environment', 'php', 'symfony', 'workerMode', 'opcache', 'directories'],
+            \array_keys($health),
+        );
         self::assertIsArray($health['opcache']);
         self::assertSame(['validateTimestamps', 'preloadedScripts'], \array_keys($health['opcache']));
         self::assertIsArray($health['directories']);

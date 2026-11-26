@@ -21,8 +21,8 @@ readonly class UnknownFilterFieldDocumentation implements DocumentsProblemType
         return [
             'filter' => [
                 'type' => 'object',
-                'description' => 'The filter that was asked for. It is outside given/expected '
-                    . 'because no query parameter carried it.',
+                'description' => 'The filter that server-side code asked for, such as a '
+                    . 'pipeline hook. No query parameter carried it, so it is outside given/expected.',
                 'additionalProperties' => true,
                 'properties' => [
                     'field' => [
@@ -37,6 +37,7 @@ readonly class UnknownFilterFieldDocumentation implements DocumentsProblemType
 
     public function description(): string
     {
-        return 'The catalogue cannot filter by this field. `expected.allowed` lists the fields it can.';
+        return 'Server-side code filtered by a field the catalogue cannot filter by. '
+            . '`expected.allowed` lists the stored fields it can.';
     }
 }

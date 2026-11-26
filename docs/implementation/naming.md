@@ -12,7 +12,7 @@ reviewer.
 |---|---|---|
 | `allowed` | `supported`, `accepted`, `available` | the list of acceptable values in `metadata.expected` |
 | admin | administrator | `AdminUser`, `AdminUserFactory`, `ajajaj:admin:create` |
-| misshapen | misshaped | a value of the wrong shape |
+| misshapen | misshaped | where one word is needed for a value of the wrong shape, as in the slug `misshapen-query-parameter` |
 | `countMode` | `count` | the query parameter, in code, errors and published descriptions |
 | registry | vocabulary | the class holding what all modules declared (the *set* of names may still be called a vocabulary) |
 | create | diff | writing a new migration |
@@ -43,13 +43,15 @@ spelling: `serialize`, `authorization`, `Content-Type`.
 - The role is the suffix, and some roles have a folder: `*Command` in `Console/`, `*Documentation`
   in `<Module>/Api/Problem/`, `*Fixtures` in `DataFixtures/`; also `*Listener`, `*Pass` (compiler
   pass), `*Provider` and `*Processor` (API Platform).
-- An enum is named for the thing it chooses between: `UnknownTargetPolicy`.
+- An enum is named for the question its cases answer: `UnknownTargetPolicy` says what to do with
+  an unknown target.
 
 Importing two classes with one short name has its own rule in CLAUDE.md, *Aliased imports*.
 
 ## Exceptions
 
-- ✔ An exception is always in a folder named `Exceptions/`, so its namespace ends `\Exceptions`.
+- ✔ An exception in `src/` is always in a folder named `Exceptions/`, so its namespace ends
+  `\Exceptions`.
 - ✔ One that renders a problem (`ProvidesApiProblem`) is in `<Module>/Api/Exceptions/`; for the
   `Api` module that is `Api/Exceptions/`.
 - Any other one is in `Exceptions/` under the namespace whose contract it belongs to. A seam's
@@ -129,12 +131,12 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
   `maxLength`, `pattern`), a list of acceptable values is `allowed`, and anything else is named for
   what was expected (`permission`, `parameter`). A rule relating two parameters names the other
   one (`priceMax`), never `maximum`, which means the largest value *this* parameter may take.
-- `metadata.given.parameter` is always the name of a query parameter: a declared one, or the
+- `metadata.given.parameter` names a query parameter: a declared one, or the
   client's own spelling when the spelling is what is wrong (`unknown-query-parameter`,
   `misshapen-query-parameter`). Any other fact goes into a named object (`product: {code}`,
   `filter: {field}`).
 - A console command is `ajajaj:<subject>:<verb>`.
-- **One operation has one verb** in the command, the seam method and the Make target: `continue`,
+- **An operation of ours has one verb** in its command, seam method and Make target: `continue`,
   `reset`, `create`. The one exception is `make migrate`, which runs `continue` under the word
   every developer looks for.
 - Environment variables: our settings are `AJAJAJ_*`. A connection string keeps the ecosystem's
@@ -166,8 +168,7 @@ Renaming one of these breaks a client, a plugin or a deployment, so get it right
 - A data provider is a plural noun for its cases (`unacceptableCodes`). ✔ It has no `provide`
   prefix.
 - A test double is named for what it does, then the interface (`RecordingPipelineHook`). One that
-  several tests of a folder share lives in its `Fixture/`. Helpers for the whole suite sit at the
-  root of `tests/` (`FixedClock`).
+  several tests of a folder share lives in that folder's `Fixture/`.
 
 ## Files and Make targets
 

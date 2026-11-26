@@ -129,8 +129,9 @@ class NamingConventionsTest extends KernelTestCase
     #[Test]
     public function a_problem_documentation_is_named_for_its_slug(): void
     {
-        $published = '';
+        $published = [];
         $documentations = [];
+        $wrong = [];
 
         foreach (self::classes('src') as $class) {
             if ($class->isInterface()) {
@@ -138,7 +139,14 @@ class NamingConventionsTest extends KernelTestCase
             }
 
             if ($class->implementsInterface(ProvidesApiProblem::class)) {
-                $published .= (string) \file_get_contents((string) $class->getFileName());
+                $source = (string) \file_get_contents((string) $class->getFileName());
+                \preg_match_all('/\btype: \'([a-z0-9-]+)\'/', $source, $types);
+
+                if (\count($types[1]) !== 1) {
+                    $wrong[] = $class->getName() . ' should publish exactly one literal slug';
+                }
+
+                \array_push($published, ...$types[1]);
             }
 
             if ($class->implementsInterface(DocumentsProblemType::class)) {
@@ -147,7 +155,7 @@ class NamingConventionsTest extends KernelTestCase
         }
 
         self::assertNotSame([], $documentations);
-        $wrong = [];
+        self::assertSame(\array_unique($published), $published, 'Two exceptions publish one slug.');
 
         foreach ($documentations as $class) {
             $documentation = $class->newInstance();
@@ -155,7 +163,7 @@ class NamingConventionsTest extends KernelTestCase
             $slug = $documentation->typeSlug();
             $named = \str_replace('_', '-', self::snakeCase($class->getShortName()));
 
-            if ($named !== $slug . '-documentation' || !\str_contains($published, "type: '" . $slug . "'")) {
+            if ($named !== $slug . '-documentation' || !\in_array($slug, $published, true)) {
                 $wrong[] = $class->getName() . ' documents ' . $slug;
             }
         }
@@ -253,22 +261,33 @@ class NamingConventionsTest extends KernelTestCase
     public function test_services_and_aliases_follow_the_rules(): void
     {
         $wrong = [];
+        $testOnly = 0;
 
         foreach (self::services('services_test.yaml') as $id => $definition) {
             $target = \is_string($definition) ? \ltrim($definition, '@') : null;
             $target ??= \is_array($definition) ? ($definition['alias'] ?? null) : null;
 
-            if (\str_starts_with($id, 'test.') && $id !== 'test.' . (\is_string($target) ? $target : '')) {
-                $wrong[] = $id . ' is not test.<the id it aliases>';
+            if (\str_starts_with($id, 'test.')) {
+                if ($id !== 'test.' . (\is_string($target) ? $target : '')) {
+                    $wrong[] = $id . ' is not test.<the id it aliases>';
+                }
+
+                continue;
             }
 
-            $isOwnService = \is_array($definition) && isset($definition['class']);
+            // An abstract definition under its class name is a template, never a service.
+            if ($target !== null || (\is_array($definition) && ($definition['abstract'] ?? false) === true)) {
+                continue;
+            }
 
-            if ($isOwnService && \preg_match('/^ajajaj\.test\.[a-z0-9_]+$/', $id) !== 1) {
+            ++$testOnly;
+
+            if (\preg_match('/^ajajaj\.test\.[a-z0-9_]+$/', $id) !== 1) {
                 $wrong[] = $id . ' is not ajajaj.test.<thing>';
             }
         }
 
+        self::assertNotSame(0, $testOnly);
         self::assertSame([], $wrong);
     }
 
