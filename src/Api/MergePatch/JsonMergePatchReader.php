@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\MergePatch;
 
-use Ajajaj\Api\Exceptions\RequestBodyUnreadable;
-use Ajajaj\Api\Exceptions\RequestMediaTypeNotSupported;
+use Ajajaj\Api\MergePatch\Exceptions\RequestBodyUnreadable;
+use Ajajaj\Api\MergePatch\Exceptions\RequestMediaTypeNotSupported;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
-use Ajajaj\Catalogue\Exceptions\ProductLacksVariant;
+use Ajajaj\Catalogue\Entity\Exceptions\ProductLacksVariant;
 use Ajajaj\Doctrine\IdentifiableEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;

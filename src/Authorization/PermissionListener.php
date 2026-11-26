@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization;
 
-use Ajajaj\Authorization\Api\Exceptions\PermissionDenied;
+use Ajajaj\Authorization\Exceptions\PermissionDenied;
 use Ajajaj\Authorization\Permission\PermissionRegistry;
 use Ajajaj\Authorization\Viewer\ViewerResolver;
-use Ajajaj\Identity\Api\Exceptions\AuthenticationRequired;
+use Ajajaj\Exceptions\AuthenticationRequired;
 use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;

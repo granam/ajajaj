@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Pricing\Exceptions;
+namespace Ajajaj\Pricing\Price\Exceptions;
 
 /**
  * No price could be resolved. Raised rather than returning null because an unpriceable

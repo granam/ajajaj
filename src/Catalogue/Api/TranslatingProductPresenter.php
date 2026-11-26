@@ -7,7 +7,7 @@ namespace Ajajaj\Catalogue\Api;
 use Ajajaj\Catalogue\Api\Exceptions\CurrencyNotPriced;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\TranslationResolver;
-use Ajajaj\Pricing\Exceptions\PriceNotAvailable;
+use Ajajaj\Pricing\Price\Exceptions\PriceNotAvailable;
 use Ajajaj\Pricing\Price\PriceContext;
 use Ajajaj\Pricing\Price\PriceResolver;
 use Ajajaj\Stock\Availability\AvailabilityResolver;

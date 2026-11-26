@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Api\Exceptions;
+namespace Ajajaj\Exceptions;
 
 use Ajajaj\Api\Problem\ApiProblem;
 use Ajajaj\Api\Problem\ProvidesApiProblem;

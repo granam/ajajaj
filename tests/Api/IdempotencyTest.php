@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Api;
 
-use Ajajaj\Api\Exceptions\IdempotencyKeyReused;
-use Ajajaj\Api\Exceptions\IdempotencyStoreUnavailable;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyStoreUnavailable;
 use Ajajaj\Api\Idempotency\IdempotencyListener;
 use Ajajaj\Api\Idempotency\IdempotencyRecord;
 use Ajajaj\Api\Idempotency\IdempotencyStore;

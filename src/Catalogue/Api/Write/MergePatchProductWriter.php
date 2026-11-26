@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api\Write;
 
-use Ajajaj\Api\Exceptions\RequestFieldInvalid;
-use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Ajajaj\Api\MergePatch\MergePatchDocument;
 use Ajajaj\Api\MergePatch\PatchedValues;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\Problem\ViolationProblems;
 use Ajajaj\Catalogue\Code\ProductFactory;
+use Ajajaj\Catalogue\Entity\Exceptions\CurrencyInvalid;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
+use Ajajaj\Exceptions\RequestFieldInvalid;
+use Ajajaj\Exceptions\RequestHasSeveralProblems;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 

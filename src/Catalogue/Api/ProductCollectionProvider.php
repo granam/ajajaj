@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Api;
 
-use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
@@ -29,6 +28,7 @@ use Ajajaj\Catalogue\Source\Range;
 use Ajajaj\Catalogue\Source\ResolvedFilter;
 use Ajajaj\Catalogue\Source\SortDirection;
 use Ajajaj\Catalogue\Translation\RequestedLocale;
+use Ajajaj\Exceptions\RequestHasSeveralProblems;
 use Ajajaj\Pipeline\Pipeline;
 use Ajajaj\Pipeline\PipelineContext;
 use Ajajaj\Pipeline\PipelineStage;

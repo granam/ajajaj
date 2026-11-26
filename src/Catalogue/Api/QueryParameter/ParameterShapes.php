@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\OperationName;
-use Ajajaj\Catalogue\Api\Exceptions\QueryParameterHasWrongShape;
+use Ajajaj\Catalogue\Api\QueryParameter\Exceptions\QueryParameterHasWrongShape;
 
 /**
  * Refuses a parameter whose value arrived in the wrong shape, before that value is read.

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Entity;
 
+use Ajajaj\Catalogue\Entity\Exceptions\ProductLacksVariant;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
-use Ajajaj\Catalogue\Exceptions\ProductLacksVariant;
 use Ajajaj\Tests\FixedClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

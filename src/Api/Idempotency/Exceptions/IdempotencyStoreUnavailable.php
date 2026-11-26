@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Api\Exceptions;
+namespace Ajajaj\Api\Idempotency\Exceptions;
 
 use Ajajaj\Api\Idempotency\IdempotencyListener;
 use Ajajaj\Api\Problem\ApiProblem;

@@ -80,17 +80,32 @@ class NamingConventionsTest extends KernelTestCase
     }
 
     #[Test]
-    public function a_problem_exception_is_in_its_modules_api(): void
+    public function an_exception_is_beside_what_throws_it(): void
     {
+        $thrownFrom = [];
+
+        foreach (self::exceptions() as $class) {
+            $thrownFrom[$class->getName()] = [];
+        }
+
+        foreach (self::phpFiles('src') as $file) {
+            [$namespace, $created] = self::namespaceAndCreatedClasses($file);
+
+            foreach ($created as $class) {
+                if (isset($thrownFrom[$class]) && self::reflect($class)->getFileName() !== \realpath($file)) {
+                    $thrownFrom[$class][$namespace] = true;
+                }
+            }
+        }
+
+        self::assertNotSame([], \array_filter($thrownFrom));
         $misplaced = [];
 
-        foreach (self::classes('src') as $class) {
-            if (
-                $class->implementsInterface(ProvidesApiProblem::class)
-                && !$class->isInterface()
-                && \preg_match('/^Ajajaj(\\\\[A-Za-z]+)?\\\\Api\\\\Exceptions$/', $class->getNamespaceName()) !== 1
-            ) {
-                $misplaced[] = $class->getName();
+        foreach (\array_filter($thrownFrom) as $class => $namespaces) {
+            $expected = self::exceptionsNamespaceFor(\array_keys($namespaces));
+
+            if (self::reflect($class)->getNamespaceName() !== $expected) {
+                $misplaced[] = $class . ' belongs in ' . $expected;
             }
         }
 
@@ -503,6 +518,89 @@ class NamingConventionsTest extends KernelTestCase
         }
 
         return $types;
+    }
+
+    /**
+     * A class is created by `new Name` or by a call to one of its named constructors.
+     *
+     * @return array{string, list<string>} the file's namespace, and each class it creates
+     */
+    private static function namespaceAndCreatedClasses(string $file): array
+    {
+        $tokens = \array_values(\array_filter(
+            \PhpToken::tokenize((string) \file_get_contents($file)),
+            static fn(\PhpToken $token): bool => !$token->isIgnorable(),
+        ));
+        $names = [\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED];
+        $namespace = '';
+        $imports = [];
+        $created = [];
+
+        foreach ($tokens as $position => $token) {
+            [$next, $second, $third] = [
+                $tokens[$position + 1] ?? null,
+                $tokens[$position + 2] ?? null,
+                $tokens[$position + 3] ?? null,
+            ];
+
+            if ($next === null) {
+                continue;
+            }
+
+            if ($token->is(\T_NAMESPACE)) {
+                $namespace = $next->text;
+            } elseif ($token->is(\T_USE) && $next->is($names)) {
+                $alias = $second?->is(\T_AS) ? $third?->text : self::shortName($next->text);
+                $imports[(string) $alias] = \ltrim($next->text, '\\');
+            } elseif ($token->is(\T_NEW) && $next->is($names)) {
+                $created[] = self::resolvedName($next, $namespace, $imports);
+            } elseif (
+                $token->is($names)
+                && $next->is(\T_DOUBLE_COLON)
+                && $second?->is(\T_STRING)
+                && $third?->text === '('
+            ) {
+                $created[] = self::resolvedName($token, $namespace, $imports);
+            }
+        }
+
+        return [$namespace, $created];
+    }
+
+    /** @param array<string, string> $imports */
+    private static function resolvedName(\PhpToken $name, string $namespace, array $imports): string
+    {
+        if ($name->is(\T_NAME_FULLY_QUALIFIED)) {
+            return \substr($name->text, 1);
+        }
+
+        $segments = \explode('\\', $name->text);
+        $segments[0] = $imports[$segments[0]] ?? $namespace . '\\' . $segments[0];
+
+        return \implode('\\', $segments);
+    }
+
+    /** @param non-empty-list<string> $throwingNamespaces */
+    private static function exceptionsNamespaceFor(array $throwingNamespaces): string
+    {
+        $shared = \explode('\\', $throwingNamespaces[0]);
+
+        foreach ($throwingNamespaces as $namespace) {
+            $segments = \explode('\\', $namespace);
+            $length = 0;
+
+            while (isset($shared[$length], $segments[$length]) && $shared[$length] === $segments[$length]) {
+                ++$length;
+            }
+
+            $shared = \array_slice($shared, 0, $length);
+        }
+
+        if (\end($shared) === 'Exceptions') {
+            \array_pop($shared);
+        }
+
+        return \implode('\\', [...$shared, 'Exceptions']);
     }
 
     /** @return list<\ReflectionClass<object>> */

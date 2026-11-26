@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Catalogue\Exceptions;
+namespace Ajajaj\Catalogue\Entity\Exceptions;
 
 /**
  * Currencies are upper-case ISO 4217 alphabetic codes. Rejecting "czk" or "Kč" at

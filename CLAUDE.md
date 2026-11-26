@@ -69,9 +69,9 @@ broken:
 - A problem's slug and title are its exception's name: `SortFieldUnknown` publishes
   `sort-field-unknown`.
 - An implementation is *how* + *interface* (`DoctrineProductSource`).
-- An exception is in an `Exceptions/` folder; one that renders a problem is in
-  `<Module>/Api/Exceptions/`. No `Exception` suffix, and the name reads as what happened:
-  `SortFieldUnknown`, `ProductNotFound`, `ProductLacksVariant`.
+- An exception is in an `Exceptions/` folder beside the code that throws it; thrown from several
+  folders, it moves up to the closest one holding them all. No `Exception` suffix, and the name
+  reads as what happened: `SortFieldUnknown`, `ProductNotFound`, `ProductLacksVariant`.
 - Tags are `ajajaj.<module>.<thing>`, like service IDs, and singular.
 - A boolean column is `is_<state>`; an index we name is `idx_<table>_…` or `uniq_<table>_…`.
 

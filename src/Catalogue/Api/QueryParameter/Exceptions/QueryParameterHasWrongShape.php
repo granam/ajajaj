@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Catalogue\Api\Exceptions;
+namespace Ajajaj\Catalogue\Api\QueryParameter\Exceptions;
 
 use Ajajaj\Api\Problem\ApiProblem;
 use Ajajaj\Api\Problem\ProblemMetadata;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Catalogue\Api\Exceptions\QueryParameterInvalid;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**

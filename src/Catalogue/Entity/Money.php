@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Catalogue\Entity;
 
-use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
+use Ajajaj\Catalogue\Entity\Exceptions\CurrencyInvalid;
 use Doctrine\ORM\Mapping as ORM;
 
 /**

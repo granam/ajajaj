@@ -52,12 +52,12 @@ Importing two classes with one short name has its own rule in CLAUDE.md, *Aliase
 
 - ✔ An exception in `src/` is always in a folder named `Exceptions/`, so its namespace ends
   `\Exceptions`.
-- ✔ One that renders a problem (`ProvidesApiProblem`) is in `<Module>/Api/Exceptions/`; for the
-  `Api` module that is `Api/Exceptions/`.
-- Any other one is in `Exceptions/` under the namespace whose contract it belongs to. A seam's
-  exceptions stay with the seam: every `ProductSource` throws
-  `Catalogue/Source/Exceptions/CursorInvalid`. What belongs to the module's model goes in
-  `<Module>/Exceptions/`.
+- ✔ **That folder is beside the code that throws the exception**, however deep it is. What only
+  `Api/Idempotency/` throws is in `Api/Idempotency/Exceptions/`.
+- ✔ **One thrown from several folders moves up** into the `Exceptions/` of the closest folder
+  holding them all, which shows it is more general than any of them. `AuthenticationRequired`
+  is thrown in `Authorization/` and `Identity/`, so it is in `src/Exceptions/`. The test counts
+  where an exception is created; catching it elsewhere moves nothing.
 - ✔ No `Exception` suffix.
 - **A name reads as what happened or what is wrong, never as a thing or an enum:**
   `SortFieldUnknown`, not `UnknownSortField`, which reads as one kind of sort field.

@@ -6,7 +6,7 @@ namespace Ajajaj\Catalogue\Api\QueryParameter;
 
 use Ajajaj\Api\QueryParameter\OperationName;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
-use Ajajaj\Catalogue\Api\Exceptions\QueryParameterHasWrongShape;
+use Ajajaj\Catalogue\Api\QueryParameter\Exceptions\QueryParameterHasWrongShape;
 
 readonly class RegistryParameterShapes implements ParameterShapes
 {

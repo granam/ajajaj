@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Problem;
 
-use Ajajaj\Api\Exceptions\RequestFieldInvalid;
-use Ajajaj\Api\Exceptions\RequestHasSeveralProblems;
+use Ajajaj\Exceptions\RequestFieldInvalid;
+use Ajajaj\Exceptions\RequestHasSeveralProblems;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 

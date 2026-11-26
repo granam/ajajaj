@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Tests\Catalogue\Entity;
 
+use Ajajaj\Catalogue\Entity\Exceptions\CurrencyInvalid;
 use Ajajaj\Catalogue\Entity\Money;
-use Ajajaj\Catalogue\Exceptions\CurrencyInvalid;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

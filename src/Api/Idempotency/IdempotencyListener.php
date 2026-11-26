@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\Idempotency;
 
-use Ajajaj\Api\Exceptions\IdempotencyKeyReused;
-use Ajajaj\Api\Exceptions\IdempotencyKeyUnusable;
-use Ajajaj\Api\Exceptions\RequestAlreadyInFlight;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
+use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyUnusable;
+use Ajajaj\Api\Idempotency\Exceptions\RequestAlreadyInFlight;
 use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use Psr\Log\LoggerInterface;

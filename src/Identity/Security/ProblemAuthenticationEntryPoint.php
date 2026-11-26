@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Identity\Security;
 
-use Ajajaj\Identity\Api\Exceptions\AuthenticationRequired;
+use Ajajaj\Exceptions\AuthenticationRequired;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;

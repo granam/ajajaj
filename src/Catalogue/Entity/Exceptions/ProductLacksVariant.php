@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Catalogue\Exceptions;
+namespace Ajajaj\Catalogue\Entity\Exceptions;
 
 /**
  * A product always has at least one variant — the constructor creates one. Reaching this

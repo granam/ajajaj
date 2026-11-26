@@ -25,9 +25,9 @@ interface MergePatchReader
      *                                         creating a whole resource has no such ambiguity
      *                                         and takes plain JSON
      *
-     * @throws \Ajajaj\Api\Exceptions\RequestMediaTypeNotSupported when the Content-Type is not
+     * @throws \Ajajaj\Api\MergePatch\Exceptions\RequestMediaTypeNotSupported when the Content-Type is not
      *                                                           one of them — 415
-     * @throws \Ajajaj\Api\Exceptions\RequestBodyUnreadable       when the body is absent, is
+     * @throws \Ajajaj\Api\MergePatch\Exceptions\RequestBodyUnreadable       when the body is absent, is
      *                                                           not JSON, or is JSON that is
      *                                                           not an object. All three are
      *                                                           400: the endpoint could not

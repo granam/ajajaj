@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ajajaj\Authorization\Api\Exceptions;
+namespace Ajajaj\Authorization\Exceptions;
 
 use Ajajaj\Api\Problem\ApiProblem;
 use Ajajaj\Api\Problem\ProblemMetadata;
@@ -12,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /**
  * The credential was read and understood, and does not entitle its holder to this.
  *
- * Distinct from {@see \Ajajaj\Identity\Api\Exceptions\AuthenticationRequired} because the
+ * Distinct from {@see \Ajajaj\Exceptions\AuthenticationRequired} because the
  * remedies differ and a client must be able to tell them apart without parsing prose:
  * retrying a 401 with a credential can succeed, while retrying a 403 with the *same*
  * credential never will.

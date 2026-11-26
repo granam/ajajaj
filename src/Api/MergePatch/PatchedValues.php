@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api\MergePatch;
 
-use Ajajaj\Api\Exceptions\RequestFieldInvalid;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
+use Ajajaj\Exceptions\RequestFieldInvalid;
 
 /**
  * Reads a member of a patch as the type an endpoint needs, collecting the failure rather
