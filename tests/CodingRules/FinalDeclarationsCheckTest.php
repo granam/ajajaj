@@ -52,13 +52,13 @@ class FinalDeclarationsCheckTest extends TestCase
             'Open.php',
             "<?php\n// the final word\n/** final */\nclass Open\n{\n    public string \$final = 'final class Quoted';\n}\n",
         );
-        $this->write('notes.md', "final class NotPhp {}\n");
+        $this->write('notes.md', "<?php\nfinal class QuotedInNotes {}\n");
 
         self::assertSame([0, ''], $this->check($this->directory));
     }
 
     /**
-     * PHP lets the word name a constant, a case, a method or an argument.
+     * PHP lets the word name a class constant, a case, a method or an argument.
      */
     #[Test]
     public function the_word_used_as_a_name_is_not_a_declaration(): void
@@ -79,17 +79,36 @@ class FinalDeclarationsCheckTest extends TestCase
         $this->write('with-options', "#!/usr/bin/env -S php -d memory_limit=-1\n<?php\nfinal class First {}\n");
         $this->write('windows-ends', "#!/usr/bin/php\r\n<?php\r\nfinal class Second {}\r\n");
         $this->write('no-shebang', "<?php\nfinal class Third {}\n");
-        $this->write('shell', "#!/usr/bin/env bash\n# runs php\necho 'final class Fourth'\n");
+        $this->write('frankenphp', "#!/usr/local/bin/frankenphp php-cli\n<?php\nfinal class Fourth {}\n");
+        // Only the first line says what a script is.
+        $this->write(
+            'shell',
+            "#!/usr/bin/env bash\n# writes php\ncat > stub <<'STUB'\n<?php final class Stub {} ?>\nSTUB\n",
+        );
 
         [$exitCode, $output] = $this->check($this->directory);
 
         self::assertSame(1, $exitCode, $output);
 
-        foreach (['with-options:3', 'windows-ends:3', 'no-shebang:2'] as $place) {
+        foreach (['with-options:3', 'windows-ends:3', 'no-shebang:2', 'frankenphp:3'] as $place) {
             self::assertStringContainsString($place, $output);
         }
 
         self::assertStringNotContainsString('shell', $output);
+    }
+
+    /**
+     * PHP refuses this with a `CompileError`, which catching `ParseError` lets through.
+     */
+    #[Test]
+    public function a_modifier_php_refuses_never_reads_as_clean(): void
+    {
+        $this->write('Both.php', "<?php\nabstract final class Both {}\n");
+
+        [$exitCode, $output] = $this->check($this->directory);
+
+        self::assertSame(2, $exitCode, $output);
+        self::assertStringContainsString('Both.php', $output);
     }
 
     #[Test]

@@ -8,8 +8,9 @@ declare(strict_types=1);
  *
  * Usage: php bin/list-final-declarations.php <file-or-directory>...
  *
- * Asked of PHP's own parser, so the word in a comment or a string is not found, nor where it
- * names a constant, an enum case, a method or an argument.
+ * Reads `.php` files, and files with no extension that start with `<?php` or with a shebang
+ * line holding `php`. Asked of PHP's own parser, so the word in a comment or a string is not
+ * found, nor where it names a class constant, an enum case, a method or an argument.
  */
 
 $paths = \array_slice($argv, 1);
@@ -69,7 +70,7 @@ foreach ($files as $file) {
     // Without TOKEN_PARSE the word is a keyword even where it is only a name.
     try {
         $tokens = PhpToken::tokenize($source, \TOKEN_PARSE);
-    } catch (ParseError $error) {
+    } catch (CompileError $error) {
         \fwrite(\STDERR, \sprintf("Cannot parse %s:%d: %s\n", $file, $error->getLine(), $error->getMessage()));
 
         exit(2);
