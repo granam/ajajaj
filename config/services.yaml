@@ -27,8 +27,8 @@ services:
         Ajajaj\Api\Problem\DocumentsProblemType:
             tags: [ 'ajajaj.api.problem_type_documentation' ]
 
-        # A module names the problem types it publishes. Untagged, every error it raises would
-        # fail to render, since nothing else says what its `type` is.
+        # A module names the problem types it publishes. Untagged, its errors would reach clients
+        # under a parent's type, or under one made from their status.
         Ajajaj\Api\Problem\DeclaresProblemTypes:
             tags: [ 'ajajaj.api.problem_type_declaration' ]
 

@@ -45,13 +45,18 @@ them to the class name, and so every rename became a change of the API.
 The map replaces a decision against any table, made because a table goes stale the first time
 someone adds an exception and forgets the entry. That cannot pass unnoticed here:
 
-- `PublishedProblemTypesTest` fails for an exception in `src/` without its own entry, and pins every
-  published pair.
+- `PublishedProblemTypesTest` fails for an exception in `src/` without its own entry, and pins the
+  list of published types and titles. Which error publishes which of them is held by the tests of
+  the endpoints, `ErrorContractTest` first among them.
 - The container fails to build over an entry for a class that is gone or cannot be published, one
-  exception declared twice, or one slug declared for two.
-- At runtime an exception without an entry takes its nearest declared parent's type, which is what a
-  shop's subclass of ours got before. With none, rendering throws `ProblemTypeNotDeclared` rather
-  than inventing a type.
+  exception declared by two modules, or one slug declared for two. The same key twice in one map
+  never reaches it, since PHP keeps the last; PHPStan refuses that.
+- At runtime an exception without an entry takes its nearest declared parent's type, so a shop's
+  subclass of ours is published as its parent. One that writes its own `apiProblem()` must leave
+  `type` and `title` out of it.
+- An exception with no declared parent either, which only code outside `src/` can ship, is
+  published with a type made from its status, and logged as an error. The renderer runs inside
+  `kernel.exception`, where throwing would cost the client the whole problem body.
 
 A plugin that raises its own problem declares it in its own `DeclaresProblemTypes`, tagged
 `ajajaj.api.problem_type_declaration`.
@@ -107,7 +112,8 @@ a product.
 A module implements `DocumentsProblemType`, naming the exception it describes; the interface
 is the whole registration (`_instanceof` tags it), and the factory publishes each as its own
 component, named after the type in the map — `product-not-found` → `ProblemProductNotFound`, an
-`allOf` of the base schema plus its own `metadata` members.
+`allOf` of the base schema plus its own `metadata` members. The exception it names needs its own
+entry; a type inherited from a parent is refused when the docs are generated.
 
 What keeps that honest for a client is the base schema saying openness is **expected and
 bounded**: `additionalProperties: true` (RFC 9457 §3.2's MUST-ignore rule, in schema) plus

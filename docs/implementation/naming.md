@@ -56,8 +56,9 @@ Importing two classes with one short name has its own rule in CLAUDE.md, *Aliase
   `Api/Idempotency/` throws is in `Api/Idempotency/Exceptions/`.
 - ✔ **One thrown from several folders moves up** into the `Exceptions/` of the closest folder
   holding them all, which shows it is more general than any of them. `AuthenticationRequired`
-  is thrown in `Authorization/` and `Identity/`, so it is in `src/Exceptions/`. The test counts
-  where an exception is created; catching it elsewhere moves nothing.
+  is thrown in `Authorization/` and `Identity/`, so it is in `src/Exceptions/`. Catching it
+  elsewhere moves nothing. The test sees where an exception is created (`new`, or a static call on
+  it) rather than thrown, and fails on one it sees created nowhere.
 - ✔ No `Exception` suffix.
 - **A name reads as what happened or what is wrong, never as a thing or an enum:**
   `SortFieldUnknown`, not `UnknownSortField`, which reads as one kind of sort field.

@@ -72,8 +72,8 @@ abstract class CompileTimeDeclarationPass implements CompilerPassInterface
     abstract protected function whereDeclarationStateBelongs(): string;
 
     /**
-     * Anything making `new $class()` differ from what the container builds lets the names checked
-     * differ from the names served. Setter injection changes them without touching `arguments:`.
+     * Each of these would let the names served differ from the names checked on `new $class()`.
+     * They are listed one by one: setter injection, say, leaves `arguments:` empty.
      */
     protected function refuseDivergingDefinition(
         Definition $definition,

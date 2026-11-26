@@ -255,8 +255,9 @@ Full text: [query-parameters.md](docs/implementation/query-parameters.md)
   every environment. `detail` is prose nobody parses.
 - An exception gives its status and `metadata` (`ProvidesApiProblem`). **Its `type` and `title` are
   written only in its module's map** (`DeclaresProblemTypes`), keyed by `::class`, so renaming a
-  class never changes the API. A test fails on a missing entry; a duplicate fails the container
-  build.
+  class never changes either (only the debug-only `exception` member names the class). In `src/` a
+  test fails on a missing entry; anywhere else such an exception is published with a type made from
+  its status, and logged. A class or slug declared by two modules fails the container build.
 - `metadata.given` says where the bad input came from (`parameter`, `header`, `pointer`) and what it
   was; `metadata.expected` says what would be accepted. Name a location through `ProblemMetadata`'s
   factories (`forParameter()`, `forHeader()`, `forPointer()`), so no kind gets a second spelling;
