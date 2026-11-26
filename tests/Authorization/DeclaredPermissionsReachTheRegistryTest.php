@@ -26,7 +26,7 @@ class DeclaredPermissionsReachTheRegistryTest extends KernelTestCase
 
         // No narrowing assert: phpstan-symfony resolves the service id to its class from the
         // compiled container, so one would be a claim the analyser has already proved.
-        return self::getContainer()->get('test.ajajaj.authorization.permission_vocabulary');
+        return self::getContainer()->get('test.ajajaj.authorization.permission_registry');
     }
 
     #[Test]

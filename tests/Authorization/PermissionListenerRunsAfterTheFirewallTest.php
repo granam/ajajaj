@@ -18,7 +18,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * authenticated write answer 401, silently and everywhere at once. That constraint lives in a
  * number, and a number in our config is a claim about someone else's that nothing checks.
  *
- * It is not written as an `ajajaj.ordered_listener` position, which is how every other
+ * It is not written as an `ajajaj.ordering.listener` position, which is how every other
  * listener here states its order, because OrderedListenerPass emits **one contiguous block per
  * event**: anchoring this below the firewall would drag `ContentNegotiationListener` down with
  * it, from 30 to under 8. The two want opposite sides of the same anchor, which one block

@@ -29,7 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class OrderedDecoratorPass implements CompilerPassInterface
 {
-    public const string TAG = 'ajajaj.ordered_decorator';
+    public const string TAG = 'ajajaj.ordering.decorator';
 
     /**
      * The gap between emitted priorities.

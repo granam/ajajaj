@@ -30,7 +30,7 @@ class PermissionsNamedByOperationsExistTest extends KernelTestCase
 
         // No narrowing asserts: phpstan-symfony resolves each id to its class from the
         // compiled container, so one would restate what the analyser has already proved.
-        $registry = $container->get('test.ajajaj.authorization.permission_vocabulary');
+        $registry = $container->get('test.ajajaj.authorization.permission_registry');
         $resourceNames = $container->get('test.api_platform.metadata.resource.name_collection_factory');
         $metadata = $container->get('test.api_platform.metadata.resource.metadata_collection_factory');
 

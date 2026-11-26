@@ -82,10 +82,10 @@ framework offers. So decorators declare position the same way listeners do, and
 `OrderedDecoratorPass` emits the numbers.
 
 ```yaml
-ajajaj.api.declared_parameter_open_api_factory:
+ajajaj.api.declared_query_parameter_open_api_factory:
     decorates: api_platform.openapi.factory
     tags:
-        - { name: ajajaj.ordered_decorator, decorator: declared_parameters, after: [problem_schema] }
+        - { name: ajajaj.ordering.decorator, decorator: declared_parameters, after: [problem_schema] }
 ```
 
 `decorator` is the stable name, deliberately not the service id — an id is a deployment detail a
@@ -130,7 +130,7 @@ choosing them.
 ```yaml
 ajajaj.api.unsupported_format_exception_listener:
     tags:
-        - { name: ajajaj.ordered_listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
+        - { name: ajajaj.ordering.listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
 ```
 
 That replaced `priority: 16` carrying the comment *"ahead of the renderer, which must see the
@@ -157,7 +157,7 @@ the priority, and `after: router` is then an ordinary constraint:
 ```yaml
 ajajaj.api.content_negotiation_listener:
     tags:
-        - { name: ajajaj.ordered_listener, listener: content_negotiation, event: kernel.request, after: [router] }
+        - { name: ajajaj.ordering.listener, listener: content_negotiation, event: kernel.request, after: [router] }
 ```
 
 That constraint is real, and was previously unwritten: `ContentNegotiationListener` reads route
@@ -215,7 +215,7 @@ A shop building on this core can always write a plain `kernel.event_listener` ta
 Sometimes that genuinely is the clearest thing — a listener that must sit at a specific point in a
 vendor sequence nobody has anchored.
 
-What is *not* allowed is declaring both on one service: `ajajaj.ordered_listener` plus a
+What is *not* allowed is declaring both on one service: `ajajaj.ordering.listener` plus a
 `priority` fails the build, because this pass emits the priority and the two cannot both hold.
 Silently letting the declared position win over the written number would be worse than either.
 

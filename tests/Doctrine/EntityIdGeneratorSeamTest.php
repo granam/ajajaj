@@ -73,7 +73,7 @@ class EntityIdGeneratorSeamTest extends KernelTestCase
 
         $named = $attributes[0]->newInstance()->class;
 
-        self::assertSame('ajajaj.doctrine.id_generator', $named);
+        self::assertSame('ajajaj.doctrine.entity_id_generator', $named);
         self::assertFalse(
             \class_exists($named),
             'The attribute must carry a service id, not a class name — a class name is silently '
@@ -93,7 +93,7 @@ class EntityIdGeneratorSeamTest extends KernelTestCase
         self::bootKernel();
 
         self::assertSame(
-            self::getContainer()->get('test.ajajaj.doctrine.id_generator'),
+            self::getContainer()->get('test.ajajaj.doctrine.entity_id_generator'),
             self::getContainer()->get('test.' . PostgresUuidV7EntityIdGenerator::class),
             'The FQCN must alias the dotted service, not be a second instance of it.',
         );

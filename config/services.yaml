@@ -20,7 +20,7 @@ services:
         # missing pipeline hook is close to undiagnosable — nothing errors, the response is
         # merely subtly wrong.
         Ajajaj\Pipeline\PipelineHook:
-            tags: [ 'ajajaj.pipeline_hook' ]
+            tags: [ 'ajajaj.pipeline.hook' ]
 
         # Same reasoning: a module documents its own problem types by implementing the
         # interface, and an untagged one would simply vanish from /docs with nothing failing.
@@ -31,21 +31,21 @@ services:
         # declaration would leave doctrine:schema:validate failing over a sequence that is
         # in fact expected — the exact noise the declaration exists to remove.
         Ajajaj\Catalogue\Code\DeclaresCodeSequences:
-            tags: [ 'ajajaj.catalogue.code_sequences' ]
+            tags: [ 'ajajaj.catalogue.code_sequence_declaration' ]
 
         # And again: a module declares the query parameters it adds to an operation, and an
         # untagged declaration would leave the endpoint refusing as unknown the very name
         # its author had just declared — pointing the investigation at the endpoint rather
         # than at the missing tag.
         Ajajaj\Api\QueryParameter\DeclaresQueryParameters:
-            tags: [ 'ajajaj.api.query_parameters' ]
+            tags: [ 'ajajaj.api.query_parameter_declaration' ]
 
         # And again: a module names the permissions it brings to the vocabulary. An untagged
         # declaration would leave every name it meant to publish undeclared — so an endpoint
         # requiring one refuses it as unknown, which reads as a typo in the endpoint rather
         # than as a missing tag on the module that owns the name.
         Ajajaj\Authorization\Permission\DeclaresPermissions:
-            tags: [ 'ajajaj.authorization.permissions' ]
+            tags: [ 'ajajaj.authorization.permission_declaration' ]
 
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
@@ -87,7 +87,7 @@ services:
             # anchor because RouterListener is Symfony's and has no name in our vocabulary —
             # and its number is asserted against the real dispatcher by a test, so a framework
             # upgrade that moves it fails there instead of silently reordering this.
-            - { name: ajajaj.ordered_listener, listener: content_negotiation, event: kernel.request, after: [router] }
+            - { name: ajajaj.ordering.listener, listener: content_negotiation, event: kernel.request, after: [router] }
     Ajajaj\Api\ContentNegotiationListener:
         alias: ajajaj.api.content_negotiation_listener
 
@@ -101,6 +101,11 @@ services:
     Ajajaj\Api\ApiFormatNegotiator:
         alias: ajajaj.api.format_negotiator
 
+    ajajaj.api.version_negotiator:
+        class: Ajajaj\Api\ApiVersionNegotiator
+    Ajajaj\Api\ApiVersionNegotiator:
+        alias: ajajaj.api.version_negotiator
+
     # Republishes API Platform's bare 406 in this API's own vocabulary. Its routes negotiate
     # format themselves — correctly, each against its own format list — but report the refusal
     # as an undocumented status-derived type with empty metadata.
@@ -110,7 +115,7 @@ services:
             # The renderer must see the translated exception rather than the framework's. That
             # was `priority: 16` with this sentence beside it — the intent in prose, the number
             # in code, and nothing tying them together.
-            - { name: ajajaj.ordered_listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
+            - { name: ajajaj.ordering.listener, listener: unsupported_format_exception, event: kernel.exception, before: [json_exception] }
     Ajajaj\Api\UnsupportedFormatExceptionListener:
         alias: ajajaj.api.unsupported_format_exception_listener
 
@@ -119,7 +124,7 @@ services:
         arguments:
             $debug: '%kernel.debug%'
         tags:
-            - { name: ajajaj.ordered_listener, listener: json_exception, event: kernel.exception }
+            - { name: ajajaj.ordering.listener, listener: json_exception, event: kernel.exception }
     Ajajaj\Api\JsonExceptionListener:
         alias: ajajaj.api.json_exception_listener
 
@@ -143,7 +148,7 @@ services:
         class: Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory
         decorates: api_platform.openapi.factory
         tags:
-            - { name: ajajaj.ordered_decorator, decorator: problem_schema }
+            - { name: ajajaj.ordering.decorator, decorator: problem_schema }
         arguments:
             $decorated: '@.inner'
             $problemTypeDocumentation: !tagged_iterator ajajaj.api.problem_type_documentation
@@ -198,19 +203,19 @@ services:
     # `#[ORM\CustomIdGenerator(class: ...)]` against it, which is why IdentifiableEntity
     # names *this service id* rather than a class: the ORM's own path would do
     # `new $class()`, with no constructor arguments and no container.
-    ajajaj.doctrine.id_generator:
+    ajajaj.doctrine.entity_id_generator:
         class: Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator
     Ajajaj\Doctrine\EntityIdGenerator:
-        alias: ajajaj.doctrine.id_generator
+        alias: ajajaj.doctrine.entity_id_generator
 
     # The FQCN service the src/ resource loader would otherwise create is removed, because
     # autoconfiguration would tag it too and the locator would then hold *two* generators for
     # this class. That is the one duplicate that does damage: a port re-points
-    # ajajaj.doctrine.id_generator as documented, the FQCN copy keeps constructing the
+    # ajajaj.doctrine.entity_id_generator as documented, the FQCN copy keeps constructing the
     # PostgreSQL generator, and anything reaching it serves ids from the wrong engine with
     # nothing to show for it. An alias collapses the two onto one instance.
     Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator:
-        alias: ajajaj.doctrine.id_generator
+        alias: ajajaj.doctrine.entity_id_generator
 
     ajajaj.catalogue.code_generator:
         class: Ajajaj\Catalogue\Code\SequenceCodeGenerator
@@ -243,20 +248,20 @@ services:
     # Turns a declared schema change into statements for whichever platform is connected —
     # the whole point of a rendered migration, and the reason a port stops hand-writing the
     # structural half of its set. See docs/platform-rendered-migrations.md.
-    ajajaj.migrations.schema_renderer:
+    ajajaj.migrations.schema_migration_renderer:
         class: Ajajaj\Migrations\SchemaMigrationRenderer
     Ajajaj\Migrations\SchemaMigrationRenderer:
-        alias: ajajaj.migrations.schema_renderer
+        alias: ajajaj.migrations.schema_migration_renderer
 
     ajajaj.migrations.schema_migration_handler:
         class: Ajajaj\Migrations\SchemaMigrationHandler
     Ajajaj\Migrations\SchemaMigrationHandler:
         alias: ajajaj.migrations.schema_migration_handler
 
-    ajajaj.catalogue.code_sequences.catalogue:
+    ajajaj.catalogue.code_sequences:
         class: Ajajaj\Catalogue\Code\CatalogueCodeSequences
     Ajajaj\Catalogue\Code\CatalogueCodeSequences:
-        alias: ajajaj.catalogue.code_sequences.catalogue
+        alias: ajajaj.catalogue.code_sequences
 
     # Makes the runtime-created code sequences part of the schema Doctrine expects, so
     # `doctrine:schema:validate` describes the database that exists instead of offering to
@@ -264,7 +269,7 @@ services:
     ajajaj.catalogue.code_sequence_schema_listener:
         class: Ajajaj\Catalogue\Code\CodeSequenceSchemaListener
         arguments:
-            $declarations: !tagged_iterator ajajaj.catalogue.code_sequences
+            $declarations: !tagged_iterator ajajaj.catalogue.code_sequence_declaration
         tags:
             - { name: doctrine.event_listener, event: postGenerateSchema }
     Ajajaj\Catalogue\Code\CodeSequenceSchemaListener:
@@ -281,55 +286,55 @@ services:
     ajajaj.api.query_parameter_registry:
         class: Ajajaj\Api\QueryParameter\QueryParameterRegistry
         arguments:
-            $declarations: !tagged_iterator ajajaj.api.query_parameters
+            $declarations: !tagged_iterator ajajaj.api.query_parameter_declaration
     Ajajaj\Api\QueryParameter\QueryParameterRegistry:
         alias: ajajaj.api.query_parameter_registry
 
     # Appends every declared parameter to the operation that accepts it. A decorator because
     # attribute arguments must be constant expressions, so a set collected from tagged
     # services cannot be written into #[ApiResource] at all.
-    ajajaj.api.declared_parameter_open_api_factory:
+    ajajaj.api.declared_query_parameter_open_api_factory:
         class: Ajajaj\Api\QueryParameter\DeclaredQueryParameterOpenApiFactory
         decorates: api_platform.openapi.factory
         tags:
             # `after` is call order, the same sentence PipelineHook's after/before make: this
             # factory's work happens after the problem-schema factory's, so it appends its
             # parameters to a document that already carries the error schemas.
-            - { name: ajajaj.ordered_decorator, decorator: declared_parameters, after: [problem_schema] }
+            - { name: ajajaj.ordering.decorator, decorator: declared_parameters, after: [problem_schema] }
         arguments:
             $decorated: '@.inner'
     Ajajaj\Api\QueryParameter\DeclaredQueryParameterOpenApiFactory:
-        alias: ajajaj.api.declared_parameter_open_api_factory
+        alias: ajajaj.api.declared_query_parameter_open_api_factory
 
-    ajajaj.catalogue.api.query_parameters:
+    ajajaj.catalogue.query_parameters:
         class: Ajajaj\Catalogue\Api\QueryParameter\CatalogueQueryParameters
     Ajajaj\Catalogue\Api\QueryParameter\CatalogueQueryParameters:
-        alias: ajajaj.catalogue.api.query_parameters
+        alias: ajajaj.catalogue.query_parameters
 
     # Refuses a value whose shape does not match its parameter's name, before that value is
     # read. Both providers use it, because ParameterBag throws on a non-scalar value wherever
     # it is asked — so a check living inside one endpoint would leave the other answering in
     # the framework's vocabulary rather than this API's.
-    ajajaj.catalogue.api.parameter_shapes:
+    ajajaj.catalogue.parameter_shapes:
         class: Ajajaj\Catalogue\Api\QueryParameter\RegistryParameterShapes
     Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes:
-        alias: ajajaj.catalogue.api.parameter_shapes
+        alias: ajajaj.catalogue.parameter_shapes
 
     # The union of every module's permission declarations, built once at compile time. A
     # role holds names from here and an endpoint requires names from here, so a name nobody
     # declared cannot be granted or required — which is what lets the vocabulary be
     # published as a contract rather than described approximately.
-    ajajaj.authorization.permission_vocabulary:
+    ajajaj.authorization.permission_registry:
         class: Ajajaj\Authorization\Permission\PermissionRegistry
         arguments:
-            $declarations: !tagged_iterator ajajaj.authorization.permissions
+            $declarations: !tagged_iterator ajajaj.authorization.permission_declaration
     Ajajaj\Authorization\Permission\PermissionRegistry:
-        alias: ajajaj.authorization.permission_vocabulary
+        alias: ajajaj.authorization.permission_registry
 
-    ajajaj.catalogue.authorization.permissions:
+    ajajaj.catalogue.permissions:
         class: Ajajaj\Catalogue\Authorization\CataloguePermissions
     Ajajaj\Catalogue\Authorization\CataloguePermissions:
-        alias: ajajaj.catalogue.authorization.permissions
+        alias: ajajaj.catalogue.permissions
 
     # Who is asking, resolved per request from the security token. Never cached on the
     # service: the kernel is resident under worker mode, so a held viewer is the next
@@ -348,7 +353,7 @@ services:
             # Below Symfony's firewall, so a token exists to resolve, and above API Platform's
             # providers, so nothing is fetched for a request that will be refused.
             #
-            # A raw priority rather than an `ajajaj.ordered_listener` position, and the one
+            # A raw priority rather than an `ajajaj.ordering.listener` position, and the one
             # place in this project that is right. OrderedListenerPass emits **one contiguous
             # block per event**, bounded by the tightest anchor any member names — so anchoring
             # this to the firewall would drag ContentNegotiationListener down with it, from 30
@@ -379,7 +384,7 @@ services:
     # all. Probing found exactly that: with Valkey stopped, a plain POST /products answered 500
     # with the connection error in `detail`. The store then wraps the first real use in its own
     # error, so failing is confined to requests that actually asked for idempotency.
-    ajajaj.api.idempotency.valkey:
+    ajajaj.api.idempotency_valkey:
         class: Redis
         lazy: true
         # Public because the store reaches it through a service locator rather than by
@@ -403,21 +408,21 @@ services:
     # table needs a sweeper, and a sweeper nobody runs turns the retention window into
     # "forever". A deployment that wants durability across a restart, or an operator able to
     # read what a client retried, is exactly who supplies their own.
-    ajajaj.api.idempotency.store:
+    ajajaj.api.idempotency_store:
         class: Ajajaj\Api\Idempotency\ValkeyIdempotencyStore
         arguments:
             # A locator rather than the connection itself: resolving the service is what
             # opens the socket, so a request carrying no key never touches Valkey at all.
             $connection: !service_locator
-                ajajaj.api.idempotency.valkey: '@ajajaj.api.idempotency.valkey'
+                ajajaj.api.idempotency_valkey: '@ajajaj.api.idempotency_valkey'
             $retentionSeconds: '%ajajaj.api.idempotency.retention_seconds%'
     Ajajaj\Api\Idempotency\IdempotencyStore:
-        alias: ajajaj.api.idempotency.store
+        alias: ajajaj.api.idempotency_store
 
     # Transport-level, so the next write endpoint inherits replay protection without its
     # author knowing this class exists — the argument ContentNegotiationListener and
     # PermissionListener both make.
-    ajajaj.api.idempotency.listener:
+    ajajaj.api.idempotency_listener:
         class: Ajajaj\Api\Idempotency\IdempotencyListener
         tags:
             # A raw priority, and the second place in this project that is right — for exactly
@@ -440,7 +445,7 @@ services:
             # response subtly unlike the one the client received.
             - { name: kernel.event_listener, event: kernel.response, method: onKernelResponse, priority: -64 }
     Ajajaj\Api\Idempotency\IdempotencyListener:
-        alias: ajajaj.api.idempotency.listener
+        alias: ajajaj.api.idempotency_listener
 
     # Issuing and lookup live in one service so they cannot hash differently — a pair that
     # disagreed would mint tokens nothing could ever authenticate.
@@ -459,31 +464,31 @@ services:
     Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint:
         alias: ajajaj.identity.authentication_entry_point
 
-    ajajaj.identity.administrator_factory:
+    ajajaj.identity.admin_user_factory:
         class: Ajajaj\Identity\AdminUserFactory
     Ajajaj\Identity\AdminUserFactory:
-        alias: ajajaj.identity.administrator_factory
+        alias: ajajaj.identity.admin_user_factory
 
-    ajajaj.catalogue.api.product_provider:
+    ajajaj.catalogue.product_provider:
         class: Ajajaj\Catalogue\Api\ProductProvider
         arguments:
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_provider' ]
     Ajajaj\Catalogue\Api\ProductProvider:
-        alias: ajajaj.catalogue.api.product_provider
+        alias: ajajaj.catalogue.product_provider
 
-    ajajaj.catalogue.api.product_collection_provider:
+    ajajaj.catalogue.product_collection_provider:
         class: Ajajaj\Catalogue\Api\ProductCollectionProvider
         arguments:
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_provider' ]
     Ajajaj\Catalogue\Api\ProductCollectionProvider:
-        alias: ajajaj.catalogue.api.product_collection_provider
+        alias: ajajaj.catalogue.product_collection_provider
 
-    ajajaj.catalogue.api.product_presenter:
+    ajajaj.catalogue.product_presenter:
         class: Ajajaj\Catalogue\Api\TranslatingProductPresenter
     Ajajaj\Catalogue\Api\ProductPresenter:
-        alias: ajajaj.catalogue.api.product_presenter
+        alias: ajajaj.catalogue.product_presenter
 
     # The write path. It reads the raw request body rather than a deserialized DTO, because
     # a typed DTO cannot tell an omitted member from one sent as null — and that difference
@@ -503,21 +508,21 @@ services:
 
     # What merge-patch means for a product, kept apart from the HTTP wiring so the bulk
     # import can apply the same semantics per row instead of reproducing them.
-    ajajaj.catalogue.api.product_writer:
+    ajajaj.catalogue.product_writer:
         class: Ajajaj\Catalogue\Api\Write\MergePatchProductWriter
         arguments:
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
             $defaultLocale: '%env(AJAJAJ_DEFAULT_LOCALE)%'
     Ajajaj\Catalogue\Api\Write\ProductWriter:
-        alias: ajajaj.catalogue.api.product_writer
+        alias: ajajaj.catalogue.product_writer
 
-    ajajaj.catalogue.api.product_write_processor:
+    ajajaj.catalogue.product_write_processor:
         class: Ajajaj\Catalogue\Api\Write\ProductWriteProcessor
         arguments:
             $defaultCurrency: '%env(AJAJAJ_DEFAULT_CURRENCY)%'
         tags: [ 'api_platform.state_processor' ]
     Ajajaj\Catalogue\Api\Write\ProductWriteProcessor:
-        alias: ajajaj.catalogue.api.product_write_processor
+        alias: ajajaj.catalogue.product_write_processor
 
     # The default data source. Swapping this one line to an OpenSearch implementation is
     # the entire migration — no caller mentions Doctrine (docs/data-sources.md).
@@ -593,7 +598,112 @@ services:
     ajajaj.pipeline.pipeline:
         class: Ajajaj\Pipeline\OrderedPipeline
         arguments:
-            $hooks: !tagged_iterator ajajaj.pipeline_hook
+            $hooks: !tagged_iterator ajajaj.pipeline.hook
             $guardPageMembership: '%ajajaj.pipeline.guard_page_membership%'
     Ajajaj\Pipeline\Pipeline:
         alias: ajajaj.pipeline.pipeline
+
+    # Controllers, commands and problem documentation are collected by their autoconfigured
+    # tags. They have dotted IDs like every other service (docs/implementation/naming.md).
+
+    ajajaj.api.entrypoint_controller:
+        class: Ajajaj\Controller\ApiEntrypointController
+    Ajajaj\Controller\ApiEntrypointController:
+        alias: ajajaj.api.entrypoint_controller
+        public: true
+
+    ajajaj.api.health_controller:
+        class: Ajajaj\Controller\HealthController
+    Ajajaj\Controller\HealthController:
+        alias: ajajaj.api.health_controller
+        public: true
+
+    ajajaj.identity.create_admin_user_command:
+        class: Ajajaj\Identity\Console\CreateAdminUserCommand
+    Ajajaj\Identity\Console\CreateAdminUserCommand:
+        alias: ajajaj.identity.create_admin_user_command
+
+    ajajaj.migrations.continue_migrations_command:
+        class: Ajajaj\Migrations\Console\ContinueMigrationsCommand
+    Ajajaj\Migrations\Console\ContinueMigrationsCommand:
+        alias: ajajaj.migrations.continue_migrations_command
+
+    ajajaj.migrations.create_migration_command:
+        class: Ajajaj\Migrations\Console\CreateMigrationCommand
+    Ajajaj\Migrations\Console\CreateMigrationCommand:
+        alias: ajajaj.migrations.create_migration_command
+
+    ajajaj.migrations.reset_migrations_command:
+        class: Ajajaj\Migrations\Console\ResetMigrationsCommand
+    Ajajaj\Migrations\Console\ResetMigrationsCommand:
+        alias: ajajaj.migrations.reset_migrations_command
+
+    ajajaj.api.idempotency_key_reused_documentation:
+        class: Ajajaj\Api\Problem\IdempotencyKeyReusedDocumentation
+    Ajajaj\Api\Problem\IdempotencyKeyReusedDocumentation:
+        alias: ajajaj.api.idempotency_key_reused_documentation
+
+    ajajaj.api.idempotency_store_unavailable_documentation:
+        class: Ajajaj\Api\Problem\IdempotencyStoreUnavailableDocumentation
+    Ajajaj\Api\Problem\IdempotencyStoreUnavailableDocumentation:
+        alias: ajajaj.api.idempotency_store_unavailable_documentation
+
+    ajajaj.api.invalid_request_field_documentation:
+        class: Ajajaj\Api\Problem\InvalidRequestFieldDocumentation
+    Ajajaj\Api\Problem\InvalidRequestFieldDocumentation:
+        alias: ajajaj.api.invalid_request_field_documentation
+
+    ajajaj.api.request_already_in_flight_documentation:
+        class: Ajajaj\Api\Problem\RequestAlreadyInFlightDocumentation
+    Ajajaj\Api\Problem\RequestAlreadyInFlightDocumentation:
+        alias: ajajaj.api.request_already_in_flight_documentation
+
+    ajajaj.api.unreadable_request_body_documentation:
+        class: Ajajaj\Api\Problem\UnreadableRequestBodyDocumentation
+    Ajajaj\Api\Problem\UnreadableRequestBodyDocumentation:
+        alias: ajajaj.api.unreadable_request_body_documentation
+
+    ajajaj.api.unsupported_api_format_documentation:
+        class: Ajajaj\Api\Problem\UnsupportedApiFormatDocumentation
+    Ajajaj\Api\Problem\UnsupportedApiFormatDocumentation:
+        alias: ajajaj.api.unsupported_api_format_documentation
+
+    ajajaj.api.unsupported_api_version_documentation:
+        class: Ajajaj\Api\Problem\UnsupportedApiVersionDocumentation
+    Ajajaj\Api\Problem\UnsupportedApiVersionDocumentation:
+        alias: ajajaj.api.unsupported_api_version_documentation
+
+    ajajaj.api.unsupported_request_media_type_documentation:
+        class: Ajajaj\Api\Problem\UnsupportedRequestMediaTypeDocumentation
+    Ajajaj\Api\Problem\UnsupportedRequestMediaTypeDocumentation:
+        alias: ajajaj.api.unsupported_request_media_type_documentation
+
+    ajajaj.api.unusable_idempotency_key_documentation:
+        class: Ajajaj\Api\Problem\UnusableIdempotencyKeyDocumentation
+    Ajajaj\Api\Problem\UnusableIdempotencyKeyDocumentation:
+        alias: ajajaj.api.unusable_idempotency_key_documentation
+
+    ajajaj.authorization.permission_denied_documentation:
+        class: Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation
+    Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation:
+        alias: ajajaj.authorization.permission_denied_documentation
+
+    ajajaj.catalogue.misshaped_query_parameter_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\MisshapedQueryParameterDocumentation
+    Ajajaj\Catalogue\Api\Problem\MisshapedQueryParameterDocumentation:
+        alias: ajajaj.catalogue.misshaped_query_parameter_documentation
+
+    ajajaj.catalogue.product_not_found_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation
+    Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation:
+        alias: ajajaj.catalogue.product_not_found_documentation
+
+    ajajaj.catalogue.unknown_query_parameter_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation
+    Ajajaj\Catalogue\Api\Problem\UnknownQueryParameterDocumentation:
+        alias: ajajaj.catalogue.unknown_query_parameter_documentation
+
+    ajajaj.identity.authentication_required_documentation:
+        class: Ajajaj\Identity\Api\Problem\AuthenticationRequiredDocumentation
+    Ajajaj\Identity\Api\Problem\AuthenticationRequiredDocumentation:
+        alias: ajajaj.identity.authentication_required_documentation

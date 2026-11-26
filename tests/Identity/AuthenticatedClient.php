@@ -39,7 +39,7 @@ readonly class AuthenticatedClient
         // Fetched by the test-only public aliases rather than by class name: the real
         // services are private, and phpstan-symfony resolves both ids to their classes, so
         // no narrowing assert is needed — one would be a claim the analyser has already proved.
-        $entityManager = $container->get('test.ajajaj.identity.entity_manager');
+        $entityManager = $container->get('test.doctrine.orm.default_entity_manager');
         $tokens = $container->get('test.ajajaj.identity.api_tokens');
 
         $now = FixedClock::instant();
@@ -82,7 +82,7 @@ readonly class AuthenticatedClient
      */
     public static function deactivate(KernelBrowser $client, string $email): void
     {
-        $entityManager = $client->getContainer()->get('test.ajajaj.identity.entity_manager');
+        $entityManager = $client->getContainer()->get('test.doctrine.orm.default_entity_manager');
 
         $user = $entityManager->getRepository(User::class)->findOneBy(['email' => $email]);
         \assert($user instanceof User);

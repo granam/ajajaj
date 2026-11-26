@@ -39,8 +39,9 @@ and what the ordering graph names.
 ### Service IDs are snake_case with dots
 
 - **Every Symfony service has a `snake_case.dot.notation` ID, named `ajajaj.<module>.<thing>`**
-  after the twelve modules in [docs/modules-and-roadmap.md](docs/modules-and-roadmap.md). Non-PHP
-  config references that ID. **Never `app.*`:** it belongs to the shop built *on* this core.
+  (data fixtures excepted). How `<module>` and `<thing>` follow from the class is in
+  [naming.md](docs/implementation/naming.md). Non-PHP config references that ID. **Never `app.*`:**
+  it belongs to the shop built *on* this core.
 - Why dotted: services are referred to from outside PHP, and an IDE class rename silently breaks an
   FQCN written as a string in YAML.
 - Add an FQCN `alias:` for **how a caller would name the service**: on the interface when it is a

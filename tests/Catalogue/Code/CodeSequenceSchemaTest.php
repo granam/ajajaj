@@ -28,7 +28,7 @@ class CodeSequenceSchemaTest extends KernelTestCase
      */
     private function declaredSequenceNames(): array
     {
-        $declaration = self::getContainer()->get('test.ajajaj.catalogue.code_sequences.catalogue');
+        $declaration = self::getContainer()->get('test.ajajaj.catalogue.code_sequences');
 
         return \array_map(CodeSequenceName::forPrefix(...), $declaration->codeSequencePrefixes());
     }

@@ -113,7 +113,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     '406' => new ResponseModel(description: 'The shop does not price in the requested currency.'),
                 ],
             ),
-            provider: 'ajajaj.catalogue.api.product_collection_provider',
+            provider: 'ajajaj.catalogue.product_collection_provider',
         ),
         new Get(
             uriTemplate: '/products/{code}',
@@ -160,7 +160,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             // The dotted service id, not the FQCN: API Platform resolves providers from a
             // service locator keyed by the id that carries the api_platform.state_provider
             // tag, and this project tags the dotted id (see CLAUDE.md).
-            provider: 'ajajaj.catalogue.api.product_provider',
+            provider: 'ajajaj.catalogue.product_provider',
         ),
         new Post(
             uriTemplate: '/products',
@@ -305,7 +305,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     ),
                 ],
             ),
-            processor: 'ajajaj.catalogue.api.product_write_processor',
+            processor: 'ajajaj.catalogue.product_write_processor',
         ),
         new Patch(
             uriTemplate: '/products/{code}',
@@ -396,7 +396,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     ),
                 ],
             ),
-            processor: 'ajajaj.catalogue.api.product_write_processor',
+            processor: 'ajajaj.catalogue.product_write_processor',
         ),
     ],
 )]

@@ -40,8 +40,8 @@ for a decorator, reached through `decorates:`.
 ### Service IDs are snake_case with dots
 
 **Every Symfony service is registered with a `snake_case.dot.notation` ID**, and referenced by that
-ID from non-PHP config. That half is universal — 45 of 45. Add an FQCN → dotted `alias:` so
-type-hint autowiring still works:
+ID from non-PHP config. Data fixtures are the one exception, because their base class is not
+installed in production. Add an FQCN → dotted `alias:` so type-hint autowiring still works:
 
 ```yaml
 ajajaj.catalogue.image_storage:
@@ -50,8 +50,7 @@ Ajajaj\Catalogue\Image\ImageStorage:
     alias: ajajaj.catalogue.image_storage
 ```
 
-**The alias names whatever a caller would type-hint, which is not always an interface.** Of the 45
-services, 19 are aliased on an interface, 24 on their own class, and 2 carry no alias — and the
+**The alias names whatever a caller would type-hint, which is not always an interface.** The
 split is not laxity, it follows from how each is reached:
 
 - **On the interface**, whenever the service is a *seam* something may re-point: `ProductSource`,
@@ -63,7 +62,7 @@ split is not laxity, it follows from how each is reached:
   implement an interface — but that interface is a tag marker gathered by `!tagged_iterator`, so
   aliasing it would name one member of a set nobody wants one member of. The alias still earns its
   place: a test or a decorator fetches the thing by type.
-- **No alias** when nothing should autowire it. `ajajaj.api.idempotency.valkey` is a `\Redis`
+- **No alias** when nothing should autowire it. `ajajaj.api.idempotency_valkey` is a `\Redis`
   reached through a service locator by id, and aliasing a vendor class would offer the raw
   connection to the whole application — the opposite of the isolation the locator buys. A decorator
   (`ajajaj.api.problem_schema_open_api_factory`) is the other case: it is reached through
@@ -72,9 +71,8 @@ split is not laxity, it follows from how each is reached:
 The question to ask is therefore *"how would a caller name this?"*, not *"does it have an
 interface?"* — an alias nobody could type-hint is dead weight, and one on a vendor class is a leak.
 
-Naming: **`ajajaj.<module>.<thing>`**, following the twelve modules in
-[docs/modules-and-roadmap.md](../modules-and-roadmap.md) — `ajajaj.catalogue.*`,
-`ajajaj.pricing.*`, `ajajaj.search.*`.
+Naming: **`ajajaj.<module>.<thing>`** — `ajajaj.catalogue.*`, `ajajaj.pricing.*`,
+`ajajaj.search.*`. [naming.md](naming.md) says how both words follow from the class.
 
 **Never `app.*`.** That prefix belongs to the shop built *on* this core, not to the core: `App\` is
 Symfony's default namespace, so every downstream project will have its own `app.*` services. Sharing

@@ -26,7 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 class PermissionRegistryPass implements CompilerPassInterface
 {
-    public const string TAG = 'ajajaj.authorization.permissions';
+    public const string TAG = 'ajajaj.authorization.permission_declaration';
 
     public function process(ContainerBuilder $container): void
     {

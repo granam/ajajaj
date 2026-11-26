@@ -62,7 +62,7 @@ trait IdentifiableEntity
     // instead do `new $class()`, which takes no arguments and could never be substituted.
     // That indirection is the engine seam: a port aliases this one service to its own
     // implementation of EntityIdGenerator and touches no entity.
-    #[ORM\CustomIdGenerator(class: 'ajajaj.doctrine.id_generator')]
+    #[ORM\CustomIdGenerator(class: 'ajajaj.doctrine.entity_id_generator')]
     private ?Uuid $id = null;
 
     // Set in PHP rather than by a column default, so an entity knows its own creation

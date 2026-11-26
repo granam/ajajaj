@@ -64,7 +64,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
      */
     protected function tearDown(): void
     {
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
 
         foreach ($this->usedKeys as $key) {
             try {
@@ -166,7 +166,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
         $key = $this->key();
         $body = $this->productBody('Maska', 'maska');
 
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
         $this->usedKeys[] = $key;
 
         // Claimed with this request's own fingerprint, so the answer is about it being in
@@ -219,7 +219,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
         $this->post($body, $key);
         self::assertSame(201, $this->client->getResponse()->getStatusCode());
 
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
         $store->forget($key);
 
         // The same body under the same key, now unremembered: a create rather than a replay,
@@ -326,8 +326,8 @@ class IdempotencyTest extends WorkerModeWebTestCase
         $body = $this->productBody('Selhalo', 'selhalo');
         $fingerprint = $this->fingerprintOf($body);
 
-        $listener = self::getContainer()->get('test.ajajaj.api.idempotency.listener');
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $listener = self::getContainer()->get('test.ajajaj.api.idempotency_listener');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
 
         // The state the request half leaves behind once it has claimed the key.
         $store->reserve($key, $fingerprint);
@@ -433,7 +433,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
     public function a_stale_request_cannot_overwrite_a_newer_answer(): void
     {
         $key = $this->key();
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
 
         $newer = $this->fingerprintOf($this->productBody('Novější', 'novejsi'));
         $stale = $this->fingerprintOf($this->productBody('Zastaralý', 'zastaraly'));
@@ -686,7 +686,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
         $this->post($body, $key);
 
-        $store = self::getContainer()->get('test.ajajaj.api.idempotency.store');
+        $store = self::getContainer()->get('test.ajajaj.api.idempotency_store');
 
         // Reserving an already-held key returns what holds it, which is how the listener
         // itself reads a record — so this asks the store the same question the code does.
@@ -756,7 +756,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
      */
     private function fingerprintOf(array $body): string
     {
-        $listener = self::getContainer()->get('test.ajajaj.api.idempotency.listener');
+        $listener = self::getContainer()->get('test.ajajaj.api.idempotency_listener');
 
         $request = Request::create(
             '/products',

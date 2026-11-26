@@ -4,7 +4,7 @@
 #
 # A deployment supplying its own store (a table, DynamoDB, anything with an expiry) repoints
 # the `Ajajaj\Api\Idempotency\IdempotencyStore` alias in services.yaml, exactly as a port
-# repoints `ajajaj.doctrine.id_generator`. Nothing else changes: the listener type-hints the
+# repoints `ajajaj.doctrine.entity_id_generator`. Nothing else changes: the listener type-hints the
 # interface, and `IdempotencyStoreUnavailable` is the failure that interface implies rather
 # than a Redis error, so any implementation gets the same published 503.
 #

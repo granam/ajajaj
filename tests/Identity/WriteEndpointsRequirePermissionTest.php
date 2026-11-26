@@ -12,6 +12,7 @@ use Ajajaj\Tests\ResponseBody;
 use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
@@ -325,7 +326,7 @@ class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
      */
     private function clockNow(): \DateTimeImmutable
     {
-        return self::getContainer()->get('test.ajajaj.clock')->now();
+        return self::getContainer()->get('test.' . ClockInterface::class)->now();
     }
 
     /**

@@ -14,11 +14,11 @@ services:
     test.ajajaj.catalogue.product_factory:
         alias: ajajaj.catalogue.product_factory
         public: true
-    test.ajajaj.catalogue.code_sequences.catalogue:
-        alias: ajajaj.catalogue.code_sequences.catalogue
+    test.ajajaj.catalogue.code_sequences:
+        alias: ajajaj.catalogue.code_sequences
         public: true
-    test.ajajaj.doctrine.id_generator:
-        alias: ajajaj.doctrine.id_generator
+    test.ajajaj.doctrine.entity_id_generator:
+        alias: ajajaj.doctrine.entity_id_generator
         public: true
     test.Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator:
         alias: Ajajaj\Doctrine\PostgresUuidV7EntityIdGenerator
@@ -33,33 +33,33 @@ services:
     Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook:
         abstract: true
 
-    ajajaj.test.recording_hook.resolve:
+    ajajaj.test.resolve_recording_pipeline_hook:
         class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Resolve ]
-        tags: [ 'ajajaj.pipeline_hook' ]
+        tags: [ 'ajajaj.pipeline.hook' ]
 
-    ajajaj.test.recording_hook.build:
+    ajajaj.test.build_recording_pipeline_hook:
         class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Build ]
-        tags: [ 'ajajaj.pipeline_hook' ]
+        tags: [ 'ajajaj.pipeline.hook' ]
 
-    ajajaj.test.recording_hook.fetch:
+    ajajaj.test.fetch_recording_pipeline_hook:
         class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Fetch ]
-        tags: [ 'ajajaj.pipeline_hook' ]
+        tags: [ 'ajajaj.pipeline.hook' ]
 
-    ajajaj.test.recording_hook.render:
+    ajajaj.test.render_recording_pipeline_hook:
         class: Ajajaj\Tests\Pipeline\Fixture\RecordingPipelineHook
         arguments: [ !php/enum Ajajaj\Pipeline\PipelineStage::Render ]
-        tags: [ 'ajajaj.pipeline_hook' ]
+        tags: [ 'ajajaj.pipeline.hook' ]
 
     # A declaration from outside Ajajaj\Catalogue, so the accepted set can be shown to be a
     # union rather than the catalogue's own list. Registered here for the same reason the
     # hooks above are: the tagged iterator is built at compile time, so a declaration the
     # test constructed would never reach the registry.
-    ajajaj.test.query_parameters.plugin:
+    ajajaj.test.plugin_query_parameters:
         class: Ajajaj\Tests\Api\QueryParameter\Fixture\PluginQueryParameters
-        tags: [ 'ajajaj.api.query_parameters' ]
+        tags: [ 'ajajaj.api.query_parameter_declaration' ]
 
     test.ajajaj.api.query_parameter_registry:
         alias: ajajaj.api.query_parameter_registry
@@ -69,12 +69,12 @@ services:
     # to be a union rather than the catalogue's own list. Registered here for the same reason
     # the hooks above are: the tagged iterator is built at compile time, so a declaration the
     # test constructed would never reach it.
-    ajajaj.test.authorization.plugin_permissions:
+    ajajaj.test.plugin_permissions:
         class: Ajajaj\Tests\Authorization\Fixture\PluginPermissions
-        tags: [ 'ajajaj.authorization.permissions' ]
+        tags: [ 'ajajaj.authorization.permission_declaration' ]
 
-    test.ajajaj.authorization.permission_vocabulary:
-        alias: ajajaj.authorization.permission_vocabulary
+    test.ajajaj.authorization.permission_registry:
+        alias: ajajaj.authorization.permission_registry
         public: true
 
     # The token issuer, so a test can mint a credential the authenticator will accept rather
@@ -83,7 +83,7 @@ services:
         alias: ajajaj.identity.api_tokens
         public: true
 
-    test.ajajaj.identity.entity_manager:
+    test.doctrine.orm.default_entity_manager:
         alias: doctrine.orm.default_entity_manager
         public: true
 
@@ -102,7 +102,7 @@ services:
 
     # The application clock, so a test asserting on a validity window compares against the same
     # instant the code does rather than one it constructed itself.
-    test.ajajaj.clock:
+    test.Psr\Clock\ClockInterface:
         alias: Psr\Clock\ClockInterface
         public: true
 
@@ -115,16 +115,16 @@ services:
     # Public so a test can reach past the API to assert what was stored, and so the suite can
     # clear its own keys: DAMA rolls the database back between tests, and Valkey sits outside
     # that transaction, so a key left behind would fail the next run rather than this one.
-    test.ajajaj.api.idempotency.store:
-        alias: ajajaj.api.idempotency.store
+    test.ajajaj.api.idempotency_store:
+        alias: ajajaj.api.idempotency_store
         public: true
-    test.ajajaj.api.idempotency.valkey:
-        alias: ajajaj.api.idempotency.valkey
+    test.ajajaj.api.idempotency_valkey:
+        alias: ajajaj.api.idempotency_valkey
         public: true
 
     # The listener itself, so a test can hand its response half a 500 and ask what it does.
     # Provoking a real one through the endpoint is not available — this API is built not to
     # produce 5xx — and would test one route to the rule rather than the rule.
-    test.ajajaj.api.idempotency.listener:
-        alias: ajajaj.api.idempotency.listener
+    test.ajajaj.api.idempotency_listener:
+        alias: ajajaj.api.idempotency_listener
         public: true

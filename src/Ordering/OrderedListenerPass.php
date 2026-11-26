@@ -29,7 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 class OrderedListenerPass implements CompilerPassInterface
 {
-    public const string TAG = 'ajajaj.ordered_listener';
+    public const string TAG = 'ajajaj.ordering.listener';
 
     /**
      * The gap between emitted priorities, leaving room to slot something in by hand without

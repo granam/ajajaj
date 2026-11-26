@@ -16,7 +16,7 @@ use Symfony\Component\DependencyInjection\Definition;
  */
 readonly class StateGuardRules
 {
-    public const string PARAMETER = '.ajajaj.state_guard.rules';
+    public const string PARAMETER = '.ajajaj.worker.state_guard_rules';
 
     private const array REACH_SIDES = ['include' => true, 'exclude' => false];
 

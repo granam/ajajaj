@@ -44,7 +44,7 @@ readonly class ValkeyIdempotencyStore implements IdempotencyStore
      * so the string names what it resolves to, and static analysis can follow it instead of
      * reporting an unregistered service.
      */
-    private const string CONNECTION_ID = 'ajajaj.api.idempotency.valkey';
+    private const string CONNECTION_ID = 'ajajaj.api.idempotency_valkey';
 
     /**
      * How long an unanswered reservation survives, as against the full retention window a

@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 class QueryParameterRegistryPass implements CompilerPassInterface
 {
-    public const string TAG = 'ajajaj.api.query_parameters';
+    public const string TAG = 'ajajaj.api.query_parameter_declaration';
 
     public function process(ContainerBuilder $container): void
     {

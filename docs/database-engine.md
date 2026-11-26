@@ -126,12 +126,12 @@ says nothing about a MySQL schema.
 Implement `Ajajaj\Doctrine\EntityIdGenerator` and point one service at it:
 
 ```yaml
-ajajaj.doctrine.id_generator:
+ajajaj.doctrine.entity_id_generator:
     class: My\Port\PhpUuidV7Generator
 ```
 
 No entity changes. `IdentifiableEntity` names the **service id**
-`ajajaj.doctrine.id_generator` in its `#[ORM\CustomIdGenerator]` attribute rather than a class
+`ajajaj.doctrine.entity_id_generator` in its `#[ORM\CustomIdGenerator]` attribute rather than a class
 name, which works because DoctrineBundle autoconfigures the `doctrine.id_generator` tag onto
 every `AbstractIdGenerator`, collects them into a locator, and decorates the mapping driver so
 the attribute is resolved against it. The ORM's own path would instead do `new $class()` —
@@ -153,7 +153,7 @@ indistinguishable.
 
 **Exactly one service may carry the tag for a given generator.** The `Ajajaj\` resource loader
 in `config/services.yaml` would otherwise register the generator a second time under its FQCN,
-and autoconfiguration would tag that too — so a port re-pointing `ajajaj.doctrine.id_generator`
+and autoconfiguration would tag that too — so a port re-pointing `ajajaj.doctrine.entity_id_generator`
 would leave a second, untouched service still producing PostgreSQL ids. The FQCN is therefore
 aliased to the dotted id rather than left to be discovered, and a test asserts the two are one
 object.
