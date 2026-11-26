@@ -107,7 +107,7 @@ class MigrationRunnerSeamTest extends KernelTestCase
 
     /**
      * A label reaches the filename from a console argument, and the callers find the file with
-     * a shell glob — `make migrations-diff` matches `*-rename-me.sql`. So it is slugged rather
+     * a shell glob — `make create-migration` matches `*-rename-me.sql`. So it is slugged rather
      * than trusted: spaces and diacritics would break the glob long before anyone minded how
      * the name looked.
      */

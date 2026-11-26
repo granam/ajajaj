@@ -15,7 +15,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Writes a migration holding the difference between the entities and the migrated schema.
  *
  * **Prints the path it wrote and nothing else**, because that is the contract its callers
- * rely on: `make migrations-diff` renames the file, and `bin/check-missing-migrations.sh`
+ * rely on: `make create-migration` renames the file, and `bin/check-missing-migrations.sh`
  * reads it back and fails when it is non-empty. Anything else on stdout would be taken for
  * the path.
  */

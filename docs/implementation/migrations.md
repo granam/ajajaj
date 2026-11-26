@@ -35,7 +35,7 @@ is that a new structural migration is *portable*, not that a port inherits ours:
 
 ```bash
 make migrate                   # apply what is pending  (ajajaj:migrations:continue)
-make migrations-diff           # write a migration for entity changes, then rename it
+make create-migration          # write a migration for entity changes, then rename it
 make check-missing-migrations   # fail if an entity change has no migration
 ```
 
@@ -110,7 +110,7 @@ the other direction. Verified by removing each half and watching the matching te
 committed migration that runs no SQL. The two find different failures and neither finds the other's
 — one is an entity change with no migration, the other a migration with no change.
 
-It matters because `make migrations-diff` writes a file whose name has to be changed by hand, so one
+It matters because `make create-migration` writes a file whose name has to be changed by hand, so one
 committed before it was filled in — or emptied later by a bad merge — records itself as executed and
 is then skipped forever, on every database that saw it. Nextras refuses to run an empty migration at
 all (`SqlHandler::execute()` throws "… is empty"), so without this the failure lands on the first

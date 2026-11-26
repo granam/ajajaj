@@ -6,12 +6,12 @@ Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these r
 ## Code style and static analysis
 
 ```bash
-make static      # every check: composer validate, YAML lint, ECS, schema validate, PHPStan, composer audit
-make fix         # rewrites: ECS formatting, then Rector's safe rules
-make rector-dry  # what `make fix` would change, without changing it
+make static          # every check: composer validate, YAML lint, ECS, schema validate, PHPStan, composer audit
+make fix             # rewrites: ECS formatting, then Rector's safe rules
+make preview-rector  # what `make fix` would change, without changing it
 ```
 
-`make static` is called by `make ci`, so a tool added to `static-only` is a tool CI runs —
+`make static` is called by `make ci`, so a tool added to `static` is a tool CI runs —
 there is no second entry point to remember. Ordered cheapest-first, so a config typo does
 not wait behind PHPStan.
 

@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static static-only ecs phpstan rector-dry fix lint-yaml composer-lint composer-audit schema-validate say-ok test build build-prod run-prod fixtures migrate migrations-diff check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache prod-cache
+.PHONY: run init up down restart logs bash var static ecs phpstan preview-rector fix lint-yaml lint-composer audit-composer validate-schema say-ok test build build-prod run-prod fixtures migrate create-migration check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache warm-prod-cache
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -103,7 +103,7 @@ test:
 # Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
 # containers and rebuilding the image, so a green run means the code is good rather than
 # that some cached artefact still happens to fit it.
-ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations prod-cache
+ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations warm-prod-cache
 
 # Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
 # fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
@@ -120,7 +120,7 @@ init-test:
 # APP_DEBUG=0 is explicit because the dev compose override sets APP_DEBUG=1 in the
 # container's environment. Without it this warms a *debug* prod container — which compiles
 # a different service set, so the check would quietly stop testing what deploys.
-prod-cache:
+warm-prod-cache:
 	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup'
 
 migrate:
@@ -133,14 +133,14 @@ migrate:
 # Runs against the test database because it resets it first: generating a diff from a
 # database that is behind the migrations would describe the gap between the entities and
 # whatever state the dev database happens to be in.
-migrations-diff:
+create-migration:
 	./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 	./bin/sf --env=test ajajaj:migrations:create structures rename-me
 	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -exec echo 'No entity changes; removing empty {}' \;
 	@find ./migrations/structures -type f -name '*-rename-me.sql' -empty -delete
 
 # Fails when an entity change has no migration behind it. The same check as
-# migrations-diff, but as a gate rather than a generator.
+# create-migration, but as a gate rather than a generator.
 check-missing-migrations:
 	./bin/sf --env=test doctrine:database:create --if-not-exists
 	./bin/docker-bash bin/check-missing-migrations.sh
@@ -161,24 +161,22 @@ fixtures:
 # remember.
 #
 # Ordered cheapest-first: a syntax or config error should not wait behind PHPStan.
-static: static-only
-
-static-only:
-	@make composer-lint
+static:
+	@make lint-composer
 	@make lint-yaml
 	@make check-no-final
 	@make ecs
-	@make schema-validate
+	@make validate-schema
 	@make phpstan
-	@make composer-audit
+	@make audit-composer
 	@make say-ok
 
-composer-lint:
+lint-composer:
 	./bin/composer validate --no-check-lock
 
 # A known-vulnerable dependency fails the build rather than waiting for someone to look.
 # --locked audits what is actually installed, not what the constraints would allow.
-composer-audit:
+audit-composer:
 	./bin/composer audit --locked
 
 # config/ is where a typo costs the most: a malformed service file only surfaces when the
@@ -202,7 +200,7 @@ ecs:
 # they are created at runtime and map to no entity, so this command used to report
 # `DROP SEQUENCE product_code_seq CASCADE` on every database that had created a product,
 # and a validator that always fails is one nobody reads.
-schema-validate:
+validate-schema:
 	./bin/sf --env=test doctrine:schema:validate
 
 # Level 9 with a baseline that holds only test code; see phpstan.dist.neon. The container
@@ -222,7 +220,7 @@ fix:
 	./bin/php vendor/bin/rector process --no-progress-bar --clear-cache
 
 # What `make fix` would do, without doing it. Uncached for the same reason.
-rector-dry:
+preview-rector:
 	./bin/php vendor/bin/rector process --dry-run --no-progress-bar --clear-cache
 
 say-ok:

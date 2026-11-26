@@ -18,6 +18,6 @@ trap 'rm -f "${generated}"' EXIT
 if [ -s "${generated}" ]; then
     printf 'These entity changes are not covered by any migration:\n\n'
     cat "${generated}"
-    printf '\nRun `make migrations-diff`, rename the generated file, and commit it.\n'
+    printf '\nRun `make create-migration`, rename the generated file, and commit it.\n'
     exit 1
 fi

@@ -81,7 +81,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
 
         // Refused rather than overwritten. The filename resolves to one second, so two diffs
         // in the same second with the same label — which the fixed labels in
-        // `make migrations-diff` and `bin/check-missing-migrations.sh` make reachable — would
+        // `make create-migration` and `bin/check-missing-migrations.sh` make reachable — would
         // otherwise have the second silently replace the first.
         if (file_exists($path)) {
             throw new Exception\MigrationAlreadyExists($path);
@@ -138,7 +138,7 @@ readonly class NextrasMigrationRunner implements MigrationRunner
      *
      * The label is slugged rather than trusted: it reaches here from a console argument, and
      * a filename carrying spaces or diacritics breaks the shell globs the callers use to find
-     * it (`make migrations-diff` matches `*-rename-me.sql`) long before anyone notices it is
+     * it (`make create-migration` matches `*-rename-me.sql`) long before anyone notices it is
      * ugly.
      */
     private function fileName(string $label, string $extension): string

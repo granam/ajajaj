@@ -40,7 +40,7 @@ POSTGRES_USER=ajajaj
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 
 # Loopback port Caddy proxies to; must match the Caddyfile site block.
-APP_HOST_PORT=19080
+DEPLOY_HOST_MAPPING_PORT=19080
 EOF
 
 chmod 600 .env

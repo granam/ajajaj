@@ -6,7 +6,7 @@
 # are ways the migration history and the schema drift apart, and neither finds the other's
 # failure.
 #
-# An empty migration is not harmless. `make migrations-diff` writes a file whose name has
+# An empty migration is not harmless. `make create-migration` writes a file whose name has
 # to be changed by hand, so one committed before it was filled in — or emptied later by a
 # bad merge — records itself as executed and is then skipped forever, on every database.
 # Nextras itself refuses to run one ("... is empty"), so the first deploy that reaches it

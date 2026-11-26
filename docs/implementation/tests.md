@@ -17,7 +17,7 @@ then the image is rebuilt, the test database is dropped and re-migrated, and onl
 run. A green run therefore means the code is good, not that some cached artefact still happens to
 fit it.
 
-It ends with `prod-cache`, which is a **test, not cleanup**. Production is the one environment
+It ends with `warm-prod-cache`, which is a **test, not cleanup**. Production is the one environment
 nothing else exercises, and a container that only fails to compile there fails during a deploy.
 `APP_DEBUG=0` is passed explicitly because the dev compose override sets `APP_DEBUG=1` in the
 container — without it the check warms a *debug* prod container, which compiles a different service

@@ -22,7 +22,7 @@ use Rector\TypeDeclaration\Rector\ClassMethod\NarrowObjectReturnTypeRector;
  *
  * Deliberately not part of `make static`: Rector rewrites code, and a check that fails
  * because a rule *would* change something is a different thing from a violation. It runs
- * from `make fix` (and `make rector-dry` to see what it would do) so its output is always
+ * from `make fix` (and `make preview-rector` to see what it would do) so its output is always
  * a diff someone reads.
  */
 return RectorConfig::configure()

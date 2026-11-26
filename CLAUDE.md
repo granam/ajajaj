@@ -125,7 +125,7 @@ dependency change. Full text: [symfony-lts.md](docs/implementation/symfony-lts.m
 - Everything that migrates goes through `Ajajaj\Migrations\MigrationRunner`
   (`ajajaj.migrations.runner`). The commands are `ajajaj:migrations:continue`, `:reset` and
   `:create`.
-- `make migrate` applies what is pending. `make migrations-diff` writes a migration, which you then
+- `make migrate` applies what is pending. `make create-migration` writes a migration, which you then
   rename. `make ci` runs both guards: `make check-missing-migrations` (an entity change with no
   migration) and `make check-empty-migrations` (a committed migration that runs no SQL; comments
   alone count as empty).
@@ -447,12 +447,12 @@ Full text: [entity-identity.md](docs/implementation/entity-identity.md)
 ## Code style and static analysis
 
 ```bash
-make static      # every check: composer validate, YAML lint, no final, ECS, schema validate, PHPStan, composer audit
-make fix         # rewrites: ECS formatting, then Rector's safe rules
-make rector-dry  # what `make fix` would change, without changing it
+make static          # every check: composer validate, YAML lint, no final, ECS, schema validate, PHPStan, composer audit
+make fix             # rewrites: ECS formatting, then Rector's safe rules
+make preview-rector  # what `make fix` would change, without changing it
 ```
 
-- `make ci` runs `make static`, so a tool added to `static-only` is a tool CI runs.
+- `make ci` runs `make static`, so a tool added to `static` is a tool CI runs.
   `doctrine:schema:validate` is the only check for mapping drift.
 - **PHPStan is at level 9**, with nothing ignored in `src/`: narrow `mixed` where it enters. Shrink
   `phpstan-baseline.neon`; never lower the level. The container XML is under `build/`, not
@@ -477,7 +477,7 @@ make fixtures    # purge and reload the development catalogue
 make migrate     # apply pending migrations
 ```
 
-- `make ci` starts from zero and ends with `prod-cache`, which is a test, not cleanup.
+- `make ci` starts from zero and ends with `warm-prod-cache`, which is a test, not cleanup.
 - PHPUnit, Foundry and DAMA. `tests/bootstrap.php` builds the schema once **by running the
   migrations**, not `schema:create`.
 - Fixtures are in `src/<Module>/DataFixtures/` and load with `doctrine:fixtures:load`. **There must

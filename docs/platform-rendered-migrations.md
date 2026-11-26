@@ -166,7 +166,7 @@ SQL does not exist until apply time. Both guards keep working, and the re-scopin
 Two gaps found in review. Both are real, both are recorded rather than quietly fixed, because
 each is a decision rather than an oversight.
 
-**`make migrations-diff` still writes `.sql`, so the rendered form is opt-in by hand.**
+**`make create-migration` still writes `.sql`, so the rendered form is opt-in by hand.**
 `StructureDiffGenerator::getExtension()` returns `'sql'`, the Makefile globs `*-rename-me.sql`,
 and `check-missing-migrations` tells the author to rename the generated file and commit it. A
 developer adding an entity column therefore follows that instruction and commits exactly the
