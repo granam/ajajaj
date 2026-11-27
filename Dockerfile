@@ -223,6 +223,7 @@ RUN set -eux; \
 	composer dump-env prod; \
 	composer run-script --no-dev post-install-cmd; \
 	bin/console cache:warmup; \
+	bin/check-api-docs.sh; \
 	chmod +x bin/console; \
 	sync;
 

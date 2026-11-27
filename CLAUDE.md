@@ -268,7 +268,10 @@ Full text: [query-parameters.md](docs/implementation/query-parameters.md)
 - `errors` is **only for several distinct failures**, each a whole problem, under a
   `request-has-several-problems` envelope with empty `metadata`. **A single failure is never wrapped.**
 - `ProblemSchema` names no domain concept; a module documents its own types with
-  `DocumentsProblemType`.
+  `DocumentsProblemType`, one per type (to change one, decorate its service **by dotted id**;
+  decorating a core class name leaves the docs unchanged). A second one, or one for an exception
+  without its own map entry, compiles and fails only when the docs are generated, so `make ci` and
+  the image build generate them (`bin/check-api-docs.sh`).
 - **Debug is production plus members** (`exception`), never fewer or altered ones. The one
   difference: outside debug a 5xx `detail` is generic, because the message can carry credentials.
 
@@ -499,7 +502,8 @@ make fixtures    # purge and reload the development catalogue
 make migrate     # apply pending migrations
 ```
 
-- `make ci` starts from zero and ends with `warm-prod-cache`, which is a test, not cleanup.
+- `make ci` starts from zero and ends with `warm-prod-cache` and `check-api-docs`, which are tests,
+  not cleanup.
 - PHPUnit, Foundry and DAMA. `tests/bootstrap.php` builds the schema once **by running the
   migrations**, not `schema:create`.
 - Fixtures are in `src/<Module>/DataFixtures/` and load with `doctrine:fixtures:load`. **There must

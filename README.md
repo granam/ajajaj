@@ -167,7 +167,7 @@ kernel boots once and stays resident instead of being rebuilt per request. Opcac
 hard: `validate_timestamps=0`, a 512 MB pool, 65 407 file slots and a 64 MB interned-strings
 buffer. Assertions are compiled out with `zend.assertions=-1`, which removes them from the opcodes
 rather than skipping them at runtime — a compile-time setting, so it must be right before anything
-is cached.
+is cached. The build also generates the API docs, and fails if it cannot.
 
 `validate_timestamps=0` is safe because the **PHP sources** are baked and never rewritten, not
 because the container is read-only. It is not: Symfony writes to `var/` at runtime, and that

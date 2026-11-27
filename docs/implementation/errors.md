@@ -113,7 +113,28 @@ A module implements `DocumentsProblemType`, naming the exception it describes; t
 is the whole registration (`_instanceof` tags it), and the factory publishes each as its own
 component, named after the type in the map — `product-not-found` → `ProblemProductNotFound`, an
 `allOf` of the base schema plus its own `metadata` members. The exception it names needs its own
-entry; a type inherited from a parent is refused when the docs are generated.
+entry; a type inherited from a parent is refused when the docs are generated. So is a second
+description of one type, which would silently replace the first, in an order set by registration,
+and likewise two types whose schema names come out the same.
+
+To change a description you did not write, decorate its service **by its dotted id**
+(`decorates: ajajaj.catalogue.product_not_found_documentation`). The decorator needs no tag.
+**Decorating the class name replaces nothing in the docs**: for a description of this core that
+name is only an alias, and Symfony moves no tag from an alias. The old description stays, without
+an error if the decorator has no tag, and a tagged decorator is refused as a second description.
+
+**A missing map entry and a second description show only when the docs are generated**: the
+container compiles with either mistake in it. So `make ci` (`check-api-docs`) and the production
+image build run
+`bin/check-api-docs.sh`. It also fails when the document cannot be encoded, which the bare
+`api:openapi:export` reports as success. **A shop with its own Dockerfile has to run the script
+after `cache:warmup`**; without it the mistake shows when somebody asks for `/docs`. A
+compile-time check was not chosen: it would have to create the description classes while the
+container is being built, so none of them could ask for a service. With the export they can, as
+long as creating and reading one needs nothing the image build lacks: no database or other service
+is running there, and the server's settings are not there either. `make check-api-docs` runs beside
+the development services and local settings, so only the image build proves this, and the pull
+request check does not build that image.
 
 What keeps that honest for a client is the base schema saying openness is **expected and
 bounded**: `additionalProperties: true` (RFC 9457 §3.2's MUST-ignore rule, in schema) plus

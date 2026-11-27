@@ -17,11 +17,17 @@ then the image is rebuilt, the test database is dropped and re-migrated, and onl
 run. A green run therefore means the code is good, not that some cached artefact still happens to
 fit it.
 
-It ends with `warm-prod-cache`, which is a **test, not cleanup**. Production is the one environment
-nothing else exercises, and a container that only fails to compile there fails during a deploy.
-`APP_DEBUG=0` is passed explicitly because the dev compose override sets `APP_DEBUG=1` in the
-container — without it the check warms a *debug* prod container, which compiles a different service
-set and quietly stops testing what actually deploys.
+It ends with `warm-prod-cache` and `check-api-docs`, which are **tests, not cleanup**. The suite
+compiles the production container too (`ProductionContainerCompilesTest`), but with the test
+variables, and a container that only fails to compile with the production ones fails during a
+deploy. `APP_DEBUG=0` is passed explicitly because the dev compose override sets
+`APP_DEBUG=1` in the container — without it the check warms a *debug* prod container, which compiles
+a different service set and quietly stops testing what actually deploys.
+
+`check-api-docs` then generates the API docs from a fresh production container and throws the
+document away ([errors.md](errors.md)). The tests already request `/docs.json`, so a mistake in a
+description of this repository fails there first; what this step adds is the production container.
+The production image build runs the same script, over whatever a shop has installed.
 
 The same shape as another Symfony project's `ci`, which also brackets the run with a cache wipe
 and a prod warmup.

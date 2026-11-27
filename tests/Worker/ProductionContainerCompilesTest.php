@@ -12,11 +12,10 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * The production container compiles.
  *
- * Prod is the one environment nothing else exercises: the test kernel compiles a different
- * service set, so a service that exists only in prod — or a compiler pass that refuses one —
- * fails first during a deploy. `make ci` warms a prod cache for exactly this reason, but only
- * as its last step, minutes in and after everything else has passed; and `make test` alone,
- * which is what one runs while iterating, never touches prod at all.
+ * The test kernel compiles a different service set, so a service that exists only in prod, or a
+ * compiler pass that refuses one, would otherwise fail first during a deploy. `make ci` warms a
+ * prod cache for exactly this reason, but only near its end, minutes in; and `make test` alone,
+ * which is what one runs while iterating, would never touch prod without this.
  *
  * This is that check as a test, so it runs with the suite and fails in seconds.
  *

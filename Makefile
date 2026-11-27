@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static ecs phpstan preview-rector fix lint-yaml lint-composer audit-composer validate-schema say-ok test build build-prod run-prod fixtures migrate create-migration check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache warm-prod-cache
+.PHONY: run init up down restart logs bash var static ecs phpstan preview-rector fix lint-yaml lint-composer audit-composer validate-schema say-ok test build build-prod run-prod fixtures migrate create-migration check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache warm-prod-cache check-api-docs
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -103,7 +103,7 @@ test:
 # Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
 # containers and rebuilding the image, so a green run means the code is good rather than
 # that some cached artefact still happens to fit it.
-ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations warm-prod-cache
+ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations warm-prod-cache check-api-docs
 
 # Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
 # fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
@@ -114,14 +114,19 @@ init-test:
 	./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 	./bin/sf --env=test doctrine:fixtures:load --no-interaction
 
-# Warms the production container last. It is the one environment nothing else exercises,
-# and a container that only fails to compile in prod fails during a deploy instead.
+# Warms the production container with the production variables. The suite also compiles it,
+# but with the test ones, and a failure only prod has would otherwise show during a deploy.
 #
 # APP_DEBUG=0 is explicit because the dev compose override sets APP_DEBUG=1 in the
 # container's environment. Without it this warms a *debug* prod container — which compiles
 # a different service set, so the check would quietly stop testing what deploys.
 warm-prod-cache:
 	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup'
+
+# From a fresh container: with APP_DEBUG=0 an existing one is reused as it is, however old.
+check-api-docs:
+	rm -fr var/cache/prod build/prod
+	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 bin/check-api-docs.sh'
 
 migrate:
 	./bin/sf ajajaj:migrations:continue
