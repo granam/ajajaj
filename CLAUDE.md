@@ -269,7 +269,7 @@ Full text: [query-parameters.md](docs/implementation/query-parameters.md)
   `request-has-several-problems` envelope with empty `metadata`. **A single failure is never wrapped.**
 - `ProblemSchema` names no domain concept; a module documents its own types with
   `DocumentsProblemType`, one per type (to change one, decorate its service **by dotted id**;
-  decorating a core class name leaves the docs unchanged). A second one, or one for an exception
+  decorating a core class name replaces nothing in the docs). A second one, or one for an exception
   without its own map entry, compiles and fails only when the docs are generated, so `make ci` and
   the image build generate them (`bin/check-api-docs.sh`).
 - **Debug is production plus members** (`exception`), never fewer or altered ones. The one

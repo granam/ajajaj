@@ -114,8 +114,8 @@ init-test:
 	./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 	./bin/sf --env=test doctrine:fixtures:load --no-interaction
 
-# Warms the production container with the production variables. The suite also compiles it,
-# but with the test ones, and a failure only prod has would otherwise show during a deploy.
+# Warms the production container without the test variables the suite compiles it with.
+# These are still the development settings, not the server's.
 #
 # APP_DEBUG=0 is explicit because the dev compose override sets APP_DEBUG=1 in the
 # container's environment. Without it this warms a *debug* prod container — which compiles

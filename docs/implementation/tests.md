@@ -18,11 +18,12 @@ run. A green run therefore means the code is good, not that some cached artefact
 fit it.
 
 It ends with `warm-prod-cache` and `check-api-docs`, which are **tests, not cleanup**. The suite
-compiles the production container too (`ProductionContainerCompilesTest`), but with the test
-variables, and a container that only fails to compile with the production ones fails during a
-deploy. `APP_DEBUG=0` is passed explicitly because the dev compose override sets
-`APP_DEBUG=1` in the container — without it the check warms a *debug* prod container, which compiles
-a different service set and quietly stops testing what actually deploys.
+compiles the production container too (`ProductionContainerCompilesTest`), through a stand-in
+kernel and with the test variables loaded. `warm-prod-cache` compiles the real kernel without
+them, though with the development settings, not the server's. `APP_DEBUG=0` is passed explicitly
+because the dev compose override sets `APP_DEBUG=1` in the container — without it the check warms a
+*debug* prod container, which compiles a different service set and quietly stops testing what
+actually deploys.
 
 `check-api-docs` then generates the API docs from a fresh production container and throws the
 document away ([errors.md](errors.md)). The tests already request `/docs.json`, so a mistake in a
