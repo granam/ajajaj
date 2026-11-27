@@ -43,9 +43,22 @@ readonly class ProblemSchemaOpenApiFactory implements OpenApiFactoryInterface
         $schemas = $openApi->getComponents()->getSchemas() ?? new ArrayObject();
         $schemas[ProblemSchema::NAME] = new ArrayObject(ProblemSchema::definition());
 
+        $publishedBy = [];
+
         foreach ($this->problemTypeDocumentation as $documentation) {
             $slug = $this->ownTypeOf($documentation->documentedException())->slug;
-            $schemas[self::componentNameFor($slug)] = new ArrayObject(
+            $componentName = self::componentNameFor($slug);
+
+            if (isset($publishedBy[$componentName])) {
+                throw new Exceptions\ProblemSchemaPublishedTwice(
+                    $componentName,
+                    $documentation::class,
+                    $publishedBy[$componentName],
+                );
+            }
+
+            $publishedBy[$componentName] = $documentation::class;
+            $schemas[$componentName] = new ArrayObject(
                 self::specificDefinition($documentation, $slug),
             );
         }

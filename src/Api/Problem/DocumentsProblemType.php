@@ -21,6 +21,7 @@ interface DocumentsProblemType
 {
     /**
      * Whose problem type this documents. Its slug comes from {@see DeclaresProblemTypes}.
+     * No two may share one: to change another's description, decorate its service by dotted id.
      *
      * @return class-string<ProvidesApiProblem>
      */

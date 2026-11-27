@@ -13,6 +13,7 @@ use Ajajaj\Api\Problem\ProblemType;
 use Ajajaj\Api\Problem\ProblemTypeRegistryPass;
 use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblem;
+use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblemTypes;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -99,17 +100,7 @@ class DeclaredProblemTypeRegistryTest extends TestCase
     /** @param array<class-string<ProvidesApiProblem>, ProblemType> $types */
     private static function registry(array $types): DeclaredProblemTypeRegistry
     {
-        return new DeclaredProblemTypeRegistry([
-            new class ($types) implements DeclaresProblemTypes {
-                /** @param array<class-string<ProvidesApiProblem>, ProblemType> $types */
-                public function __construct(private readonly array $types) {}
-
-                public function problemTypes(): array
-                {
-                    return $this->types;
-                }
-            },
-        ]);
+        return new DeclaredProblemTypeRegistry([new ExampleProblemTypes($types)]);
     }
 }
 

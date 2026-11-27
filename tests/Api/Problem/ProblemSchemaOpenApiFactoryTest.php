@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api\Problem;
 
 use Ajajaj\Api\Problem\DeclaredProblemTypeRegistry;
-use Ajajaj\Api\Problem\DeclaresProblemTypes;
 use Ajajaj\Api\Problem\DocumentsProblemType;
+use Ajajaj\Api\Problem\Exceptions\ProblemSchemaPublishedTwice;
 use Ajajaj\Api\Problem\Exceptions\ProblemTypeNotDeclared;
 use Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory;
 use Ajajaj\Api\Problem\ProblemType;
+use Ajajaj\Api\Problem\ProvidesApiProblem;
 use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblem;
+use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblemDocumentation;
+use Ajajaj\Tests\Api\Problem\Fixture\ExampleProblemTypes;
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\Info as InfoModel;
 use ApiPlatform\OpenApi\Model\Paths as PathsModel;
@@ -29,46 +32,71 @@ class ProblemSchemaOpenApiFactoryTest extends TestCase
     {
         $subclass = new class extends ExampleProblem {};
 
-        $factory = new ProblemSchemaOpenApiFactory(
+        $factory = self::factory(
+            [ExampleProblem::class => new ProblemType('example-problem', 'Example problem')],
+            new ExampleProblemDocumentation($subclass::class),
+        );
+
+        $this->expectException(ProblemTypeNotDeclared::class);
+
+        $factory();
+    }
+
+    #[Test]
+    public function two_documentations_of_one_problem_type_are_refused(): void
+    {
+        $second = new class extends ExampleProblemDocumentation {};
+
+        $factory = self::factory(
+            [ExampleProblem::class => new ProblemType('example-problem', 'Example problem')],
+            new ExampleProblemDocumentation(),
+            $second,
+        );
+
+        $this->expectException(ProblemSchemaPublishedTwice::class);
+        $this->expectExceptionMessage(\sprintf(
+            '%s and %s both publish the "ProblemExampleProblem" schema',
+            ExampleProblemDocumentation::class,
+            $second::class,
+        ));
+
+        $factory();
+    }
+
+    /** The registry lets both slugs through, and the schema name is what one would overwrite. */
+    #[Test]
+    public function two_problem_types_sharing_a_schema_name_are_refused(): void
+    {
+        $other = new class extends ExampleProblem {};
+
+        $factory = self::factory(
+            [
+                ExampleProblem::class => new ProblemType('example-problem', 'Example problem'),
+                $other::class => new ProblemType('example--problem', 'Another example problem'),
+            ],
+            new ExampleProblemDocumentation(),
+            new ExampleProblemDocumentation($other::class),
+        );
+
+        $this->expectException(ProblemSchemaPublishedTwice::class);
+
+        $factory();
+    }
+
+    /** @param array<class-string<ProvidesApiProblem>, ProblemType> $types */
+    private static function factory(
+        array $types,
+        DocumentsProblemType ...$documentation,
+    ): ProblemSchemaOpenApiFactory {
+        return new ProblemSchemaOpenApiFactory(
             new class implements OpenApiFactoryInterface {
                 public function __invoke(array $context = []): OpenApi
                 {
                     return new OpenApi(new InfoModel('Example', '1'), [], new PathsModel());
                 }
             },
-            new DeclaredProblemTypeRegistry([
-                new class implements DeclaresProblemTypes {
-                    public function problemTypes(): array
-                    {
-                        return [ExampleProblem::class => new ProblemType('example-problem', 'Example problem')];
-                    }
-                },
-            ]),
-            [
-                new class ($subclass::class) implements DocumentsProblemType {
-                    /** @param class-string<ExampleProblem> $documented */
-                    public function __construct(private readonly string $documented) {}
-
-                    public function documentedException(): string
-                    {
-                        return $this->documented;
-                    }
-
-                    public function metadataProperties(): array
-                    {
-                        return [];
-                    }
-
-                    public function description(): string
-                    {
-                        return 'The example, narrowed.';
-                    }
-                },
-            ],
+            new DeclaredProblemTypeRegistry([new ExampleProblemTypes($types)]),
+            $documentation,
         );
-
-        $this->expectException(ProblemTypeNotDeclared::class);
-
-        $factory();
     }
 }
