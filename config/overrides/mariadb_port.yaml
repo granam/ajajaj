@@ -1,0 +1,19 @@
+# Loaded after the core's own service files, so each id here replaces the core's definition.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    ajajaj.doctrine.entity_id_generator:
+        class: Ajajaj\MariaDbPort\Doctrine\PhpUuidV7EntityIdGenerator
+
+    ajajaj.catalogue.code_generator:
+        class: Ajajaj\MariaDbPort\Catalogue\Code\MariaDbSequenceCodeGenerator
+
+    # Dropped by redefining it without its event tag. It tells Doctrine to expect the code
+    # sequences, and DBAL's MariaDB platform cannot render a sequence: left in place,
+    # doctrine:schema:create throws NotSupported.
+    ajajaj.catalogue.code_sequence_schema_listener:
+        class: Ajajaj\Catalogue\Code\CodeSequenceSchemaListener
+        arguments:
+            $declarations: []

@@ -1,0 +1,19 @@
+# The one setting no environment variable can carry: nextras resolves the driver while the
+# container compiles. It has to move together with AJAJAJ_MIGRATIONS_DIR.
+nextras_migrations:
+    driver: mysql
+
+doctrine:
+    dbal:
+        # MariaDB's default collation ignores case and trailing spaces, which changes the
+        # published contract without failing a core test. This is for tables that rendered
+        # migrations create; the port's .sql migrations name the collation themselves.
+        default_table_options:
+            charset: utf8mb4
+            collation: utf8mb4_nopad_bin
+
+        types:
+            uuid: Ajajaj\MariaDbPort\Doctrine\NativeUuidType
+        # So the schema tooling, rendered migrations included, can read the column back.
+        mapping_types:
+            uuid: uuid

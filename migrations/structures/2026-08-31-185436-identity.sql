@@ -1,0 +1,75 @@
+CREATE TABLE admin_user (
+    display_name VARCHAR(255) NOT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    user_id UUID NOT NULL,
+    UNIQUE INDEX UNIQ_AD8A54A9A76ED395 (user_id),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+CREATE TABLE app_user (
+    email VARCHAR(180) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    is_active TINYINT DEFAULT 1 NOT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    UNIQUE INDEX UNIQ_88BDF3E9E7927C74 (email),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+CREATE TABLE role_assignment (
+    scope VARCHAR(64) DEFAULT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    user_id UUID NOT NULL,
+    role_id UUID NOT NULL,
+    INDEX IDX_BFF12E96A76ED395 (user_id),
+    INDEX IDX_BFF12E96D60322AC (role_id),
+    UNIQUE INDEX user_role_scope (user_id, role_id, scope),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+CREATE TABLE role (
+    name VARCHAR(64) NOT NULL,
+    permissions JSON NOT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    UNIQUE INDEX UNIQ_57698A6A5E237E06 (name),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+CREATE TABLE customer (
+    email VARCHAR(180) NOT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    user_id UUID DEFAULT NULL,
+    UNIQUE INDEX UNIQ_81398E09A76ED395 (user_id),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+CREATE TABLE user_api_token (
+    token_hash VARCHAR(64) NOT NULL,
+    label VARCHAR(100) NOT NULL,
+    expires_at DATETIME DEFAULT NULL,
+    id UUID NOT NULL,
+    created_at DATETIME NOT NULL,
+    user_id UUID NOT NULL,
+    UNIQUE INDEX UNIQ_7B42780FB3BC57DA (token_hash),
+    INDEX IDX_7B42780FA76ED395 (user_id),
+    PRIMARY KEY (id)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin;
+
+ALTER TABLE admin_user
+    ADD CONSTRAINT FK_AD8A54A9A76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE;
+
+ALTER TABLE role_assignment
+    ADD CONSTRAINT FK_BFF12E96A76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE;
+
+ALTER TABLE role_assignment
+    ADD CONSTRAINT FK_BFF12E96D60322AC FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE RESTRICT;
+
+ALTER TABLE customer
+    ADD CONSTRAINT FK_81398E09A76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE SET NULL;
+
+ALTER TABLE user_api_token
+    ADD CONSTRAINT FK_7B42780FA76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE;

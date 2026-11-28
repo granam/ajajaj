@@ -1,0 +1,14 @@
+{
+    "name": "granam/ajajaj-mariadb-port",
+    "description": "A MariaDB port of the ajajaj core, built outside it to find out whether its engine seams are sufficient.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ajajaj\\MariaDbPort\\": "src/"
+        }
+    }
+}
