@@ -23,12 +23,13 @@ use Symfony\Component\Filesystem\Filesystem;
  *
  * `MicroKernelTrait` resolves its route import and container loader by reflecting on the
  * kernel's own file, which for the anonymous subclass below is *this test file* rather than
- * `src/Kernel.php`. That is harmless while `Kernel` adds nothing of its own — it declares
- * neither `configureRoutes()` nor `configureContainer()`, taking both from the trait — but a
- * route registered there would be missing from what this compiles, and the test would still
- * pass. Adding one is the moment to boot a real kernel into a throwaway directory and
- * compare, or to give this test a named kernel class. (An attribute route is not the risk:
- * `#[Route]` on `Kernel` fails autowiring outright, which is loud.)
+ * `src/Kernel.php`. That is harmless while `Kernel` adds nothing that depends on that file: it
+ * declares no `configureRoutes()`, and its `configureContainer()`, which the subclass
+ * inherits, imports by absolute path. A route registered there would be missing from what
+ * this compiles, and the test would still pass. Adding one is the moment to boot a real kernel
+ * into a throwaway directory and compare, or to give this test a named kernel class. (An
+ * attribute route is not the risk: `#[Route]` on `Kernel` fails autowiring outright, which is
+ * loud.)
  *
  * And it compiles the prod *environment* against the *test* environment's variables, because
  * `tests/bootstrap.php` has already loaded those — so `when@prod` config is exercised while

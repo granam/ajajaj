@@ -12,11 +12,25 @@ use Ajajaj\Ordering\OrderedDecoratorPass;
 use Ajajaj\Ordering\OrderedListenerPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
 class Kernel extends BaseKernel
 {
-    use MicroKernelTrait;
+    use MicroKernelTrait {
+        configureContainer as private configureStandardContainer;
+    }
+
+    /**
+     * `config/overrides/` is where a port or a shop re-points a service id. It loads last
+     * because `services.yaml` overwrites a definition made in `config/packages/`, and the only
+     * later file in the test environment is the core's own `services_test.yaml`.
+     */
+    protected function configureContainer(ContainerConfigurator $container): void
+    {
+        $this->configureStandardContainer($container);
+        $container->import($this->getConfigDir() . '/{overrides}/*.{php,yaml}');
+    }
 
     /**
      * Read-only build artefacts: the compiled container, routing and metadata caches.
