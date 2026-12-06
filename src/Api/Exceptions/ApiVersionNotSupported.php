@@ -18,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 class ApiVersionNotSupported extends NotAcceptableHttpException implements ProvidesApiProblem
 {
     /** @var list<string> */
-    private readonly array $supportedMediaTypes;
+    private readonly array $producibleMediaTypes;
 
     /**
      * @param list<ApiVersion> $producibleVersions what this endpoint can produce, not every version
@@ -28,7 +28,7 @@ class ApiVersionNotSupported extends NotAcceptableHttpException implements Provi
         private readonly string $requestedVersion,
         array $producibleVersions,
     ) {
-        $this->supportedMediaTypes = \array_map(
+        $this->producibleMediaTypes = \array_map(
             static fn(ApiVersion $version): string => $version->mediaType(),
             $producibleVersions,
         );
@@ -36,7 +36,7 @@ class ApiVersionNotSupported extends NotAcceptableHttpException implements Provi
         parent::__construct(\sprintf(
             'Unsupported API version "%s". Available on this endpoint: %s.',
             $requestedVersion,
-            \implode(', ', $this->supportedMediaTypes),
+            \implode(', ', $this->producibleMediaTypes),
         ));
     }
 
@@ -49,7 +49,7 @@ class ApiVersionNotSupported extends NotAcceptableHttpException implements Provi
             metadata: ProblemMetadata::forHeader(
                 'Accept',
                 $this->requestedVersion,
-                ['allowed' => $this->supportedMediaTypes],
+                ['allowed' => $this->producibleMediaTypes],
             ),
         );
     }
