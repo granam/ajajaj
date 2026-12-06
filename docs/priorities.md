@@ -196,15 +196,23 @@ cutover** — it is postponed, not dropped.
 ### P4 — performance, no new features
 
 What makes the shop faster or able to carry more, while a client gets the same features and the same
-results for the same criteria. What may differ is how it fails: a deployment that chose OpenSearch
-answers 503 while OpenSearch is down ([data-sources.md](data-sources.md)). **Nothing here may add a
-feature**: a feature that needs OpenSearch, or anything else listed here, sits in its own tier and
-takes the infrastructure it needs with it, never a P4 item. None is planned yet; see "supported only
-with OpenSearch" in [data-sources.md](data-sources.md).
+results for the same criteria. What may differ is how fresh an answer is and how it fails: a cached
+answer may be as stale as its `Cache-Control` allows, `stale-while-revalidate` included
+([http-caching.md](http-caching.md)), and a deployment that chose OpenSearch answers 503 while
+OpenSearch is down ([data-sources.md](data-sources.md)). **Nothing here may add a feature**: a
+feature that needs OpenSearch, or anything else listed here, sits in its own tier and takes the
+infrastructure it needs with it, never a P4 item. None is planned yet; see "supported only with
+OpenSearch" in [data-sources.md](data-sources.md).
 
 | # | Thing | Why it waits |
 |---|---|---|
 | 26 | OpenSearch as a second facet engine ([Issue #136](https://github.com/granam/ajajaj/issues/136)) | PostgreSQL is to serve the same facets with the same counts (item 18); only a bigger catalogue or heavier traffic needs a second engine |
+| 27 | Compress catalogue responses that the vendor media type leaves uncompressed ([Issue #100](https://github.com/granam/ajajaj/issues/100)) | Correct answers today, about nine times the bytes they need |
+| 28 | Cache headers the catalogue deserves ([Issue #103](https://github.com/granam/ajajaj/issues/103)) | Shape settled in [http-caching.md](http-caching.md); correct for any cache in the path on its own, and item 29 needs it first |
+| 29 | A bounded shared cache: Caddy built with Souin ([Issue #104](https://github.com/granam/ajajaj/issues/104)) | Needs item 28 first; its memory bound on a 4 GB host is still to be stated |
+| 30 | Cacheability from declared hook determinism, not a runtime latch ([Issue #105](https://github.com/granam/ajajaj/issues/105)) | No hook would flip it yet; once item 28 marks answers `public`, it must land before a non-deterministic hook does |
+| 31 | Surrogate keys from the read path, purged when a projection changes ([Issue #106](https://github.com/granam/ajajaj/issues/106)) | Invalidation for the cache in item 29 |
+| 32 | `ETag` and `304`, once a cache and a tag set exist ([Issue #107](https://github.com/granam/ajajaj/issues/107)) | Needs items 29 and 31 first, or real traffic showing transfer dominating even after compression, which would restore the simpler body-hash `ETag` instead ([etag-and-conditional-requests.md](etag-and-conditional-requests.md)) |
 
 ### P5 — later
 
@@ -271,9 +279,9 @@ failed** — the widely-quoted "30–50% use search" figure is vendor-sourced
   foundation (see "The foundation stone is Product, not Catalogue"), but they come with the real
   shop rather than with the migration. Facets stay in P3 (item 18) and build on the same terms.
 - **A new P4 holds performance work that adds no feature**, and the old "later" tier became P5.
-  OpenSearch as a facet engine went there first: the same day PostgreSQL was chosen to serve facets
-  with exact counts ([data-sources.md](data-sources.md)), so a second engine only makes a bigger
-  shop faster.
+  OpenSearch as a facet engine went there first, because the same day PostgreSQL was chosen to
+  serve facets with exact counts ([data-sources.md](data-sources.md)), so a second engine only
+  makes a bigger shop faster. The HTTP caching and compression cards followed (items 27–32).
 - **Text search has no tier yet.** If ranked text search ends up "supported only with OpenSearch",
   the OpenSearch service comes with it to that tier, by the P4 rule; item 26, the facet engine,
   stays in P4.
