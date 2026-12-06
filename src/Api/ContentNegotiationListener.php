@@ -192,16 +192,10 @@ class ContentNegotiationListener
     }
 
     /**
-     * The operation's declared output media types, or null if there are none — in which case
-     * the caller falls back to the configured `formats`. They are serializable by the time they
-     * arrive: `EncodableFormatsResourceMetadataCollectionFactory` strips any format this
-     * deployment has no encoder for from the metadata itself.
-     *
-     * Note that is *our* fallback, not a restatement of API Platform's: it falls back to
-     * `errorFormats` for an error operation and `formats` otherwise. The difference only shows
-     * if `error_formats` is emptied, which would leave an error operation declaring nothing;
-     * the resource list is then the safer of the two, since it is what this deployment
-     * definitely serializes.
+     * The operation's output media types, all encodable or `html` (the metadata factory sees to
+     * it), or null for none, when the caller falls back to `formats`. For an error operation API
+     * Platform falls back to `errorFormats` instead; docs/implementation/content-negotiation.md
+     * says why that difference is harmless.
      *
      * Memoised: the kernel is resident under worker mode and the answer is a property of the
      * operation, not of the request, so building the metadata collection per request would

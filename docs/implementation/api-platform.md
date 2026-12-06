@@ -26,9 +26,10 @@ The recipe's default also registers its own `api_entrypoint` at `/`, which colli
 won only because our controller is registered later, which is luck rather than design.
 
 **Formats: the vendor media type maps to the `json` format key**, not a key of its own. A format key
-selects an encoder, and a new key without one 500s the moment anything tries to serialize — including
-the documentation endpoint. Listing `application/vnd.ajajaj.v1+json` first makes it the default when
-a client expresses no preference.
+selects an encoder, and a new key without one fails the metadata build
+(`OperationOffersUnencodableFormat`), as any operation without its own list inherits it. Listing
+`application/vnd.ajajaj.v1+json` first makes it the default when a client expresses no
+preference.
 
 **Documentation is generated, at `/docs`** (`/docs.json` for the raw OpenAPI 3.1). It is derived
 entirely from the DTO's constructor types — every property and its nullability, with no annotation

@@ -117,25 +117,51 @@ reappearing one layer up: whatever answers a format question for all routes at o
 family wrong.
 
 **A declared format is not necessarily one this deployment can produce**, so the metadata itself
-is narrowed: `EncodableFormatsResourceMetadataCollectionFactory` strips from every resource and
-operation each output format the serializer cannot encode, asking the serializer itself, never a
-list kept beside it, for the same reason `ApiFormatNegotiator` reads `api_platform.formats`
-rather than a copy: a second list disagrees with reality the first time either changes, silently
-in both directions. The `Error` resource declares `jsonld` and `jsonapi`; this project registers
-an encoder for neither, having dropped the hypermedia formats deliberately. Taken at face value
-they waived a named version and then 500ed on the way out, and with no version named API
-Platform's own negotiation picked them: `Accept: application/*` on `/errors/{status}` matched
-`jsonld` first and answered 500. `html` is the one exception, kept without an encoder because
-an error route renders it through Symfony's error renderer (a real page, verified).
+is checked: `EncodableFormatsResourceMetadataCollectionFactory` asks the serializer whether each
+declared **output** format can be encoded, never a list kept beside it, for the same reason
+`ApiFormatNegotiator` reads `api_platform.formats` rather than a copy: a second list disagrees
+with reality the first time either changes, silently in both directions.
+
+- **API Platform's error operations are narrowed.** The `Error` resource declares `jsonld` and
+  `jsonapi`; this project registers an encoder for neither, having dropped the hypermedia formats
+  deliberately. Taken at face value they waived a named version and then 500ed on the way out,
+  and with no version named API Platform's own negotiation picked them: `Accept: application/*`
+  on `/errors/{status}` matched `application/vnd.api+json` first (the earliest `application/`
+  type the operation lists) and answered 500.
+- **Any other operation offering such a format, declared or inherited, fails the metadata build**
+  (`OperationOffersUnencodableFormat`). Stripping the format would silently answer 406, or fall
+  back to a format nobody declared when it was the only one; keeping it would 500 when
+  negotiated. The cost is an operation writing its own `Response` in a format no encoder handles
+  (a PDF download): it registers an encoder, or, once a real one exists, an opt-in in
+  `extraProperties` goes here.
+- **`html` counts as encodable**, as it already did in the listener before: API Platform renders
+  it without the serializer, `ErrorProvider` writing the `/errors/{status}` page itself.
+- **An empty list stays empty**, as before: API Platform cannot answer from one either way.
+
+What it leaves alone:
+
+- input formats: `mergepatch` has no decoder on purpose, since writes read the body themselves;
+- GraphQL and MCP operations: none are enabled;
+- the resource-level list of a resource that is not an error resource: nothing reads it once the
+  formats factory has filled the operations in;
+- an error resource's list holding a bare format name, which only that factory resolves.
 
 Narrowing the metadata rather than filtering in the listener puts the knowledge in one place:
 the listener, API Platform's `ContentNegotiationProvider` and the route all see the same list.
-An operation left with no format gets `null`, so API Platform falls back to the configured
-`formats` or `error_formats`; `[]` would leave it nothing to answer with. The decorator wraps
-API Platform's formats factory **by its service id**, because that factory fills the declared
-lists in, and the metadata cache outside both keeps the work to once per resource. Decorating
-the chain's head would need a `decoration_priority` guessed against API Platform's own numbers,
-and the relative ordering of `OrderedDecoratorPass` has no anchor for a vendor decorator.
+An error operation left with no format gets `null`, so API Platform falls back to
+`error_formats`; `[]` would leave it nothing to answer with. That changes which operation
+`ErrorListener` can pick by format key, harmless while `error_formats` is `jsonproblem` alone.
+No request reaches such an operation today: the hydra and jsonapi error
+operations share the `_api_errors` route, and the validation ones' routes are shadowed by
+`api_validation_errors`, which is loaded first. Our listener would fall back to `formats` for
+one, not `error_formats`; the resource list is the safer of the two.
+
+The decorator wraps API Platform's formats factory **by its service id**, because that factory
+fills the declared lists in, and the metadata cache outside both keeps the work to once per
+resource. Decorating the chain's head with the default priority 0 gives the same result today,
+but only because nothing between the formats factory's 200 and the cache's -10 touches output
+formats. Naming the factory states the dependency, at the price of coupling to a vendor service
+id, which fails the container build loudly if it is ever renamed.
 
 An error operation still never refuses a type, so `Accept: application/ld+json` there is now
 answered with the operation's first format, `text/html`, as `text/csv` already was.

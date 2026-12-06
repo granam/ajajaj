@@ -8,7 +8,7 @@ api_platform:
     # this core does not use, and offering them would mean maintaining a second contract.
     # Both media types map to the *json* format key on purpose: the key selects an
     # encoder, and only formats with a registered encoder can be serialized. A new key
-    # (jsonajajaj) has none, so it 500s at documentation time. Listing our vendor type
+    # (jsonajajaj) has none, so it fails the metadata build. Listing our vendor type
     # first makes it the default when a client expresses no preference.
     formats:
         json: ['application/vnd.ajajaj.v1+json', 'application/json']

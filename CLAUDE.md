@@ -187,8 +187,8 @@ Full text: [postgresql.md](docs/implementation/postgresql.md), and
 - There is **no `/api` prefix**, and none for API Platform's own routes either: `/docs`, `/errors`,
   `/validation_errors` and `/.well-known` are at the root, so watch for a resource that wants one of
   those names.
-- The vendor media type maps to the `json` format key (a new key with no encoder 500s) and is listed
-  first. `docs_formats` is a separate list from `formats`.
+- The vendor media type maps to the `json` format key (a new key with no encoder fails the metadata
+  build) and is listed first. `docs_formats` is a separate list from `formats`.
 - Docs are generated at `/docs` (`/docs.json`) from DTO constructor types. An `array` member needs a
   `@var` docblock to say list or map; both `phpstan/phpdoc-parser` and `phpdocumentor/type-resolver`
   must stay installed. After installing anything that changes schema generation, run
@@ -214,10 +214,11 @@ Full text: [api-platform.md](docs/implementation/api-platform.md)
   (`_api_resource_class` and `_api_operation_name`) it is **read from that operation's
   `outputFormats`, never inferred**. The resource list applies to every other route and to an
   operation left with no format; only the documentation is left open.
-- **No metadata advertises a format this deployment cannot encode:**
-  `EncodableFormatsResourceMetadataCollectionFactory` strips it from every resource and operation,
-  keeping **`html`** (the error renderer serves it). It decorates API Platform's formats factory by
-  id; filter nowhere else.
+- **No HTTP operation advertises an output format this deployment cannot encode:**
+  `EncodableFormatsResourceMetadataCollectionFactory` strips it from API Platform's error
+  operations and **fails the metadata build** for any other operation offering one. `html` counts
+  as encodable, as it always did here. Input formats are deliberately untouched (`mergepatch` has
+  no decoder). It decorates API Platform's formats factory by id; filter nowhere else.
 - The resource list comes from the `api_platform.formats` parameter, never a copy. **Never use it to
   refuse a format on a route carrying `_api_resource_class` or `_api_respond`:** the listener skips
   its own format check there. `/validation_errors/{id}` carries neither, and is deliberately treated

@@ -125,8 +125,11 @@ API Platform builds its resource metadata from some twenty decorators of one ser
 hand-written priority, and none carries our tag. There is no decorator anchor, so
 `EncodableFormatsResourceMetadataCollectionFactory` decorates
 `api_platform.metadata.resource.metadata_collection_factory.formats` itself: it sits right
-outside the factory whose output it needs, and no number is written. A second decorator of that
-same id would need the tag again, as any two siblings do.
+outside the factory whose output it needs, and no number is written. Decorating the chain's head
+with the default priority 0 gives the same result today, but only because no vendor decorator
+between 200 and the cache's -10 touches output formats. The cost is coupling to a vendor service
+id, and a rename fails the container build. A second decorator of that same id would need the
+tag again, as any two siblings do.
 
 
 ## Symfony event listeners

@@ -807,7 +807,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     }
 
     /**
-     * `application/*` matched the Error resource's unencodable `jsonld` first and answered 500.
+     * `application/*` matched the Error resource's unencodable `jsonapi` first and answered 500.
      * An error operation never refuses, so a type it cannot encode gets its first format, html.
      */
     #[Test]

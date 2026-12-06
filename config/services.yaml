@@ -91,10 +91,9 @@ services:
     Ajajaj\Api\ContentNegotiationListener:
         alias: ajajaj.api.content_negotiation_listener
 
-    # Decorates the formats factory by its id rather than the chain's head: it needs the lists
-    # that factory fills in, and a decoration_priority would be a number guessed against
-    # API Platform's own. The serializer arrives as a closure, since its normalizers depend
-    # on this factory. No alias: nothing should autowire it.
+    # Decorates the formats factory by its id, naming the factory whose lists it needs instead of
+    # relying on priority 0 landing after it. The serializer is a closure, as its normalizers
+    # depend on this factory. No alias: nothing should autowire it.
     ajajaj.api.encodable_formats_resource_metadata_collection_factory:
         class: Ajajaj\Api\EncodableFormatsResourceMetadataCollectionFactory
         decorates: api_platform.metadata.resource.metadata_collection_factory.formats
