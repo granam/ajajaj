@@ -11,7 +11,6 @@ use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\Serializer\Encoder\EncoderInterface;
 
 /**
  * Settles what this API will produce for a request, on every route of the versioned surface,
@@ -80,7 +79,6 @@ class ContentNegotiationListener
         private readonly ApiVersionNegotiator $versionNegotiator,
         private readonly ApiFormatNegotiator $formatNegotiator,
         private readonly ResourceMetadataCollectionFactoryInterface $resourceMetadataFactory,
-        private readonly EncoderInterface $encoder,
         array $formats,
     ) {
         $this->resourceMediaTypes = \array_merge(...\array_values($formats));
@@ -181,18 +179,6 @@ class ContentNegotiationListener
     }
 
     /**
-     * Whether a body can be produced in this format at all.
-     *
-     * `html` is the documented exception: no serializer encoder handles it, but an error route
-     * renders it through Symfony's error renderer, so refusing it would refuse a request
-     * `/errors/{status}` answers.
-     */
-    private function canEncode(string $format): bool
-    {
-        return $format === 'html' || $this->encoder->supportsEncoding($format);
-    }
-
-    /**
      * Whether this route settles its own format, and refuses what it cannot serve.
      *
      * Only API Platform's documentation does, among the routes that reach here — hence matching
@@ -206,8 +192,10 @@ class ContentNegotiationListener
     }
 
     /**
-     * The operation's declared output formats that this deployment can serialize, or null if
-     * there are none — in which case the caller falls back to the configured `formats`.
+     * The operation's declared output media types, or null if there are none — in which case
+     * the caller falls back to the configured `formats`. They are serializable by the time they
+     * arrive: `EncodableFormatsResourceMetadataCollectionFactory` strips any format this
+     * deployment has no encoder for from the metadata itself.
      *
      * Note that is *our* fallback, not a restatement of API Platform's: it falls back to
      * `errorFormats` for an error operation and `formats` otherwise. The difference only shows
@@ -251,38 +239,19 @@ class ContentNegotiationListener
         // route reaching here is always one of the former.
         $declared = $operation instanceof HttpOperation ? $operation->getOutputFormats() : null;
 
-        return $this->outputFormats[$key] = $this->serializableMediaTypes($declared);
+        return $this->outputFormats[$key] = $this->mediaTypesIn($declared);
     }
 
     /**
-     * The media types of `$declared` that this deployment can actually serialize, or null if
-     * there are none.
+     * The media types of `$declared`, or null if there are none.
      *
-     * **Declared is not the same as serveable.** An operation lists the formats API Platform
-     * ships for it — the `Error` resource names `jsonld` and `jsonapi` — while this project
-     * registers an encoder for neither, having dropped the hypermedia formats deliberately. A
-     * format key with no encoder cannot be serialized at all, so treating one as an alternative
-     * the client offered waives the version and then 500s on the way out; `/errors/{status}`
-     * with `application/ld+json` did exactly that.
-     *
-     * Filtered by *format key*, asking the serializer itself rather than keeping a list beside
-     * it — the same reason `ApiFormatNegotiator` reads `api_platform.formats` instead of a copy:
-     * a second list disagrees with reality the first time either changes, and here the
-     * disagreement is silent in both directions (a key wrongly present waives and then 500s, one
-     * wrongly absent refuses a request the route can serve).
-     *
-     * Two consequences worth stating: `application/problem+json` is serveable under the `json`
-     * key even though it is not itself in `formats`, which is the case `/errors/{status}`
-     * depends on; and `html` has no serializer encoder yet is kept, because an error route
-     * renders it through Symfony's error renderer instead — the one exception, named here
-     * rather than buried in a list.
-     *
-     * API Platform types `getOutputFormats()` as a bare `array`, so every value crossing into
-     * typed code is narrowed here rather than asserted.
+     * `application/problem+json` counts under the `json` key although `formats` does not list
+     * it, which is what `/errors/{status}` depends on. API Platform types `getOutputFormats()`
+     * as a bare `array`, so every value is narrowed here rather than asserted.
      *
      * @return list<string>|null
      */
-    private function serializableMediaTypes(mixed $declared): ?array
+    private function mediaTypesIn(mixed $declared): ?array
     {
         if (!\is_array($declared)) {
             return null;
@@ -291,7 +260,7 @@ class ContentNegotiationListener
         $serveable = [];
 
         foreach ($declared as $format => $mediaTypes) {
-            if (!\is_string($format) || !\is_array($mediaTypes) || !$this->canEncode($format)) {
+            if (!\is_string($format) || !\is_array($mediaTypes)) {
                 continue;
             }
 

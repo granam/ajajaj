@@ -120,6 +120,14 @@ The sort itself is shared. `Ajajaj\Ordering\RelativeOrderResolver` orders anythi
 `RelativelyOrdered`, and both `HookOrderResolver` and the decorator pass adapt onto it — a second
 topological sort would be a second place to get the cycle detection below wrong.
 
+**A position inside a vendor's own chain is named by decorating the vendor decorator's id.**
+API Platform builds its resource metadata from some twenty decorators of one service, each at a
+hand-written priority, and none carries our tag. There is no decorator anchor, so
+`EncodableFormatsResourceMetadataCollectionFactory` decorates
+`api_platform.metadata.resource.metadata_collection_factory.formats` itself: it sits right
+outside the factory whose output it needs, and no number is written. A second decorator of that
+same id would need the tag again, as any two siblings do.
+
 
 ## Symfony event listeners
 
@@ -143,8 +151,9 @@ failing and nothing to grep for.
 most names mean nothing on more than one event, and a constraint can only address something that
 runs alongside it.
 
-**Ours are interleaved with the framework's, which decoration never is.** A decorator chain
-contains only decorators, so relative ordering can describe the whole of it; `kernel.request`
+**Ours are interleaved with the framework's, which decoration avoids.** A decorator chain
+contains only decorators, and the one vendor chain we enter is entered by decorating a named
+vendor decorator (above), so relative ordering can describe the rest of it; `kernel.request`
 contains eight Symfony listeners around one of ours. That is the constraint that shapes the rest
 of this section.
 

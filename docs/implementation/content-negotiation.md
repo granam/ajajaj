@@ -116,18 +116,29 @@ is the coupling the paragraphs below and `UnsupportedFormatExceptionListener` wa
 reappearing one layer up: whatever answers a format question for all routes at once gets some
 family wrong.
 
-**A declared format is not necessarily one this deployment can produce**, so the operation's
-list is filtered by format key — asking the serializer itself, never a list kept beside it, for
-the same reason `ApiFormatNegotiator` reads `api_platform.formats` rather than a copy: a second
-list disagrees with reality the first time either changes, silently in both directions. The
-`Error` resource declares `jsonld` and `jsonapi`; this project registers an encoder for neither,
-having dropped the hypermedia formats deliberately, so taking them at face value waived a named
-version and then 500ed on the way out. `html` is the one exception, kept without an encoder
-because an error route renders it through Symfony's error renderer.
+**A declared format is not necessarily one this deployment can produce**, so the metadata itself
+is narrowed: `EncodableFormatsResourceMetadataCollectionFactory` strips from every resource and
+operation each output format the serializer cannot encode, asking the serializer itself, never a
+list kept beside it, for the same reason `ApiFormatNegotiator` reads `api_platform.formats`
+rather than a copy: a second list disagrees with reality the first time either changes, silently
+in both directions. The `Error` resource declares `jsonld` and `jsonapi`; this project registers
+an encoder for neither, having dropped the hypermedia formats deliberately. Taken at face value
+they waived a named version and then 500ed on the way out, and with no version named API
+Platform's own negotiation picked them: `Accept: application/*` on `/errors/{status}` matched
+`jsonld` first and answered 500. `html` is the one exception, kept without an encoder because
+an error route renders it through Symfony's error renderer (a real page, verified).
 
-That fixes the *waiver* only. A client naming no version still reaches the same 500 —
-`Accept: application/ld+json` on `/errors/{status}` — unchanged from before, and a separate
-problem: API Platform advertises on an operation a format this deployment cannot serialize.
+Narrowing the metadata rather than filtering in the listener puts the knowledge in one place:
+the listener, API Platform's `ContentNegotiationProvider` and the route all see the same list.
+An operation left with no format gets `null`, so API Platform falls back to the configured
+`formats` or `error_formats`; `[]` would leave it nothing to answer with. The decorator wraps
+API Platform's formats factory **by its service id**, because that factory fills the declared
+lists in, and the metadata cache outside both keeps the work to once per resource. Decorating
+the chain's head would need a `decoration_priority` guessed against API Platform's own numbers,
+and the relative ordering of `OrderedDecoratorPass` has no anchor for a vendor decorator.
+
+An error operation still never refuses a type, so `Accept: application/ld+json` there is now
+answered with the operation's first format, `text/html`, as `text/csv` already was.
 
 **Both halves are gated on the same flag, and that is load-bearing.** The waiver and the format
 negotiation below it were once decided on different signals — one on the route's attributes,

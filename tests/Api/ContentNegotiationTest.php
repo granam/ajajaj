@@ -807,6 +807,31 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     }
 
     /**
+     * `application/*` matched the Error resource's unencodable `jsonld` first and answered 500.
+     * An error operation never refuses, so a type it cannot encode gets its first format, html.
+     */
+    #[Test]
+    public function the_error_route_answers_only_in_a_format_it_can_encode(): void
+    {
+        foreach (['/errors/404', '/errors/422', '/errors/500'] as $uri) {
+            foreach ([
+                ['application/*', 'application/problem+json'],
+                ['application/ld+json', 'text/html'],
+                ['application/vnd.api+json', 'text/html'],
+                ['application/problem+json', 'application/problem+json'],
+            ] as [$accept, $expectedType]) {
+                $where = \sprintf('%s with Accept: %s', $uri, $accept);
+
+                $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
+                $response = $this->client->getResponse();
+
+                self::assertSame(200, $response->getStatusCode(), $where);
+                self::assertStringStartsWith($expectedType, (string) $response->headers->get('Content-Type'), $where);
+            }
+        }
+    }
+
+    /**
      * A client with no opinion gets the default rather than an error — the whole reason the
      * negotiator distinguishes "asked for a version we do not have" from "did not ask".
      */

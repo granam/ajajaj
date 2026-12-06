@@ -212,9 +212,12 @@ Full text: [api-platform.md](docs/implementation/api-platform.md)
   `ProvidesApiProblem` alone.
 - What a route can serve decides which named type may waive a version. For a route with an operation
   (`_api_resource_class` and `_api_operation_name`) it is **read from that operation's
-  `outputFormats`, never inferred**, keeping the formats the serializer can encode **plus `html`**
-  (the error renderer serves it). The resource list applies to every other route and to an operation
-  left with no format; only the documentation is left open.
+  `outputFormats`, never inferred**. The resource list applies to every other route and to an
+  operation left with no format; only the documentation is left open.
+- **No metadata advertises a format this deployment cannot encode:**
+  `EncodableFormatsResourceMetadataCollectionFactory` strips it from every resource and operation,
+  keeping **`html`** (the error renderer serves it). It decorates API Platform's formats factory by
+  id; filter nowhere else.
 - The resource list comes from the `api_platform.formats` parameter, never a copy. **Never use it to
   refuse a format on a route carrying `_api_resource_class` or `_api_respond`:** the listener skips
   its own format check there. `/validation_errors/{id}` carries neither, and is deliberately treated
