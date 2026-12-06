@@ -7,7 +7,7 @@ bites.
 ## Two folders, two jobs
 
 - **`documentation/`** is what a shop or plugin author reads: how-to guides and reference. It is
-  the source a published site will be built from.
+  the source of the manual every deployment serves at `/manual`.
 - **`docs/`** is the decision record: why the core is shaped this way. It is not published as
   user documentation, and nothing in it is quoted into `documentation/` by hand.
 
@@ -123,6 +123,6 @@ runs it against throwaway repositories first, one per rule.
 
 ## Not built yet
 
-What [issue #67](https://github.com/granam/ajajaj/issues/67) still asks for and this does not do: the published site, its major-version picker, the
-stub page for a page missing in another version, and checking anchors on the built output. All of
-them wait on the choice of generator and host.
+What [issue #67](https://github.com/granam/ajajaj/issues/67) still asks for and this does not do: the manual at `/manual` (where it is
+served was settled on 2026-12-06, see public-documentation.md), its major-version picker, the stub
+page for a page missing in another version, and checking anchors on the built output.

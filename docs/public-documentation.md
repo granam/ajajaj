@@ -206,6 +206,7 @@ repos symlinked into a build repo that patches VitePress, six content repos on o
 is the most elaborate arrangement surveyed and solves a problem we do not have. Symfony's ~90-line
 `build.php` is the other end `[S4]`. The choice interacts with the "no JS/TS toolchain" rule and
 with CI running on a 4 GB box, and it should be made against a real build, not in the abstract.
+(Where it is served was settled on 2026-12-06, see the end of this section.)
 
 **Whether the reference quadrant is generated or written.** The 21 interfaces in `src/` already
 carry publishable docblocks (#67 says nineteen; counted 2026-09-01). Saleor generates its whole
@@ -224,8 +225,31 @@ Recorded here rather than by rewriting the sections above; the detail is in
   unchanged: markers in the page, source files the suite runs.
 - **lychee does the link checking, as §4 recommends**, pinned by image digest: offline in
   `make ci` for files and anchors, online once a week for external links.
-- **Anchors are checked on the Markdown for now**, because no site is built yet. Where the site is
-  built and hosted is still open.
+- **Anchors are checked on the Markdown for now**, because no site is built yet.
+
+### Settled 2026-12-06: every shop serves its own manual at `/manual`
+
+- **The core serves the manual itself, at `GET /manual`, on every deployment.** No separate site:
+  someone running a shop on their own server gets it with no subdomain, DNS record or second web
+  server to set up. Simplicity for that reader decided it.
+- **Content negotiation picks the form**: a browser gets the HTML manual, an API client JSON. It is
+  the split `GET /` makes between Swagger UI and the JSON entrypoint
+  ([PR #132](https://github.com/granam/ajajaj/pull/132)): `/` is the API reference, `/manual`
+  describes how the shop behaves.
+- **A deployment serves the manual of the version it runs**, so what a reader sees matches the code
+  answering them.
+- **`/manual` is a root path no API resource may take**, like API Platform's own `/errors`.
+
+Not decided yet:
+
+- What the JSON holds: a table of contents with links, each page's Markdown with its metadata, or
+  both.
+- The picker of [Issue #67](https://github.com/granam/ajajaj/issues/67): one deployment holds only
+  its own major. Whether it links other majors to a public copy, or shows no picker.
+- Migration guides are on `main` only ([Issue #67](https://github.com/granam/ajajaj/issues/67)),
+  so a deployment of a major does not carry them yet.
+- Whether the HTML is built with the image (static files) or rendered per request, and so where the
+  anchor check moves to.
 
 ## Sources
 
