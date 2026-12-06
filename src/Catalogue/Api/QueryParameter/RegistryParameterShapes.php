@@ -20,7 +20,7 @@ readonly class RegistryParameterShapes implements ParameterShapes
         $problems = [];
 
         foreach ($query as $name => $value) {
-            $accepted = $this->acceptedSpellingOf($operation, (string) $name);
+            $accepted = $this->queryParameters->acceptedSpellingOf($operation, (string) $name);
 
             if ($accepted === null) {
                 // An unknown name, which the unknown-name check reports with its own remedy.
@@ -98,25 +98,5 @@ readonly class RegistryParameterShapes implements ParameterShapes
         // never reaches here. Stated rather than left to fall off the end, so the impossible
         // case has a defined value instead of a TypeError.
         return \array_key_first($value);
-    }
-
-    /**
-     * The spelling this operation accepts for the parameter that name refers to, or null when
-     * it refers to none.
-     *
-     * PHP strips the brackets when parsing, so a value that arrived under `foo[]` is
-     * indistinguishable from one under `foo` except by its own shape — which is why the
-     * question is asked of the *name* and answered from the registry, rather than inferred
-     * from what arrived.
-     */
-    private function acceptedSpellingOf(OperationName $operation, string $name): ?string
-    {
-        foreach ([$name, $name . '[]'] as $candidate) {
-            if ($this->queryParameters->accepts($operation, $candidate)) {
-                return $candidate;
-            }
-        }
-
-        return null;
     }
 }

@@ -354,6 +354,12 @@ services:
     Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes:
         alias: ajajaj.catalogue.parameter_shapes
 
+    # Refuses what PHP's query parsing threw away. Both providers ask it, beside the shape check.
+    ajajaj.catalogue.parsing_losses:
+        class: Ajajaj\Catalogue\Api\QueryParameter\RawQueryParsingLosses
+    Ajajaj\Catalogue\Api\QueryParameter\ParsingLosses:
+        alias: ajajaj.catalogue.parsing_losses
+
     # The union of every module's permission declarations, built once at compile time. A
     # role holds names from here and an endpoint requires names from here, so a name nobody
     # declared cannot be granted or required — which is what lets the vocabulary be
@@ -726,6 +732,11 @@ services:
         class: Ajajaj\Catalogue\Api\Problem\QueryParameterHasWrongShapeDocumentation
     Ajajaj\Catalogue\Api\Problem\QueryParameterHasWrongShapeDocumentation:
         alias: ajajaj.catalogue.query_parameter_has_wrong_shape_documentation
+
+    ajajaj.catalogue.query_parameter_repeated_documentation:
+        class: Ajajaj\Catalogue\Api\Problem\QueryParameterRepeatedDocumentation
+    Ajajaj\Catalogue\Api\Problem\QueryParameterRepeatedDocumentation:
+        alias: ajajaj.catalogue.query_parameter_repeated_documentation
 
     ajajaj.catalogue.product_not_found_documentation:
         class: Ajajaj\Catalogue\Api\Problem\ProductNotFoundDocumentation

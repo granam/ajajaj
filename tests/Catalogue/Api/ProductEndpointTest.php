@@ -269,6 +269,56 @@ class ProductEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
+     * PHP keeps only the last `currency`, so this answered in EUR's terms for a client that
+     * also asked for CZK. Refused before the lookup, like every other malformed parameter.
+     */
+    #[Test]
+    public function a_repeated_currency_is_refused(): void
+    {
+        $uris = [
+            '/products/1560?currency=CZK&currency=EUR',
+            '/products/9999?currency=CZK&currency=CZK',
+            // A nameless key is lost input too, but listed after the repeat.
+            '/products/1560?currency=CZK&currency=EUR&=x',
+        ];
+
+        foreach ($uris as $uri) {
+            $this->client->request('GET', $uri);
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $uri);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+
+            self::assertSame('/errors/query-parameter-repeated', $problem['type'], $uri);
+
+            $metadata = $problem['metadata'];
+            self::assertIsArray($metadata);
+            self::assertSame(['parameter' => 'currency'], $metadata['given'], $uri);
+        }
+    }
+
+    /**
+     * PHP deleted every `currency` at the deep key, so that key is the problem to name; the
+     * repeat is refused once it is gone.
+     */
+    #[Test]
+    public function a_key_nested_too_deep_is_named_rather_than_a_repeat_around_it(): void
+    {
+        $deep = 'currency' . \str_repeat('[]', 65);
+
+        $this->client->request('GET', \sprintf('/products/1560?currency=CZK&currency=EUR&%s=x', $deep));
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+        $problem = ResponseBody::json($this->client->getResponse());
+        self::assertSame('/errors/query-parameter-has-wrong-shape', $problem['type']);
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata);
+        self::assertSame(['parameter' => $deep], $metadata['given']);
+    }
+
+    /**
      * Before the lookup, for the reason the unknown-name check already is: a malformed
      * request is malformed whether or not the product exists, and answering 404 first would
      * tell a client its syntax mistake was a missing product.

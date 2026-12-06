@@ -245,6 +245,9 @@ this.** Several plausible designs were tried and each broke a route family.
   outside this mechanism.
 - How a declared value reaches its module is **deliberately unsettled**; settle it against a real
   consumer.
+- **What PHP's parser drops is refused too:** a repeated key and a parameter nested past
+  `max_input_nesting_level`. `ParsingLosses` reads the server bag's raw `QUERY_STRING`, never
+  `getQueryString()`, which Symfony normalises by parsing.
 
 Full text: [query-parameters.md](docs/implementation/query-parameters.md)
 

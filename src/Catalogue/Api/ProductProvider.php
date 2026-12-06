@@ -9,6 +9,7 @@ use Ajajaj\Api\QueryParameter\QueryParameterRegistry;
 use Ajajaj\Catalogue\Api\Exceptions\ProductNotFound;
 use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
 use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
+use Ajajaj\Catalogue\Api\QueryParameter\ParsingLosses;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Translation\RequestedLocale;
 use ApiPlatform\Metadata\Operation as OperationMetadata;
@@ -35,6 +36,7 @@ readonly class ProductProvider implements ProviderInterface
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
+        private ParsingLosses $parsingLosses,
         private RequestedLocale $requestedLocale,
         private string $defaultCurrency,
     ) {}
@@ -126,6 +128,12 @@ readonly class ProductProvider implements ProviderInterface
 
         if ($wrongShapeProblems !== []) {
             throw $wrongShapeProblems[0];
+        }
+
+        $lostInputProblems = $this->parsingLosses->refuseInputLostInParsing($request, OperationName::Product);
+
+        if ($lostInputProblems !== []) {
+            throw $lostInputProblems[0];
         }
     }
 }

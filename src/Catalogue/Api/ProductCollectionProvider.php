@@ -15,6 +15,7 @@ use Ajajaj\Catalogue\Api\Exceptions\QueryParameterInvalid;
 use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
 use Ajajaj\Catalogue\Api\Exceptions\SortFieldUnknown;
 use Ajajaj\Catalogue\Api\QueryParameter\ParameterShapes;
+use Ajajaj\Catalogue\Api\QueryParameter\ParsingLosses;
 use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Catalogue\Projection\ProjectedContexts;
 use Ajajaj\Catalogue\Projection\ProjectedField;
@@ -66,6 +67,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         private RequestStack $requestStack,
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
+        private ParsingLosses $parsingLosses,
         private ViewerResolver $viewerResolver,
         private RequestedLocale $requestedLocale,
         private string $defaultCurrency,
@@ -264,8 +266,21 @@ readonly class ProductCollectionProvider implements ProviderInterface
             OperationName::ProductCollection,
         );
 
+        // A lost value is raised with the shape problems, because every value check below reads
+        // what PHP kept; a dropped name nobody declared travels like any other unknown one.
+        $lostValueProblems = [];
+        $unknownParameters = $this->unknownParameters($request);
+
+        foreach ($this->parsingLosses->refuseInputLostInParsing($request, OperationName::ProductCollection) as $lost) {
+            if ($lost instanceof QueryParameterUnknown) {
+                $unknownParameters[] = $lost;
+            } else {
+                $lostValueProblems[] = $lost;
+            }
+        }
+
         /** @var list<ProvidesApiProblem&\Throwable> $problems */
-        $problems = \array_merge($this->unknownParameters($request), $wrongShapeProblems);
+        $problems = \array_merge($unknownParameters, $wrongShapeProblems, $lostValueProblems);
 
         // Raised as soon as any value arrived in the wrong shape, rather than collected
         // onwards with the rest. Every check below reads a value, and a value of the wrong
@@ -274,7 +289,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // problems. An unknown *name* does not block coercion and so is not raised here: it
         // travels with the value failures, which is what lets `?priceMin=6&priceMax=3&bogus=1`
         // report the inverted band and the typo together.
-        if ($wrongShapeProblems !== []) {
+        if ($wrongShapeProblems !== [] || $lostValueProblems !== []) {
             $this->raise($problems);
         }
 
@@ -328,7 +343,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
         // was asked for — and letting the 406 win meant `?priceMax=50000&currency=EUR&bogus=1`
         // never mentioned `bogus` while the same typo without a bound did. Whether a client
         // hears about its typo cannot depend on whether it also sent a price.
-        if ($this->namesAPriceBound($request) && $this->unknownParameters($request) === []) {
+        if ($unknownParameters === [] && $this->namesAPriceBound($request)) {
             $this->refuseUnpricedCurrency($this->requestedCurrency($request));
         }
 

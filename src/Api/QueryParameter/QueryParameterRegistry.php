@@ -108,6 +108,21 @@ readonly class QueryParameterRegistry
     }
 
     /**
+     * The wire spelling this operation accepts for a parameter PHP parsed under that name, or
+     * null when it has none. PHP strips the brackets, so the name alone cannot say which.
+     */
+    public function acceptedSpellingOf(OperationName $operation, string $name): ?string
+    {
+        foreach ([$name, $name . '[]'] as $candidate) {
+            if ($this->accepts($operation, $candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Whether this operation's parameter of that wire name takes several values.
      *
      * Asked by the providers to decide which shape a value must arrive in: a `[]` name

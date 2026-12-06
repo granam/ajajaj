@@ -1963,6 +1963,324 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
+     * PHP keeps only the last of a repeated key, so `?limit=5&limit=1` used to answer a page
+     * of one as though `5` had never been sent.
+     */
+    #[Test]
+    public function a_single_value_parameter_sent_twice_is_refused(): void
+    {
+        foreach ($this->acceptedParameters() as $accepted) {
+            if (\str_ends_with($accepted, '[]')) {
+                continue;
+            }
+
+            $refusal = $this->refusal(\sprintf('/products?%s=1&%s=2', $accepted, $accepted));
+
+            self::assertSame('/errors/query-parameter-repeated', $refusal['type'], $accepted);
+            self::assertSame(['parameter' => $accepted], $refusal['given'], $accepted);
+        }
+    }
+
+    /**
+     * A repeat spelled differently each time is still one parameter: percent-encoding is undone
+     * before PHP compares keys.
+     */
+    #[Test]
+    public function a_parameter_repeated_under_an_encoded_name_is_refused(): void
+    {
+        $refusal = $this->refusal('/products?limit=5&l%69mit=1');
+
+        self::assertSame('/errors/query-parameter-repeated', $refusal['type']);
+        self::assertSame(['parameter' => 'limit'], $refusal['given']);
+    }
+
+    /**
+     * Where one of the repeats is in the wrong shape, that spelling is the mistake to name —
+     * whichever order PHP's last-wins merge happened to keep a well-shaped value in.
+     */
+    #[Test]
+    public function a_wrongly_shaped_repeat_is_refused_whichever_comes_last(): void
+    {
+        foreach (
+            [
+                'availability=in_stock&availability=on_backorder' => ['availability', 'availability[]'],
+                'availability[]=in_stock&availability=on_backorder' => ['availability', 'availability[]'],
+                'availability=on_backorder&availability[]=in_stock' => ['availability', 'availability[]'],
+                // An explicit index colliding with an earlier `[]` member overwrites it.
+                'availability[]=in_stock&availability[0]=on_backorder' => ['availability[0]', 'availability[]'],
+                'limit=1&limit[]=5' => ['limit[]', 'limit'],
+                'limit[]=5&limit=1' => ['limit[]', 'limit'],
+            ] as $query => [$spelling, $accepted]
+        ) {
+            $refusal = $this->refusal('/products?' . $query);
+
+            self::assertSame('/errors/query-parameter-has-wrong-shape', $refusal['type'], $query);
+            self::assertSame($spelling, $refusal['given']['parameter'], $query);
+            self::assertSame($accepted, $refusal['expected']['parameter'], $query);
+        }
+    }
+
+    /**
+     * Past `max_input_nesting_level` PHP drops the parameter instead of parsing it, so the
+     * answer must not change between depth 64 and 65.
+     */
+    #[Test]
+    public function a_parameter_nested_past_what_php_parses_is_refused_like_a_shallower_one(): void
+    {
+        foreach ([2, 64, 65, 70] as $depth) {
+            $spelling = 'availability' . \str_repeat('[]', $depth);
+            $refusal = $this->refusal(\sprintf('/products?%s=in_stock', $spelling));
+
+            self::assertSame('/errors/query-parameter-has-wrong-shape', $refusal['type'], (string) $depth);
+            self::assertSame('availability[]', $refusal['expected']['parameter'], (string) $depth);
+        }
+
+        $spelling = 'availability' . \str_repeat('[]', 65);
+        self::assertSame($spelling, $this->refusal('/products?' . $spelling . '=x')['given']['parameter']);
+
+        $spelling = 'bogus' . \str_repeat('[]', 65);
+        $refusal = $this->refusal('/products?' . $spelling . '=x');
+
+        self::assertSame('/errors/query-parameter-unknown', $refusal['type']);
+        self::assertSame($spelling, $refusal['given']['parameter']);
+    }
+
+    /**
+     * A key nested too deep makes PHP delete its whole variable, values sent before it
+     * included, which must not read as those values having been repeated.
+     */
+    #[Test]
+    public function a_parameter_nested_too_deep_after_a_valid_one_is_refused_for_its_shape(): void
+    {
+        foreach (['availability[]' => 'availability[]=in_stock', 'limit' => 'limit=5'] as $accepted => $valid) {
+            foreach ([2, 65] as $depth) {
+                $spelling = \str_replace('[]', '', $accepted) . \str_repeat('[]', $depth);
+
+                // Last, and between two valid values: the one after recreates the variable.
+                foreach (['%s&%s=x', '%1$s&%2$s=x&%1$s'] as $layout) {
+                    $query = \sprintf($layout, $valid, $spelling);
+                    $refusal = $this->refusal('/products?' . $query);
+
+                    self::assertSame('/errors/query-parameter-has-wrong-shape', $refusal['type'], $query);
+                    self::assertSame($spelling, $refusal['given']['parameter'], $query);
+                    self::assertSame($accepted, $refusal['expected']['parameter'], $query);
+                }
+            }
+        }
+    }
+
+    /**
+     * PHP deletes a variable at a key nested too deep, so that key is its name's problem: what
+     * else the name lost is refused once it is gone, while what PHP kept is still checked.
+     */
+    #[Test]
+    public function a_key_nested_too_deep_is_its_names_only_lost_input(): void
+    {
+        $deep = 'limit' . \str_repeat('[]', 65);
+        $wrongShape = '/errors/query-parameter-has-wrong-shape';
+
+        $cases = [
+            '%s=x&limit=5&limit=1' => [[$wrongShape, $deep]],
+            'limit=5&limit=1&%s=x' => [[$wrongShape, $deep]],
+            'limit=5&limit=1&%s=x&limit=2&limit=3' => [[$wrongShape, $deep]],
+            'limit[]=5&limit[]=1&%s=x&limit=2' => [[$wrongShape, $deep]],
+            '%s=x&limit[]=1&limit=5' => [[$wrongShape, $deep]],
+            '%s=x&limit=5&limit[]=1' => [[$wrongShape, 'limit[]'], [$wrongShape, $deep]],
+            '%s=x&limit[a]=1' => [[$wrongShape, 'limit[a]'], [$wrongShape, $deep]],
+            'limit=1&limit[0]=2&limit=3&%s=x&limit[0]=4' => [[$wrongShape, 'limit[]'], [$wrongShape, $deep]],
+            'limit=5&limit=1&%s=x&sort=code&sort=createdAt' => [[$wrongShape, $deep], ['/errors/query-parameter-repeated', 'sort']],
+        ];
+
+        foreach ($cases as $layout => $expected) {
+            $this->client->request('GET', '/products?' . \sprintf($layout, $deep));
+
+            self::assertSame(400, $this->client->getResponse()->getStatusCode(), $layout);
+
+            $problem = ResponseBody::json($this->client->getResponse());
+            $errors = $problem['errors'] ?? [$problem];
+            self::assertIsList($errors);
+
+            $named = [];
+
+            foreach ($errors as $error) {
+                self::assertIsArray($error);
+                self::assertIsArray($error['metadata']);
+                self::assertIsArray($error['metadata']['given']);
+                $named[] = [$error['type'], $error['metadata']['given']['parameter']];
+            }
+
+            \sort($named);
+            \sort($expected);
+            self::assertSame($expected, $named, $layout);
+        }
+
+        $bogus = 'bogus' . \str_repeat('[]', 65);
+        $refusal = $this->refusal(\sprintf('/products?bogus=1&%s=x', $bogus));
+        self::assertSame(['/errors/query-parameter-unknown', $bogus], [$refusal['type'], $refusal['given']['parameter']]);
+    }
+
+    /**
+     * PHP trims a leading space from a name and cuts it at a NUL byte, so both keys below are
+     * `limit` to it: a repeat, not a second spelling.
+     */
+    #[Test]
+    public function a_repeat_is_named_as_php_reads_its_key(): void
+    {
+        foreach (['limit=5&%20limit=1', 'limit=5&limit%00x=1', 'limit=5&limit%00[]=1'] as $query) {
+            $refusal = $this->refusal('/products?' . $query);
+
+            self::assertSame('/errors/query-parameter-repeated', $refusal['type'], $query);
+            self::assertSame(['parameter' => 'limit'], $refusal['given'], $query);
+        }
+    }
+
+    /**
+     * A dropped key is published back as `given.parameter`, and a JSON body cannot carry the
+     * invalid UTF-8 a client may have put in it: those bytes are percent-encoded, as it sent them.
+     */
+    #[Test]
+    public function a_dropped_key_that_is_not_utf8_is_published_with_those_bytes_encoded(): void
+    {
+        $deep = 'bogus%FF' . \str_repeat('[]', 65);
+
+        $cases = ['[%FF]=1' => '[%FF]', $deep . '=1' => $deep, '[%C3%A9%FF]=1' => '[é%FF]', '[%25%FF]=1' => '[%25%FF]'];
+
+        foreach ($cases as $query => $spelling) {
+            $refusal = $this->refusal('/products?' . $query);
+
+            self::assertSame('/errors/query-parameter-unknown', $refusal['type'], $query);
+            self::assertSame($spelling, $refusal['given']['parameter'], $query);
+        }
+
+        foreach (['[%FF]=1&[%FE]=2', '%5B%FF%5D=1&%5B%25FF%5D=1'] as $query) {
+            $this->client->request('GET', '/products?' . $query);
+
+            $errors = ResponseBody::json($this->client->getResponse())['errors'] ?? null;
+            self::assertIsList($errors, 'Two different keys are two problems: ' . $query);
+            self::assertCount(2, $errors, $query);
+        }
+    }
+
+    /**
+     * PHP drops a value whose name it cannot read, so `?=in_stock` — a template that lost its
+     * parameter name — answered the unfiltered catalogue.
+     */
+    #[Test]
+    public function a_value_without_a_readable_name_is_refused(): void
+    {
+        foreach (['=in_stock' => '', '[x]=1' => '[x]', '%5Bx%5D=1' => '[x]'] as $query => $spelling) {
+            $refusal = $this->refusal('/products?' . $query);
+
+            self::assertSame('/errors/query-parameter-unknown', $refusal['type'], $query);
+            self::assertSame($spelling, $refusal['given']['parameter'], $query);
+        }
+    }
+
+    #[Test]
+    public function a_repeated_parameter_is_one_problem_however_often_it_repeats(): void
+    {
+        foreach (
+            [
+                'limit=1&limit=2&limit=3' => '/errors/query-parameter-repeated',
+                'bogus=1&bogus=2' => '/errors/query-parameter-unknown',
+                'availability=a&availability=b&availability=c' => '/errors/query-parameter-has-wrong-shape',
+            ] as $query => $type
+        ) {
+            self::assertSame($type, $this->refusal('/products?' . $query)['type'], $query);
+        }
+    }
+
+    /**
+     * Every value check reads what PHP kept, so once input was lost none of them can be trusted
+     * to describe what the client sent. A name check reads no value, and still travels with it.
+     */
+    #[Test]
+    public function lost_input_defers_the_value_checks_but_not_the_name_check(): void
+    {
+        self::assertSame(
+            '/errors/query-parameter-repeated',
+            $this->refusal('/products?limit=5&limit=1&countMode=maybe')['type'],
+        );
+
+        $this->client->request('GET', '/products?limit=5&limit=1&countMode=maybe&bogus=1');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        self::assertSame(
+            ['/errors/query-parameter-unknown', '/errors/query-parameter-repeated'],
+            \array_column($errors, 'type'),
+        );
+    }
+
+    /**
+     * A value with no readable name loses nobody else's value, so it travels with the value
+     * failures like any unknown name, and it keeps the 406 from answering first.
+     */
+    #[Test]
+    public function a_dropped_name_does_not_defer_the_value_checks(): void
+    {
+        $this->client->request('GET', '/products?=x&priceMin=6&priceMax=3');
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        self::assertSame('/errors/request-has-several-problems', $problem['type']);
+
+        $errors = $problem['errors'];
+        self::assertIsList($errors);
+
+        self::assertSame(
+            ['/errors/query-parameter-unknown', '/errors/query-parameter-invalid'],
+            \array_column($errors, 'type'),
+        );
+
+        self::assertSame(
+            '/errors/query-parameter-unknown',
+            $this->refusal('/products?=x&currency=EUR&priceMax=50000')['type'],
+        );
+    }
+
+    /**
+     * The 406 for a price band in a currency this shop does not price in reads `currency`, so it
+     * must not answer about a currency PHP picked from two.
+     */
+    #[Test]
+    public function a_repeated_currency_is_refused_before_it_is_priced(): void
+    {
+        self::assertSame(
+            '/errors/query-parameter-repeated',
+            $this->refusal('/products?currency=CZK&currency=EUR&priceMax=50000')['type'],
+        );
+    }
+
+    /**
+     * The check compares what was sent with what PHP kept, so every spelling that loses nothing
+     * must still be served.
+     */
+    #[Test]
+    public function input_php_keeps_whole_is_served(): void
+    {
+        foreach (
+            [
+                'availability[]=in_stock&availability[]=on_backorder',
+                'availability%5B%5D=in_stock&availability%5B%5D=on_backorder',
+                'availability[0]=in_stock&availability[1]=on_backorder',
+                'availability[]=in_stock&availability[]=in_stock',
+                '&&limit=1&',
+                'limit=1&currency=CZK&sort=code&direction=desc',
+            ] as $query
+        ) {
+            $this->client->request('GET', '/products?' . $query);
+
+            self::assertSame(200, $this->client->getResponse()->getStatusCode(), $query);
+        }
+    }
+
+    /**
      * The published name carries the brackets, so a client reading `/docs` and a client
      * correcting a typo see the same spelling the endpoint accepts.
      */
@@ -2016,6 +2334,29 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
         return self::getContainer()
             ->get(QueryParameterRegistry::class)
             ->acceptedNames(OperationName::ProductCollection);
+    }
+
+    /**
+     * @return array{type: mixed, given: array<mixed>, expected: array<mixed>}
+     */
+    private function refusal(string $uri): array
+    {
+        $this->client->request('GET', $uri);
+
+        self::assertSame(400, $this->client->getResponse()->getStatusCode(), $uri);
+
+        $problem = ResponseBody::json($this->client->getResponse());
+
+        $metadata = $problem['metadata'];
+        self::assertIsArray($metadata, $uri);
+
+        $given = $metadata['given'] ?? [];
+        self::assertIsArray($given, $uri);
+
+        $expected = $metadata['expected'] ?? [];
+        self::assertIsArray($expected, $uri);
+
+        return ['type' => $problem['type'], 'given' => $given, 'expected' => $expected];
     }
 
     /**

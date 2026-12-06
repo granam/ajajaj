@@ -14,6 +14,7 @@ use Ajajaj\Catalogue\Api\Exceptions\QueryParameterInvalid;
 use Ajajaj\Catalogue\Api\Exceptions\QueryParameterUnknown;
 use Ajajaj\Catalogue\Api\Exceptions\SortFieldUnknown;
 use Ajajaj\Catalogue\Api\QueryParameter\Exceptions\QueryParameterHasWrongShape;
+use Ajajaj\Catalogue\Api\QueryParameter\Exceptions\QueryParameterRepeated;
 
 /** The one place the catalogue's problem types are named. Editing a name changes the public API. */
 readonly class CatalogueProblemTypes implements DeclaresProblemTypes
@@ -27,6 +28,7 @@ readonly class CatalogueProblemTypes implements DeclaresProblemTypes
             ProductNotFound::class => new ProblemType('product-not-found', 'Product not found'),
             QueryParameterHasWrongShape::class => new ProblemType('query-parameter-has-wrong-shape', 'Query parameter has wrong shape'),
             QueryParameterInvalid::class => new ProblemType('query-parameter-invalid', 'Query parameter invalid'),
+            QueryParameterRepeated::class => new ProblemType('query-parameter-repeated', 'Query parameter repeated'),
             QueryParameterUnknown::class => new ProblemType('query-parameter-unknown', 'Query parameter unknown'),
             SortFieldUnknown::class => new ProblemType('sort-field-unknown', 'Sort field unknown'),
         ];

@@ -41,6 +41,7 @@ class PublishedProblemTypesTest extends KernelTestCase
             'product-not-found' => 'Product not found',
             'query-parameter-has-wrong-shape' => 'Query parameter has wrong shape',
             'query-parameter-invalid' => 'Query parameter invalid',
+            'query-parameter-repeated' => 'Query parameter repeated',
             'query-parameter-unknown' => 'Query parameter unknown',
             'request-already-in-flight' => 'Request already in flight',
             'request-body-unreadable' => 'Request body unreadable',

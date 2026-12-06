@@ -84,6 +84,96 @@ which widens the one object every hook touches — or a narrow accessor returnin
 asking module declared, so one plugin cannot read another's input. The second is more work and
 keeps the seam honest. Settle it against a real consumer rather than in the abstract.
 
+## Input PHP drops before the API sees it
+
+PHP parses the query string before any code here runs, and it throws two kinds of input away
+without a trace in `$request->query`: **all but the last value of a repeated key**
+(`?limit=5&limit=1` arrives as `limit=1`), and **a parameter nested deeper than
+`max_input_nesting_level`** (64 by default; at 65 PHP deletes the whole parameter, values sent
+under the same name before it included). Both answered 200, about a narrower question than the
+client asked — the failure refusing unknown names exists to prevent, arriving one layer lower.
+`?availability=a&availability=b` is the OpenAPI default spelling of a multi-value parameter
+(`style: form, explode: true`), so a client not built from these docs is likely to send it.
+
+**`ParsingLosses` reads the raw query string, and only for this.** `getQueryString()` cannot be
+used: Symfony normalises it by parsing it, which collapses a repeated key too. The server bag's
+`QUERY_STRING` is what the SAPI received (checked with curl against FrankenPHP). Each
+`&`-separated pair goes through `parse_str()` on its own, so decoding and name mangling are PHP's
+own rather than a second parser's, and the result is compared with the parsed query: a pair that
+parses to nothing was dropped, and a name whose pairs carried more values than the parsed query
+holds was overwritten. A key is reported as PHP reads its name (cut at a NUL byte, trimmed,
+mangled). In a key that is not valid UTF-8, which a JSON body cannot carry, the invalid bytes and
+any `%` are percent-encoded, so a valid key holding a literal `%FF` is published like the byte it
+spells; the two are still two problems.
+
+The comparison runs only when parsing the raw string gives exactly the query bag. A request
+duplicated with a query of its own keeps its parent's `QUERY_STRING`, and comparing the two would
+refuse input nobody sent. **The test client is such a request for a URI with an HTML entity in it**
+(`&amp;`): `Request::create()` decodes entities for the query bag only, so a functional test must
+not use one to exercise this check. With `display_errors` off, as in production, `parse_str()`
+warns about every key nested too deep (with it on, as in the dev container, it does not), so the
+class parses with that warning silenced, adding none of its own. It cannot prevent API Platform's
+`RequestParser`, which parses the query unsilenced first: with a debug error handler and
+`display_errors` off, such a key still answers 500 before either provider runs.
+
+It lives beside the shape check and is called by **both providers**, not in a `kernel.request`
+listener. The remedy needs the operation's accepted spelling, which is the registry's per-operation
+answer, and the problem has to join the providers' collected problems (an unknown name still
+travels with it) rather than end the request on its own.
+
+**One new problem type, not two.** The issue that raised this asked whether a repeated key and an
+over-deep parameter want one type or two, by the usual test: does the remedy differ?
+
+- A **repeated key in the accepted spelling** (`limit=5&limit=1`) is `query-parameter-repeated`.
+  There is no spelling to correct it to; the client sent two answers to one question and has to
+  pick one, which no other type says.
+- A repeat where **one of the spellings is wrong** — `availability=a&availability=b`,
+  `availability=b&availability[]=a`, `limit[]=5&limit=1`, or an explicit index colliding with a
+  `[]` member (`availability[]=a&availability[0]=b`) — is `query-parameter-has-wrong-shape`,
+  naming that spelling. The remedy is the accepted spelling, which is that type's remedy, and the
+  answer no longer depends on which order PHP's last-wins merge happened to keep a well-shaped
+  value in.
+- A **parameter nested too deep** is refused as the key it is: a wrong shape for a declared
+  name, `query-parameter-unknown` for any other, with the deep key in `given.parameter`, unless
+  the unknown-name check already names a value PHP kept. Answering depth 65 as nothing at all
+  would make the API's answer depend on a PHP setting.
+- A **value with no readable name** (`?=in_stock`, `?[x]=1`), which PHP also drops, is an unknown
+  parameter under the key as sent, `""` included.
+
+A lost value blocks the value checks, like a wrong shape does: each of them reads what PHP kept, so
+a problem built from it would describe input nobody sent. A lost *name* nobody declared is an
+unknown name, travels with the value failures and keeps the currency 406 from answering first,
+like any other. A repeated unknown name is reported once, as unknown.
+
+**Deliberately not covered:**
+
+- **`max_input_vars`** (1000 pairs by default). Past it PHP truncates the query, and in dev the
+  request answers 500 from API Platform's `RequestParser` before any provider runs, with PHP's
+  warning printed as HTML into the body as well. That is a separate failure with its own fix.
+  `RawQueryParsingLosses` judges the first `max_input_vars` non-empty pairs, which is what PHP
+  reads (empty `&&` tokens do not count), so a repeat among them is still refused where the
+  warning is only logged; what lies past them is not judged.
+- **What else a name lost around a key nested too deep.** PHP deletes the whole variable at
+  that key and rebuilds it from the pairs after it, so the deep key is that name's problem, and
+  a repeat or a wrong spelling among its other pairs is refused once the deep key is gone. What
+  PHP kept is still checked for its shape. Naming both at once was tried, and each way of
+  splitting the pairs at the deep key misnamed or double-counted some other layout.
+- **Which wrongly spelled key overwrote.** The problem names the first key not in the accepted
+  spelling, which is not always the key that overwrote: in
+  `availability[0]=a&availability[]=b&availability[]=c&availability[1]=d`, `[1]` overwrote `b`
+  and the problem names `[0]`. Either way the remedy is the accepted spelling; finding the exact
+  key re-parses the query per pair.
+- **Name mangling.** PHP turns `.` and a space in a name into `_`, and an unclosed `[` too.
+  `?count.Mode=exact` is refused as unknown, but as `count_Mode`, a name the client never wrote.
+  Still refused, so not silent; the spelling is PHP's.
+- **`arg_separator.input`** is assumed to be `&`, PHP's default. A deployment changing it must
+  change the split in `RawQueryParsingLosses` too.
+- A request whose query bag did not come from its `QUERY_STRING` (none at all, or a duplicate
+  with a new query) is judged by the parsed query alone, as before.
+- **Invalid UTF-8 elsewhere in a problem** still answers 500 (`?countMode=%FF`, `?%FF=1`): the
+  existing checks publish PHP's parsed name or value as given. That predates this check and wants
+  one fix where problems are rendered, not one per check.
+
 **Name a parameter for what it takes, not for what it concerns.** `?count=exact` read as
 though `count` wanted a number — it is the shape most APIs give it. The mode is the value, so
 `countMode` is the name, matching `CountMode` and `Criteria::countMode()` internally. Query
