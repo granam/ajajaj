@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Tests\Api;
 
 use Ajajaj\Api\ApiVersion;
+use Ajajaj\Api\VersionSupport\ApiVersionSupport;
 use Ajajaj\Catalogue\Entity\Locale;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
@@ -849,5 +850,30 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
                 );
             }
         }
+    }
+
+    /**
+     * An operation no module declared produces every version core knows, so error routes keep
+     * answering a client that pins its version in every request.
+     */
+    #[Test]
+    public function a_route_nobody_declared_versions_for_still_takes_an_explicit_version(): void
+    {
+        $this->client->request('GET', '/errors/404', server: ['HTTP_ACCEPT' => ApiVersion::default()->mediaType()]);
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+    }
+
+    /** A version some endpoint refuses is not one a client can pin to, so `/` leaves it out. */
+    #[Test]
+    public function the_entrypoint_publishes_only_the_versions_every_endpoint_produces(): void
+    {
+        $this->client->request('GET', '/', server: ['HTTP_ACCEPT' => ApiVersion::default()->mediaType()]);
+        $common = self::getContainer()->get(ApiVersionSupport::class)->commonVersions();
+
+        self::assertSame(
+            \array_map(static fn(ApiVersion $version): string => $version->mediaType(), $common),
+            ResponseBody::json($this->client->getResponse())['supportedVersions'] ?? null,
+        );
     }
 }

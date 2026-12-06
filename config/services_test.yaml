@@ -65,6 +65,12 @@ services:
         alias: ajajaj.api.query_parameter_registry
         public: true
 
+    ajajaj.test.collected_version_declarations:
+        class: Ajajaj\Tests\Api\VersionSupport\Fixture\CollectedVersionDeclarations
+        public: true
+        arguments:
+            $declarations: !tagged_iterator ajajaj.api.version_declaration
+
     # A permission declaration from outside Ajajaj\Catalogue, so the vocabulary can be shown
     # to be a union rather than the catalogue's own list. Registered here for the same reason
     # the hooks above are: the tagged iterator is built at compile time, so a declaration the

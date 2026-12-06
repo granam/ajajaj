@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\VersionSupport\ApiVersionSupport;
 use Ajajaj\Worker\SafeToKeepBetweenRequests;
 use ApiPlatform\Metadata\Exception\OperationNotFoundException;
 use ApiPlatform\Metadata\Exception\ResourceClassNotFoundException;
@@ -78,6 +79,7 @@ class ContentNegotiationListener
     public function __construct(
         private readonly ApiVersionNegotiator $versionNegotiator,
         private readonly ApiFormatNegotiator $formatNegotiator,
+        private readonly ApiVersionSupport $versionSupport,
         private readonly ResourceMetadataCollectionFactoryInterface $resourceMetadataFactory,
         array $formats,
     ) {
@@ -119,6 +121,8 @@ class ContentNegotiationListener
         $version = $this->versionNegotiator->negotiate(
             $request,
             $isApiPlatformRoute ? $this->serveableMediaTypes($request) : $this->resourceMediaTypes,
+            // The route name is the operation name on API Platform's routes, so one key serves both.
+            $this->versionSupport->versionsFor($request->attributes->getString('_route')),
         );
 
         // Kept for the entrypoint controller, which publishes the negotiated version in its

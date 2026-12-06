@@ -52,6 +52,11 @@ services:
         Ajajaj\Authorization\Permission\DeclaresPermissions:
             tags: [ 'ajajaj.authorization.permission_declaration' ]
 
+        # A module names the API versions its code can produce per operation. Untagged, it would
+        # narrow nothing, and an endpoint would keep offering a version that module cannot render.
+        Ajajaj\Api\VersionSupport\DeclaresApiVersions:
+            tags: [ 'ajajaj.api.version_declaration' ]
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     Ajajaj\:
@@ -115,6 +120,33 @@ services:
         class: Ajajaj\Api\ApiVersionNegotiator
     Ajajaj\Api\ApiVersionNegotiator:
         alias: ajajaj.api.version_negotiator
+
+    # The intersection of every module's version declarations, per operation. ApiVersionSupportPass
+    # builds the same intersection while compiling, so an operation left unable to produce the
+    # default version fails the build rather than a request.
+    ajajaj.api.version_support:
+        class: Ajajaj\Api\VersionSupport\DeclaredApiVersionSupport
+        arguments:
+            $declarations: !tagged_iterator ajajaj.api.version_declaration
+    Ajajaj\Api\VersionSupport\ApiVersionSupport:
+        alias: ajajaj.api.version_support
+
+    ajajaj.api.version_declaration_routes_cache_warmer:
+        class: Ajajaj\Api\VersionSupport\VersionDeclarationRoutesCacheWarmer
+        arguments:
+            $declarations: !tagged_iterator ajajaj.api.version_declaration
+    Ajajaj\Api\VersionSupport\VersionDeclarationRoutesCacheWarmer:
+        alias: ajajaj.api.version_declaration_routes_cache_warmer
+
+    ajajaj.api.entrypoint_api_versions:
+        class: Ajajaj\Controller\EntrypointApiVersions
+    Ajajaj\Controller\EntrypointApiVersions:
+        alias: ajajaj.api.entrypoint_api_versions
+
+    ajajaj.catalogue.api_versions:
+        class: Ajajaj\Catalogue\Api\CatalogueApiVersions
+    Ajajaj\Catalogue\Api\CatalogueApiVersions:
+        alias: ajajaj.catalogue.api_versions
 
     # Republishes API Platform's bare 406 in this API's own vocabulary. Its routes negotiate
     # format themselves — correctly, each against its own format list — but report the refusal
@@ -719,6 +751,11 @@ services:
         class: Ajajaj\Api\Problem\ApiVersionNotSupportedDocumentation
     Ajajaj\Api\Problem\ApiVersionNotSupportedDocumentation:
         alias: ajajaj.api.version_not_supported_documentation
+
+    ajajaj.api.version_not_available_documentation:
+        class: Ajajaj\Api\Problem\ApiVersionNotAvailableDocumentation
+    Ajajaj\Api\Problem\ApiVersionNotAvailableDocumentation:
+        alias: ajajaj.api.version_not_available_documentation
 
     ajajaj.api.request_media_type_not_supported_documentation:
         class: Ajajaj\Api\Problem\RequestMediaTypeNotSupportedDocumentation

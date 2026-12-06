@@ -29,6 +29,7 @@ class PublishedProblemTypesTest extends KernelTestCase
 
         self::assertSame([
             'api-format-not-supported' => 'API format not supported',
+            'api-version-not-available' => 'API version not available',
             'api-version-not-supported' => 'API version not supported',
             'authentication-required' => 'Authentication required',
             'currency-not-priced' => 'Currency not priced',

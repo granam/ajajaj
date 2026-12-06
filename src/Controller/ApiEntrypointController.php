@@ -6,6 +6,7 @@ namespace Ajajaj\Controller;
 
 use Ajajaj\Api\ApiVersion;
 use Ajajaj\Api\ContentNegotiationListener;
+use Ajajaj\Api\VersionSupport\ApiVersionSupport;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -22,7 +23,13 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 readonly class ApiEntrypointController
 {
-    #[Route('/', name: 'api_entrypoint', methods: ['GET'])]
+    public const string ROUTE = 'api_entrypoint';
+
+    public function __construct(
+        private ApiVersionSupport $versionSupport,
+    ) {}
+
+    #[Route('/', name: self::ROUTE, methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
         // ContentNegotiationListener has already settled this, against the format list that
@@ -49,9 +56,11 @@ readonly class ApiEntrypointController
             'api' => 'ajajaj',
             'version' => $version->value,
             'mediaType' => $version->mediaType(),
+            // Only what every endpoint can produce: a version some endpoint refuses is not one a
+            // client can pin to.
             'supportedVersions' => \array_map(
                 static fn(ApiVersion $supported): string => $supported->mediaType(),
-                ApiVersion::cases(),
+                $this->versionSupport->commonVersions(),
             ),
             'resources' => new \stdClass(),
         ]);

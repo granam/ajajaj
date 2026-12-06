@@ -12,8 +12,8 @@ use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
 
 /**
  * 406, not 500: the request is well-formed, we simply cannot represent the response
- * in the version it asked for. The message names the versions we do support, so a
- * client can correct itself without reading the docs.
+ * in the version it asked for. The message names the versions this endpoint can produce, so
+ * a client can correct itself without reading the docs.
  */
 class ApiVersionNotSupported extends NotAcceptableHttpException implements ProvidesApiProblem
 {
@@ -21,19 +21,20 @@ class ApiVersionNotSupported extends NotAcceptableHttpException implements Provi
     private readonly array $supportedMediaTypes;
 
     /**
-     * @param list<ApiVersion> $supportedVersions
+     * @param list<ApiVersion> $producibleVersions what this endpoint can produce, not every version
+     *                                             core knows: a client corrects itself towards these
      */
     public function __construct(
         private readonly string $requestedVersion,
-        array $supportedVersions,
+        array $producibleVersions,
     ) {
         $this->supportedMediaTypes = \array_map(
             static fn(ApiVersion $version): string => $version->mediaType(),
-            $supportedVersions,
+            $producibleVersions,
         );
 
         parent::__construct(\sprintf(
-            'Unsupported API version "%s". Supported: %s.',
+            'Unsupported API version "%s". Available on this endpoint: %s.',
             $requestedVersion,
             \implode(', ', $this->supportedMediaTypes),
         ));

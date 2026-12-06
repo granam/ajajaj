@@ -108,6 +108,7 @@ evidence, and the evidence is cited there.
 | Every instant comes from the clock; SQL gets it as a bound parameter | [clock.md](docs/implementation/clock.md) |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
 | Version is negotiated on every route; format only where API Platform does not | [content-negotiation.md](docs/implementation/content-negotiation.md) |
+| An endpoint's versions are the **intersection** of what each participant declares it can produce | [content-negotiation.md](docs/implementation/content-negotiation.md) |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | [migrations.md](docs/implementation/migrations.md) |
 | A *structural* migration renders per platform; a *data* migration stays engine-bound | [docs/platform-rendered-migrations.md](docs/platform-rendered-migrations.md) |
 | The migration runner is a **seam**; nextras is the default, not the contract | [docs/database-engine.md](docs/database-engine.md) |
@@ -226,6 +227,12 @@ Full text: [api-platform.md](docs/implementation/api-platform.md)
 - An unimplemented version is a 406, `api-version-not-supported` (distinct from
   `api-format-not-supported`). Only a concrete type the route can serve waives it; **a wildcard never
   does**.
+- **An operation serves the intersection of the versions every module declares for it**
+  (`DeclaresApiVersions`, keyed by **route name**; an undeclared operation serves every
+  `ApiVersion`). Each set must hold the default, or the build fails, and a declaration naming no
+  route fails the cache warmup. A known version outside the set is a 406, `api-version-not-available`.
+  `/` publishes the versions every endpoint produces. **Nothing branches on the version while
+  serializing yet**, so a declaration is a promise.
 - Parse `Accept` only through `AcceptHeader`: it is a list of alternatives, `q=0` is a rejection,
   and media-range parameters are stripped.
 - A route outside the versioned surface says so itself:

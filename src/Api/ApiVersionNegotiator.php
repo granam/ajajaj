@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Api;
 
+use Ajajaj\Api\Exceptions\ApiVersionNotAvailable;
 use Ajajaj\Api\Exceptions\ApiVersionNotSupported;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -37,6 +38,11 @@ use Symfony\Component\HttpFoundation\Request;
  * A wildcard alone still gets the default, and so does a header naming no version at all. A
  * wildcard only stops *suppressing* an unsupported version named in the same header.
  *
+ * **A version core knows is still refused where the endpoint cannot produce it**, under its own
+ * type (`ApiVersionNotAvailable`), because "that version does not exist" and "not here" ask the
+ * client for different corrections. It counts as named, like an unknown one, so a later
+ * alternative still decides.
+ *
  * **Which types count as serveable is the caller's to supply, because it is per route.** A
  * resource negotiates against `formats`, the documentation against `docs_formats`, an error
  * against `error_formats`; this negotiator runs on every route, so holding any one of those
@@ -58,15 +64,21 @@ class ApiVersionNegotiator
      * @param list<string>|null $serveableMediaTypes what this route can answer with, or null
      *                                               when another layer owns that list and will
      *                                               refuse an unserveable type itself
+     * @param list<ApiVersion> $producibleVersions what the code behind this route can produce;
+     *                                             always holds the default
+     *
+     * @throws ApiVersionNotSupported when the most preferred version named is one core does not know
+     * @throws ApiVersionNotAvailable when it is one core knows but this route cannot produce
+     * @throws \LogicException when the default is served to a route whose list lacks it
      */
-    public function negotiate(Request $request, ?array $serveableMediaTypes): ApiVersion
+    public function negotiate(Request $request, ?array $serveableMediaTypes, array $producibleVersions): ApiVersion
     {
-        $unsupported = null;
+        $refused = null;
 
         foreach (AcceptHeader::acceptableMediaTypes($request) as $mediaType) {
             if (\preg_match(self::VENDOR_TYPE_PATTERN, $mediaType, $matches) !== 1) {
                 if (self::waives($mediaType, $serveableMediaTypes)) {
-                    return ApiVersion::default();
+                    return self::defaultWithin($producibleVersions);
                 }
 
                 // A wildcard, or a type this route cannot answer with. Neither says which
@@ -78,17 +90,37 @@ class ApiVersionNegotiator
 
             $version = ApiVersion::tryFrom($matches['version']);
 
-            if ($version !== null) {
+            if ($version !== null && \in_array($version, $producibleVersions, true)) {
                 return $version;
             }
 
-            // Keep the *first* unsupported version, which is the one the client most preferred
+            // Keep the *first* refused version, which is the one the client most preferred
             // and therefore the one it can act on correcting.
-            $unsupported ??= $matches['version'];
+            $refused ??= $version === null
+                ? new ApiVersionNotSupported($matches['version'], $producibleVersions)
+                : new ApiVersionNotAvailable($version, $producibleVersions);
         }
 
-        if ($unsupported !== null) {
-            throw new ApiVersionNotSupported($unsupported, ApiVersion::cases());
+        if ($refused !== null) {
+            throw $refused;
+        }
+
+        return self::defaultWithin($producibleVersions);
+    }
+
+    /**
+     * Enforces here what `ApiVersionSupport` promises, since a replacement of that seam may not.
+     *
+     * @param list<ApiVersion> $producibleVersions
+     */
+    private static function defaultWithin(array $producibleVersions): ApiVersion
+    {
+        if (!\in_array(ApiVersion::default(), $producibleVersions, true)) {
+            throw new \LogicException(\sprintf(
+                'The route cannot produce the default API version v%s, so a client naming no version '
+                . 'could not be answered. Every list ApiVersionSupport answers must include it.',
+                ApiVersion::default()->value,
+            ));
         }
 
         return ApiVersion::default();

@@ -180,7 +180,69 @@ serve. Note this is *only* the resource list — `docs_formats` and `error_forma
 parameters, which is exactly why the listener must not refuse a format with it on a route
 carrying `_api_resource_class` or `_api_respond`.
 
-These two are the only problem types core itself raises, and the only ones documented in
-`Ajajaj\Api\Problem` rather than by their module — versioning and representation are the API's
+These three (`api-format-not-supported`, `api-version-not-supported`, `api-version-not-available`)
+are documented in `Ajajaj\Api\Problem` rather than by a module — versioning and representation are the API's
 own concern and `Accept` is HTTP's word, so documenting them there names no domain concept and
 leaves `ProblemSchema` free of one, which is the property that rule protects.
+
+## Which versions an endpoint can produce
+
+`ApiVersion` answers *"is this a version we know the name of"*. `ApiVersionSupport` answers *"can
+the code behind this endpoint still produce it"*. Today the two coincide, because there is one
+version. Once there are more, a client pinned to a version the endpoint no longer renders would get
+the newer body labelled with the version it asked for, unless something refuses it.
+
+**A module declares, per operation, the versions its code can produce** (`DeclaresApiVersions`,
+tagged by `_instanceof`). **An operation serves the intersection of every declaration naming it.**
+Taking the union would let one module promise a version another cannot render. Core declares
+through the same interface: `EntrypointApiVersions` for `/`, `CatalogueApiVersions` for the four
+product operations.
+
+- **The key is the route name**, because that is what every route has at `kernel.request`. For an
+  API Platform operation it is the operation name. `ProductResource` names its operations
+  explicitly (`ProductResource::COLLECTION_OPERATION`, …), using the same strings API Platform used
+  to derive, because the published `operationId` is derived from the name. `OperationName`, the query
+  parameters' key, was not reused. It is a URI template, so it merges GET with POST and GET with
+  PATCH, and it has no case for `/`.
+- **An operation nobody declared produces every version core knows**: `/docs`, `/errors/{status}`,
+  `/validation_errors/{id}`. Core is always a participant, and its set is `ApiVersion::cases()`.
+- **Every operation's set must include `ApiVersion::default()`**, because that is what a client
+  naming no version gets. An operation whose declarations leave it without the default, an empty
+  intersection included, fails the container build. `ApiVersionSupportPass` builds the
+  intersection while compiling, and `OperationVersionsDisagree` names every participant. To retire
+  the default, move the default first.
+- **A declaration naming no route fails too**, in `VersionDeclarationRoutesCacheWarmer`. Routes are
+  loaded only after the container is built, so this cannot be a compiler pass. The warmer is not
+  optional. It reliably fails `cache:warmup`, which the image build and `make ci` run, and its own
+  test. On a dev boot it fails only the first request, because Symfony saves the container before
+  running warmers, so the next request loads it without running them again.
+- **Refusal:** a version core does not know is `api-version-not-supported`. A version core knows
+  but this endpoint cannot produce is `api-version-not-available`. Both are 406 and both list the
+  endpoint's set in `expected.allowed`. They are separate types because the corrections differ:
+  the second version exists and may still be served elsewhere. A refused version counts as named,
+  so a later alternative in the header still decides. The first refused one is reported.
+- **`supportedVersions` at `/` is the set every endpoint produces**: the versions a client can pin
+  to everywhere. The member's shape is unchanged.
+
+### What is not settled, and why
+
+- **Nothing honours the negotiated version while serializing yet.** A declaration is a promise
+  the module keeps by hand. The negotiated version reaches only the entrypoint's body. While there
+  is one version and one serialization path, any code that branched on it would have nothing to
+  choose between. Settle where it is honoured (most likely the presenters) against a real second
+  version.
+- **Withdrawal (410)** is deferred until a version is actually withdrawn. A known version outside
+  an endpoint's set may never have been offered there (an endpoint added later, or one a plugin
+  narrowed), so "gone" would misdescribe most cases.
+- **A plugin that narrows an operation also narrows `supportedVersions` at `/`.** That is visible
+  in the published list, and no build warning is raised. It is the operator's choice.
+- **The intersection is per operation, not per response.** Only modules that declare take part. A
+  pipeline hook that reshapes a response declares for the operations it touches, like any other
+  participant.
+- **The participants are known only as far as they declare**, and nothing checks that a module
+  touching an operation declared for it. That cannot be checked until something branches on the
+  version.
+
+With one version, the intersection is tested only at that granularity: a declaration of no version
+leaves an operation nothing to produce. The narrowing between real versions is first exercised when
+v2 exists.

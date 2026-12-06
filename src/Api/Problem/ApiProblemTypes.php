@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Api\Problem;
 
 use Ajajaj\Api\Exceptions\ApiFormatNotSupported;
+use Ajajaj\Api\Exceptions\ApiVersionNotAvailable;
 use Ajajaj\Api\Exceptions\ApiVersionNotSupported;
 use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
 use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyUnusable;
@@ -22,6 +23,7 @@ readonly class ApiProblemTypes implements DeclaresProblemTypes
     {
         return [
             ApiFormatNotSupported::class => new ProblemType('api-format-not-supported', 'API format not supported'),
+            ApiVersionNotAvailable::class => new ProblemType('api-version-not-available', 'API version not available'),
             ApiVersionNotSupported::class => new ProblemType('api-version-not-supported', 'API version not supported'),
             IdempotencyKeyReused::class => new ProblemType('idempotency-key-reused', 'Idempotency key reused'),
             IdempotencyKeyUnusable::class => new ProblemType('idempotency-key-unusable', 'Idempotency key unusable'),

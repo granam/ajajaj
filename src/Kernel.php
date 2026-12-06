@@ -6,6 +6,7 @@ namespace Ajajaj;
 
 use Ajajaj\Api\Problem\ProblemTypeRegistryPass;
 use Ajajaj\Api\QueryParameter\QueryParameterRegistryPass;
+use Ajajaj\Api\VersionSupport\ApiVersionSupportPass;
 use Ajajaj\Authorization\Permission\PermissionRegistryPass;
 use Ajajaj\Ordering\OrderedDecoratorPass;
 use Ajajaj\Ordering\OrderedListenerPass;
@@ -52,6 +53,7 @@ class Kernel extends BaseKernel
     protected function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new QueryParameterRegistryPass());
+        $container->addCompilerPass(new ApiVersionSupportPass());
         $container->addCompilerPass(new PermissionRegistryPass());
         $container->addCompilerPass(new ProblemTypeRegistryPass());
 

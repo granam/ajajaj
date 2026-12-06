@@ -33,6 +33,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
     operations: [
         new Get(
             uriTemplate: '/products',
+            name: self::COLLECTION_OPERATION,
             // No extraProperties, and the absence is the decision rather than an omission:
             // catalogue reads are public. A storefront's listing is anonymous by definition,
             // so requiring a credential would mean shipping one into a browser — and a default
@@ -117,6 +118,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         ),
         new Get(
             uriTemplate: '/products/{code}',
+            name: self::ITEM_OPERATION,
             uriVariables: ['code'],
             // API Platform infers the schema from this DTO's constructor but cannot see
             // inside ProductProvider, so what the provider does is documented rather than
@@ -164,6 +166,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         ),
         new Post(
             uriTemplate: '/products',
+            name: self::CREATE_OPERATION,
             status: 201,
             // The permission this operation requires, carried where an operation can carry it:
             // #[ApiResource] takes Post/Patch instances in `operations:`, so there is nowhere
@@ -309,6 +312,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
         ),
         new Patch(
             uriTemplate: '/products/{code}',
+            name: self::PATCH_OPERATION,
             uriVariables: ['code'],
             extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
             // The media type that carries the semantics. RFC 7386 registers it, and naming it
@@ -402,6 +406,15 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
 )]
 readonly class ProductResource
 {
+    /*
+     * Each is also the route name, and the published operationId is derived from it, so the values
+     * are the ones API Platform used to derive from template and method; changing one changes `/docs`.
+     */
+    public const string COLLECTION_OPERATION = '_api_/products_get';
+    public const string ITEM_OPERATION = '_api_/products/{code}_get';
+    public const string CREATE_OPERATION = '_api_/products_post';
+    public const string PATCH_OPERATION = '_api_/products/{code}_patch';
+
     /**
      * The shape a write body may take, published for both POST and PATCH.
      *
