@@ -31,6 +31,19 @@ class RawQueryParsingLossesTest extends TestCase
         self::assertInstanceOf(QueryParameterRepeated::class, $problems[0]);
     }
 
+    /**
+     * Switched off, as it is by default in production, a repeat is answered as PHP left it.
+     */
+    #[Test]
+    public function nothing_is_refused_while_the_check_is_switched_off(): void
+    {
+        $request = new Request(query: ['limit' => '1'], server: ['QUERY_STRING' => 'limit=5&limit=1']);
+
+        $problems = $this->losses(refuseLosses: false)->refuseInputLostInParsing($request, OperationName::ProductCollection);
+
+        self::assertSame([], $problems);
+    }
+
     #[Test]
     public function a_parsed_query_with_no_raw_query_string_has_lost_nothing_it_can_name(): void
     {
@@ -102,10 +115,10 @@ class RawQueryParsingLossesTest extends TestCase
         self::assertCount(1, $problems);
     }
 
-    private function losses(): RawQueryParsingLosses
+    private function losses(bool $refuseLosses = true): RawQueryParsingLosses
     {
         $registry = new QueryParameterRegistry([new CatalogueQueryParameters()]);
 
-        return new RawQueryParsingLosses($registry, new RegistryParameterShapes($registry));
+        return new RawQueryParsingLosses($registry, new RegistryParameterShapes($registry), $refuseLosses);
     }
 }

@@ -46,7 +46,10 @@ readonly class QueryParameterHasWrongShapeDocumentation implements DocumentsProb
             . '(`?availability[]=in_stock&availability[]=on_backorder`); every other parameter '
             . 'takes exactly one value and refuses a list. Both directions are refused rather '
             . 'than one being merely preferred, so a published name describes exactly one '
-            . 'shape. `given.value` is absent on this type, because half its cases carry an '
-            . 'array and no scalar faithfully stands for one.';
+            . 'shape. A wrong spelling hidden by another value of the same name, and a name '
+            . 'nested too deep for the server to parse, are refused only where the server checks '
+            . 'for lost query input, by default only in development and test. `given.value` '
+            . 'is absent on this type, because half its cases carry an array and no scalar '
+            . 'faithfully stands for one.';
     }
 }

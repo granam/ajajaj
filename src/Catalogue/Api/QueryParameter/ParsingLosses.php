@@ -10,9 +10,11 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Refuses query input that PHP's parser discarded before anything here could read it: all but
- * the last value of a repeated key, and a parameter nested past `max_input_nesting_level`.
+ * the last value of a repeated key, a parameter nested past `max_input_nesting_level`, a value
+ * with no name. An implementation may be switched off, as the default one is in production
+ * unless configured otherwise.
  *
- * The parsed query cannot show either, so this reads the raw query string. Every other check
+ * The parsed query cannot show any of them, so this reads the raw query string. Every other check
  * reads the parsed one, which is why both run.
  */
 interface ParsingLosses

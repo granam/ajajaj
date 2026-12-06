@@ -234,7 +234,8 @@ this.** Several plausible designs were tried and each broke a route family.
 
 - Query parameters and response members are **camelCase**; headers follow HTTP's own style. Name a
   parameter for what it takes (`countMode`, not `count`).
-- **An unknown parameter name is refused** in every environment, like an unknown value.
+- **An unknown parameter name is refused** in every environment, like an unknown value, once PHP
+  kept it; an empty name or one nested too deep falls under the parsing-loss switch below.
   `expected.allowed` lists what that endpoint accepts.
 - A module declares parameters with `DeclaresQueryParameters`; `QueryParameterRegistry` serves the
   union per operation, and core uses the same interface. A declaration names its operation, and the
@@ -247,7 +248,9 @@ this.** Several plausible designs were tried and each broke a route family.
   consumer.
 - **What PHP's parser drops is refused too:** a repeated key and a parameter nested past
   `max_input_nesting_level`. `ParsingLosses` reads the server bag's raw `QUERY_STRING`, never
-  `getQueryString()`, which Symfony normalises by parsing.
+  `getQueryString()`, which Symfony normalises by parsing. It is on in dev and test only, unless
+  `AJAJAJ_REFUSE_QUERY_PARSING_LOSSES=1`, so production also lets through a nameless value and a
+  wrong spelling hidden by another value of the same name.
 
 Full text: [query-parameters.md](docs/implementation/query-parameters.md)
 

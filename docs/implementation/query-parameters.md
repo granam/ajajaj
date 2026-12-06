@@ -31,7 +31,10 @@ filter fields, and casing makes it sharper: names are case-sensitive, so a slip 
 *different valid parameter* rather than an obvious error.
 
 Not debug-only, for the reason debug is additive everywhere else: a request that 400s in dev
-and 200s in production means developing against one contract and deploying another.
+and 200s in production means developing against one contract and deploying another. That holds
+for every name PHP kept. A name PHP dropped (an empty one, or one nested too deep) is found only
+by the parsing-loss check, which production leaves off by default
+([below](#input-php-drops-before-the-api-sees-it)).
 
 Each endpoint publishes its own accepted set in `expected.allowed`, so a client correcting a
 typo is not offered names another endpoint takes. **That set is the union of what every
@@ -114,12 +117,29 @@ not use one to exercise this check. With `display_errors` off, as in production,
 warns about every key nested too deep (with it on, as in the dev container, it does not), so the
 class parses with that warning silenced, adding none of its own. It cannot prevent API Platform's
 `RequestParser`, which parses the query unsilenced first: with a debug error handler and
-`display_errors` off, such a key still answers 500 before either provider runs.
+`display_errors` off, such a key still answers 500 before either provider runs
+([Issue #124](https://github.com/granam/ajajaj/issues/124)).
 
 It lives beside the shape check and is called by **both providers**, not in a `kernel.request`
 listener. The remedy needs the operation's accepted spelling, which is the registry's per-operation
 answer, and the problem has to join the providers' collected problems (an unknown name still
 travels with it) rather than end the request on its own.
+
+**It is on in dev and test, off in production, and `AJAJAJ_REFUSE_QUERY_PARSING_LOSSES` decides
+it everywhere** (`config/packages/query_parsing_losses.yaml`), by the same mechanism as the page
+membership guard ([pipeline-hooks.md](../pipeline-hooks.md)). Left unset, production answers as
+it did before the check existed, about what PHP kept: a repeated key about its last value, a name
+with a key nested too deep as if none of its pairs up to that key had been sent, a value with no
+name as if it were absent, and a wrong spelling hidden by another value of the same name (it
+overwrote, or was overwritten, and what PHP kept looks well-shaped) about the value PHP kept. The shape and unknown-name checks still run on what PHP kept. `=1`
+turns it on in production. The problem types stay published either way, and their descriptions
+say the check may be off.
+
+This is the split the unknown-name check refuses to make ("a request that 400s in dev and 200s in
+production"), taken knowingly: a client is meant to meet these mistakes while it is being written
+against a dev instance, and a production read pays for no second parse of its query. A client that
+first sends a repeated key in production is answered about the value PHP kept. The rest of this
+section describes the check while it is on.
 
 **One new problem type, not two.** The issue that raised this asked whether a repeated key and an
 over-deep parameter want one type or two, by the usual test: does the remedy differ?
@@ -152,7 +172,8 @@ like any other. A repeated unknown name is reported once, as unknown.
   warning printed as HTML into the body as well. That is a separate failure with its own fix.
   `RawQueryParsingLosses` judges the first `max_input_vars` non-empty pairs, which is what PHP
   reads (empty `&&` tokens do not count), so a repeat among them is still refused where the
-  warning is only logged; what lies past them is not judged.
+  warning is only logged (no debug, the check switched on); what lies past them is not judged.
+  Followed up in [Issue #124](https://github.com/granam/ajajaj/issues/124).
 - **What else a name lost around a key nested too deep.** PHP deletes the whole variable at
   that key and rebuilds it from the pairs after it, so the deep key is that name's problem, and
   a repeat or a wrong spelling among its other pairs is refused once the deep key is gone. What

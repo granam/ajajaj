@@ -33,6 +33,8 @@ readonly class QueryParameterUnknownDocumentation implements DocumentsProblemTyp
         return 'The request named a query parameter this endpoint does not accept. '
             . 'Unknown parameters are refused rather than ignored, so a typo cannot silently '
             . 'return an answer to a different question — `expected.allowed` lists every '
-            . 'accepted name. Note that parameter names are case-sensitive.';
+            . 'accepted name. Note that parameter names are case-sensitive. An empty name, or one '
+            . 'nested too deep for the server to parse, is refused only where the server checks '
+            . 'for lost query input, by default only in development and test.';
     }
 }

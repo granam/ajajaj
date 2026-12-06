@@ -18,13 +18,21 @@ use Symfony\Component\HttpFoundation\Request;
  */
 readonly class RawQueryParsingLosses implements ParsingLosses
 {
+    /**
+     * @see config/packages/query_parsing_losses.yaml decides $refuseLosses per environment
+     */
     public function __construct(
         private QueryParameterRegistry $queryParameters,
         private ParameterShapes $parameterShapes,
+        private bool $refuseLosses,
     ) {}
 
     public function refuseInputLostInParsing(Request $request, OperationName $operation): array
     {
+        if (!$this->refuseLosses) {
+            return [];
+        }
+
         // The server bag, never getQueryString(): Symfony normalises that by parsing it, which
         // collapses a repeated key too.
         $rawQuery = $request->server->get('QUERY_STRING');

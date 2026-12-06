@@ -357,6 +357,8 @@ services:
     # Refuses what PHP's query parsing threw away. Both providers ask it, beside the shape check.
     ajajaj.catalogue.parsing_losses:
         class: Ajajaj\Catalogue\Api\QueryParameter\RawQueryParsingLosses
+        arguments:
+            $refuseLosses: '%ajajaj.catalogue.refuse_query_parsing_losses%'
     Ajajaj\Catalogue\Api\QueryParameter\ParsingLosses:
         alias: ajajaj.catalogue.parsing_losses
 
