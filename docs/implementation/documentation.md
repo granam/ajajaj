@@ -7,7 +7,7 @@ bites.
 ## Two folders, two jobs
 
 - **`documentation/`** is what a shop or plugin author reads: how-to guides and reference. It is
-  the source of the manual every deployment serves at `/manual`.
+  the source of the manual every deployment is to serve at `/manual`.
 - **`docs/`** is the decision record: why the core is shaped this way. It is not published as
   user documentation, and nothing in it is quoted into `documentation/` by hand.
 
@@ -87,9 +87,9 @@ One tool for internal links, anchors and external links, as public-documentation
 recommends. The image is pinned by digest in the `Makefile`; `lychee.toml` holds the shared
 settings.
 
-- **Anchors are checked on the Markdown**, as GitHub renders it, because no HTML manual is built
-  yet. Once it is, the check moves to that HTML, where anchors are what a reader actually
-  follows.
+- **Anchors are checked on the Markdown**, as GitHub renders it, because no HTML manual exists
+  yet. Once it does, the check moves to the manual as served, where anchors are what a reader
+  actually follows.
 - **`include_fragments` takes a string in the config file** (`"full"`). `true` works on the
   command line and fails the config parse.
 - **lychee skips code spans**, which is what the dead-source policy below relies on.
@@ -125,5 +125,5 @@ runs it against throwaway repositories first, one per rule.
 
 What [Issue #67](https://github.com/granam/ajajaj/issues/67) still asks for and this does not do:
 the published manual, its major-version picker, the stub page for a page missing in another
-version, and checking anchors on the built output. Since 2026-12-06 every deployment is to serve
+version, and checking anchors on the manual as served. Since 2026-12-06 every deployment is to serve
 the manual at `/manual` ([public-documentation.md](../public-documentation.md#settled-2026-12-06-every-shop-serves-its-own-manual-at-manual)).
