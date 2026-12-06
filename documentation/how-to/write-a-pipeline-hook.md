@@ -101,7 +101,7 @@ What each part promises:
 - **`isDeterministic()`** says the same context always gives the same result. Answer `false` if the
   hook reads the clock, a session or a remote service. Core caches no listing yet; this is the flag
   a cache will read, and one `false` will make the whole response uncacheable. Reading the viewer
-  is fine: the cache key core already computes includes who is asking.
+  is fine: the cache key core defines for that cache, `PipelineCacheKey`, includes who is asking.
 - **`handle()`** changes the context in place and returns nothing. To let only some signed-in
   viewers through, ask for a permission with `$context->viewer->may(…)` instead of
   `isAuthenticated()`. The context is the only state a

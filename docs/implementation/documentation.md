@@ -42,7 +42,9 @@ failure says to run it.
   fresh block and leave the old one below it, checked by nothing.
 - **A marker must be spelt exactly**; anything else containing `<!-- snippet` is refused rather
   than skipped, since a skipped marker is a block nobody checks.
-- **Quote only `tests/Docs/Example/`** (the suite refuses any other path). Those classes are written to be copied, and each has a test
+- **Quote only `tests/Docs/Example/`** (the suite refuses any other path, `..` resolved). A quoted
+  file may hold no fence line of its own.
+- An indented code block or a `<pre>` is not detected; write neither. Those classes are written to be copied, and each has a test
   beside it. A test's own fixture is not an example: `RecordingPipelineHook` keeps static state on
   purpose, which would be a bug in any real hook.
 - **A configuration snippet is a file the test loads.** `ExampleServices` loads an example's

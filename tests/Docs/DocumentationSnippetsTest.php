@@ -112,6 +112,30 @@ class DocumentationSnippetsTest extends TestCase
     }
 
     #[Test]
+    public function a_block_opened_with_a_longer_fence_is_refused(): void
+    {
+        $this->expectExceptionMessage('The code block on line 2 must open with exactly ```');
+
+        $this->snippets()->render("<!-- snippet: Quoted.php -->\n````php\nold\n````\n");
+    }
+
+    #[Test]
+    public function a_quoted_file_holding_a_fence_is_refused(): void
+    {
+        $this->expectExceptionMessage('"Fenced.md" holds a fence line of its own');
+
+        $this->snippets()->render('<!-- snippet: Fenced.md -->');
+    }
+
+    #[Test]
+    public function the_marker_may_be_named_in_prose(): void
+    {
+        $page = 'Put `<!-- snippet: path -->` right above the block.';
+
+        self::assertSame($page, $this->snippets()->render($page));
+    }
+
+    #[Test]
     public function a_misspelt_marker_is_refused(): void
     {
         $this->expectExceptionMessage('The snippet marker on line 1 is misspelt');
@@ -134,7 +158,10 @@ class DocumentationSnippetsTest extends TestCase
         self::assertNotSame([], $quoted);
         self::assertSame([], \array_values(\array_filter(
             $quoted,
-            static fn(string $path): bool => !\str_starts_with($path, 'tests/Docs/Example/'),
+            static fn(string $path): bool => !\str_starts_with(
+                (string) \realpath($projectRoot . '/' . $path),
+                $projectRoot . '/tests/Docs/Example/',
+            ),
         )));
     }
 

@@ -27,7 +27,7 @@ class DocumentationSnippets
 
     private const string ANY_FENCE_PATTERN = '/^\s*(?:```|~~~)/';
 
-    private const string ANY_MARKER_PATTERN = '/<!--\s*snippet/';
+    private const string ANY_MARKER_PATTERN = '/^\s*<!--\s*snippet/';
 
     public function __construct(
         private readonly string $projectRoot,
@@ -81,7 +81,11 @@ class DocumentationSnippets
 
             $next = $lines[$index + 1] ?? null;
 
-            if ($next !== null && \str_starts_with($next, self::FENCE)) {
+            if ($next !== null && \preg_match(self::ANY_FENCE_PATTERN, $next) === 1) {
+                if (\preg_match('/^```(?!`)/', $next) !== 1) {
+                    throw new \RuntimeException(\sprintf('The code block on line %d must open with exactly ```.', $index + 2));
+                }
+
                 $index = $this->closingFenceOf($lines, $index + 1);
             }
 
@@ -104,7 +108,7 @@ class DocumentationSnippets
         $lineCount = \count($lines);
 
         for ($index = $opening + 1; $index < $lineCount; ++$index) {
-            if ($lines[$index] === self::FENCE) {
+            if (\rtrim($lines[$index]) === self::FENCE) {
                 return $index;
             }
         }
@@ -124,6 +128,10 @@ class DocumentationSnippets
         }
 
         $lines = \explode("\n", \rtrim($source, "\n"));
+
+        if (\preg_grep(self::ANY_FENCE_PATTERN, $lines) !== []) {
+            throw new \RuntimeException(\sprintf('"%s" holds a fence line of its own, which would end the quoting block early.', $path));
+        }
 
         if ($region !== '') {
             $lines = $this->regionOf($lines, $region, $path);
