@@ -74,7 +74,7 @@ outage can stop a run that lacks it, never change what runs; `go install` re-res
 `ReferencePagesTest` reads the code spans in a page's table rows and compares them, as sets, with
 what the code declares through `DeclaresProblemTypes`, `DeclaresQueryParameters` and
 `DeclaresCodeSequences`: a name added without a row fails, and a row whose name has gone fails. A
-page lists names and what a client should do; what `/docs` already publishes (status, title,
+page lists names and what a client should do; what `/openapi` already publishes (status, title,
 schema, description) is not copied into it.
 
 The test environment registers plugin stand-ins for some of these tags, so the sets come from

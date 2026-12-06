@@ -139,7 +139,7 @@ jobs:
             # Both paths, because they answer different halves of it: tests/Api covers the
             # vocabulary every route shares (negotiation, problem shape), while
             # tests/Catalogue/Api holds ApiMatchesDocumentationTest, which fetches
-            # /docs.json from the running API and validates real responses against it field
+            # /openapi.json from the running API and validates real responses against it field
             # by field. The second is the one that would catch an engine rendering a value
             # differently, so naming only tests/Api would miss the assertion this step is
             # named for.

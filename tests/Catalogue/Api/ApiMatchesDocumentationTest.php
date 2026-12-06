@@ -61,7 +61,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
      */
     private function publishedSpecification(): string
     {
-        $this->client->request('GET', '/docs.json');
+        $this->client->request('GET', '/openapi.json');
 
         return ResponseBody::of($this->client->getResponse());
     }
@@ -331,7 +331,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
      * The catalogue's own parameters, written out rather than read from anything.
      *
      * **A third source, and that is the whole point.** Since one declaration now feeds both
-     * the accepted set and `/docs`, asserting those two against each other compares a
+     * the accepted set and `/openapi`, asserting those two against each other compares a
      * mechanism with itself: unregister `CatalogueQueryParameters` and the endpoint accepts
      * nothing while the documentation publishes nothing, so both sides shrink together and
      * the comparison passes — verified by doing it. A literal list cannot shrink with them.
@@ -369,7 +369,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
      * and both are the set this test names independently.
      *
      * Three sources, because two of them are now the same mechanism. The registry answers the
-     * provider and a *decorator* writes `/docs` — attribute arguments must be constant
+     * provider and a *decorator* writes `/openapi` — attribute arguments must be constant
      * expressions, so a set collected from tagged services cannot go into `#[ApiResource]` —
      * and either half can be wired wrongly on its own. What a self-referential comparison
      * misses is both halves failing together, which is what unregistering a declaration does.
@@ -479,7 +479,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
     }
 
     /**
-     * The query-parameter names `/docs` publishes for one path.
+     * The query-parameter names `/openapi` publishes for one path.
      *
      * Header parameters are negotiated rather than read from the query string, so they are
      * documented without ever appearing in an accepted set.

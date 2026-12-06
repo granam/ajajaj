@@ -211,7 +211,7 @@ readonly class ProductCollectionProvider implements ProviderInterface
      *
      * The accepted set is the union of what every module declared for this operation, so a
      * plugin adding one does not edit this class. What it cannot do is add a name without
-     * also documenting it: the same registry answers `/docs`.
+     * also documenting it: the same registry answers `/openapi`.
      *
      * @return list<QueryParameterUnknown>
      */

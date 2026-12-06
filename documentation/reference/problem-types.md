@@ -6,7 +6,7 @@ is prose for a person and may change. What the request did wrong is in `metadata
 would have been accepted is in `metadata.expected`.
 
 The status, title and the shape of `metadata` for each type are published in the running
-application's `/docs`, generated from the same declarations this list is checked against.
+application's `/openapi.json`, generated from the same declarations this list is checked against.
 
 ## Declared types
 

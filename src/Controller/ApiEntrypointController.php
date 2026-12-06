@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Ajajaj\Controller;
 
+use Ajajaj\Api\AlsoServedMediaTypes;
 use Ajajaj\Api\ApiVersion;
 use Ajajaj\Api\ContentNegotiationListener;
 use Ajajaj\Api\VersionSupport\ApiVersionSupport;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -19,19 +22,29 @@ use Symfony\Component\Routing\Attribute\Route;
  * Note the path: "/", not "/api/v1". The whole application is the API, so a prefix
  * would repeat itself on every route, and the version travels in the Accept header
  * so that resource URLs stay stable when a new version ships.
+ *
+ * A browser, preferring HTML to JSON, is shown the API documentation here instead: the root is
+ * the API, so it is where a person opening it should land.
  */
 #[AsController]
 readonly class ApiEntrypointController
 {
     public const string ROUTE = 'api_entrypoint';
 
+    private const string HTML = 'text/html';
+
     public function __construct(
         private ApiVersionSupport $versionSupport,
+        private HttpKernelInterface $httpKernel,
     ) {}
 
-    #[Route('/', name: self::ROUTE, methods: ['GET'])]
-    public function __invoke(Request $request): JsonResponse
+    #[Route('/', name: self::ROUTE, methods: ['GET'], defaults: [AlsoServedMediaTypes::DEFAULT => [self::HTML]])]
+    public function __invoke(Request $request): Response
     {
+        if ($request->attributes->get(ContentNegotiationListener::NEGOTIATED_MEDIA_TYPE) === self::HTML) {
+            return $this->documentation($request);
+        }
+
         // ContentNegotiationListener has already settled this, against the format list that
         // governs this route; asking again would repeat the question with no way of knowing
         // which list applied.
@@ -69,6 +82,30 @@ readonly class ApiEntrypointController
         // v1 body is never served to a client that asked for v2.
         $response->setVary('Accept');
         $response->headers->set('Content-Type', $version->mediaType());
+
+        return $response;
+    }
+
+    /**
+     * Handed to API Platform's own documentation action, as a sub-request so the page is what
+     * `/openapi` renders. One URL with two bodies, so caches must key on `Accept`.
+     */
+    private function documentation(Request $request): Response
+    {
+        $documentation = $request->duplicate(attributes: [
+            '_controller' => 'api_platform.action.documentation',
+            '_format' => 'html',
+            '_api_respond' => true,
+            // The page links each format of the specification through its own route.
+            '_route' => 'api_doc',
+            '_route_params' => [],
+        ]);
+        // Settled already. The action would negotiate the header again, with a library that reads
+        // a media-range parameter (`text/html;charset=utf-8`) as a constraint and refuses.
+        $documentation->headers->set('Accept', self::HTML);
+
+        $response = $this->httpKernel->handle($documentation, HttpKernelInterface::SUB_REQUEST);
+        $response->setVary('Accept', replace: false);
 
         return $response;
     }

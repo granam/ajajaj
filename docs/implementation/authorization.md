@@ -6,7 +6,7 @@ Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these r
 ## Authorization: an endpoint names a permission, and the answer is a row
 
 **`POST /products` and `PATCH /products/{code}` require `catalogue.product:write`.** Reads —
-`GET /products`, `GET /products/{code}`, `/docs.json`, `/health` — require nothing, and that
+`GET /products`, `GET /products/{code}`, `/`, `/openapi.json`, `/health` — require nothing, and that
 absence is the decision rather than an oversight: a storefront's listing is anonymous by
 definition, so requiring a credential there would mean shipping one into a browser. It is also
 the trap the availability filter already refuses by defaulting to no filter — a default that

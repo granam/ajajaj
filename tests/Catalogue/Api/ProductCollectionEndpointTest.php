@@ -2281,13 +2281,13 @@ class ProductCollectionEndpointTest extends WorkerModeWebTestCase
     }
 
     /**
-     * The published name carries the brackets, so a client reading `/docs` and a client
+     * The published name carries the brackets, so a client reading `/openapi` and a client
      * correcting a typo see the same spelling the endpoint accepts.
      */
     #[Test]
     public function a_multi_value_parameter_is_published_with_its_brackets(): void
     {
-        $this->client->request('GET', '/docs.json');
+        $this->client->request('GET', '/openapi.json');
 
         $paths = ResponseBody::json($this->client->getResponse())['paths'];
         self::assertIsArray($paths);

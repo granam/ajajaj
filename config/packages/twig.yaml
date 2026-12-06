@@ -1,0 +1,7 @@
+# Installed for API Platform's Swagger UI page alone, which / shows a browser; nothing of ours renders templates.
+twig:
+    file_name_pattern: '*.twig'
+
+when@test:
+    twig:
+        strict_variables: true

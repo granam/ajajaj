@@ -3,9 +3,20 @@
 # per-resource routePrefix is additive so it cannot subtract one.
 #
 # The cost is that API Platform's own infrastructure routes (docs, contexts, errors) also
-# land at the root. They are namespaced enough not to collide — /docs, /contexts,
+# land at the root. They are namespaced enough not to collide — /openapi, /contexts,
 # /validation_errors — and moving resources for their sake would be the tail wagging the
 # dog. Watch for a future resource that wants one of those names.
 api_platform:
     resource: .
     type: api_platform
+
+# The root shows a browser the documentation; the spec moves to /openapi, named for what it serves.
+# Redefined by name, after the import it replaces: Swagger UI and API Platform's own documents
+# build their links from `api_doc`.
+api_doc:
+    path: /openapi.{_format}
+    controller: api_platform.action.documentation
+    methods: [GET, HEAD]
+    defaults:
+        _format: null
+        _api_respond: true

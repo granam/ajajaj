@@ -205,7 +205,7 @@ codebase.
 
 ### Catalogue reads are public, and the viewer is always part of a cache key
 
-`GET /products`, `GET /products/{code}` and `/docs.json` require nothing. A storefront's
+`GET /products`, `GET /products/{code}` and `/openapi.json` require nothing. A storefront's
 listing is anonymous by definition, so a credential there would have to be shipped into a
 browser or proxied; and a default that hid rows from unauthenticated callers is the trap the
 availability filter already refuses, invisible to every export and integration that never

@@ -95,9 +95,9 @@ make bash    # shell inside the app container
 make down    # stop it
 ```
 
-Two routes exist so far:
+Two to open first:
 
-- **<http://localhost:19080/>** — the API entrypoint, which will become the discovery document.
+- **<http://localhost:19080/>** — in a browser, the API documentation; to a JSON client, the entrypoint.
 - **<http://localhost:19080/health>** — liveness.
 
 Both are also deployed: **<https://ajajaj.drdplus.info/>** — see [deploy/README.md](deploy/README.md).
@@ -276,6 +276,9 @@ recurse.
 **No `/api` prefix.** The whole application is the API — there is no other surface to
 disambiguate from — so a prefix would repeat itself on every route and buy nothing. Resources sit
 at the root: `/products`, `/orders`.
+
+**The root shows a browser the API documentation** (Swagger UI), while a client asking for JSON gets
+the entrypoint document. The OpenAPI document itself is `/openapi.json`.
 
 **Version travels in the `Accept` header**, not the path:
 

@@ -128,7 +128,7 @@ container compiles with either mistake in it. So `make ci` (`check-api-docs`) an
 image build run
 `bin/check-api-docs.sh`. It also fails when the document cannot be encoded, which the bare
 `api:openapi:export` reports as success. **A shop with its own Dockerfile has to run the script
-after `cache:warmup`**; without it the mistake shows when somebody asks for `/docs`. A
+after `cache:warmup`**; without it the mistake shows when somebody asks for `/openapi`. A
 compile-time check was not chosen: it would have to create the description classes while the
 container is being built, so none of them could ask for a service. With the export they can, as
 long as creating and reading one needs nothing the image build lacks: no database or other service

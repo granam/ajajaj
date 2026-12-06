@@ -35,7 +35,7 @@ the part that is easy to get wrong, and getting it wrong breaks the API in a way
 catalogue alone do not see. *Which* media types are acceptable differs per route family — a
 resource negotiates against `formats`, the documentation against `docs_formats`, an error
 against `error_formats`. A listener imposing the resource list on every route therefore refuses
-the API's own documentation (`text/html` on `/docs`) and its own error type
+the API's own documentation (`text/html` on `/openapi`) and its own error type
 (`application/problem+json`), which is worse than the inconsistency it set out to fix. So API
 Platform keeps deciding format on its own routes, and `UnsupportedFormatExceptionListener`
 translates its bare `NotAcceptableHttpException` into `api-format-not-supported` afterwards — the
@@ -93,6 +93,30 @@ controllers, which nothing else negotiates for, and for an operation declaring n
 its own. Only the documentation is left open, being the one route that both negotiates its own
 format and refuses what it cannot serve.
 
+**One of our own routes may serve more than `formats`, and says so on itself**, with
+`defaults: [AlsoServedMediaTypes::DEFAULT => [...]]`, like `UnversionedRoute`. The root declares
+`text/html`, the API documentation it shows a browser. The listener appends the declared types
+to `formats` and hands that one list to both halves, so `v9+json, text/html` waives the version on
+`/` exactly as it does on `/errors/{status}`, and the format check cannot disagree with the
+waiver while the route produces every version. It does not know a narrower set: with v2 refused
+on `/`, `v2+json, text/html` would waive v2 by HTML and then answer v1 JSON. Take the refused
+versions' types out of the list before the first such declaration on a route serving HTML.
+`ApiFormatNegotiator` holds no list of its own: it is given the route's, and reports the
+type it chose in the `NEGOTIATED_MEDIA_TYPE` request attribute, so the controller does not ask
+again. Two traps came with it:
+
+- **A wildcard must not bring back a type the same header refused.** Before the root served
+  HTML, `text/*, text/html;q=0` could only be refused; once a `text/` type was served, the
+  wildcard matched it and answered with the page the client had excluded. A wildcard is matched
+  only against served types the header did not reject with `q=0`, by name or by its `type/*` range
+  (`application/*;q=0`). This decides between HTML and JSON; the JSON entrypoint still answers in
+  its version's vendor type whichever JSON type was negotiated, as it always has.
+- **The HTML is a sub-request to API Platform's documentation action, whose `Accept` is set to
+  `text/html`.** The action negotiates again through willdurand/negotiation, which reads a
+  media-range parameter as a constraint: `text/html;charset=utf-8, application/json` answered
+  406 with `expected.allowed: ["text/html"]`, and with a named v9 the *format* problem replaced
+  the version one.
+
 **Deferring is only safe where something downstream actually refuses**, and two routes look as
 though they qualify without doing so. `ContentNegotiationProvider` passes
 `$throw = !$isErrorOperation`, so an error operation *never* refuses an unacceptable type: it
@@ -119,7 +143,7 @@ family wrong.
 **A declared format is not necessarily one this deployment can produce**, so the metadata itself
 is checked: `EncodableFormatsResourceMetadataCollectionFactory` asks the serializer whether each
 declared **output** format can be encoded, never a list kept beside it, for the same reason
-`ApiFormatNegotiator` reads `api_platform.formats` rather than a copy: a second list disagrees
+the listener reads `api_platform.formats` rather than a copy: a second list disagrees
 with reality the first time either changes, silently in both directions.
 
 - **API Platform's error operations are narrowed.** The `Error` resource declares `jsonld` and
@@ -204,8 +228,9 @@ product operations.
   to derive, because the published `operationId` is derived from the name. `OperationName`, the query
   parameters' key, was not reused. It is a URI template, so it merges GET with POST and GET with
   PATCH, and it has no case for `/`.
-- **An operation nobody declared produces every version core knows**: `/docs`, `/errors/{status}`,
-  `/validation_errors/{id}`. Core is always a participant, and its set is `ApiVersion::cases()`.
+- **An operation nobody declared produces every version core knows**: `/openapi`,
+  `/errors/{status}`, `/validation_errors/{id}`. Core is always a participant, and its set is
+  `ApiVersion::cases()`.
 - **Every operation's set must include `ApiVersion::default()`**, because that is what a client
   naming no version gets. An operation whose declarations leave it without the default, an empty
   intersection included, fails the container build. `ApiVersionSupportPass` builds the

@@ -28,7 +28,7 @@ use Ajajaj\Stock\Availability\Availability;
  * requested currency, so the two are one question. Splitting them across declarations would
  * let a module remove `currency` while the bounds it gives meaning to stayed accepted.
  *
- * The descriptions and schemas published here are the ones a client reads in `/docs`. They
+ * The descriptions and schemas published here are the ones a client reads in `/openapi`. They
  * used to live in ProductResource's `#[ApiResource]` attribute, separately from the accepted
  * names, so the documentation and the allow-list could disagree without anything failing.
  */
@@ -116,7 +116,7 @@ readonly class CatalogueQueryParameters implements DeclaresQueryParameters
                     . 'storefront asks for what it wants to show. A product matches when '
                     . 'any one of its variants does.',
                 // The item schema. QueryParameter::wireSchema() wraps it in the array, so the
-                // cases a client reads in /docs are the cases the filter checks against.
+                // cases a client reads in /openapi are the cases the filter checks against.
                 schema: [
                     'type' => 'string',
                     'enum' => \array_column(Availability::cases(), 'value'),

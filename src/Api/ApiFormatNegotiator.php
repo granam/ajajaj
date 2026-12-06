@@ -15,10 +15,8 @@ use Symfony\Component\HttpFoundation\Request;
  * does, a media type it cannot serialize by accepting one it can. `Accept: text/csv` names
  * no version at all, and answering it as a version problem would describe the wrong failure.
  *
- * The supported list comes from the `api_platform.formats` container parameter rather than a
- * copy: config/packages/api_platform.yaml is where the media types are decided, and a second
- * list here would silently disagree with it the first time one was edited — publishing a set
- * of types the API does not actually serve.
+ * The listener hands it the route's list, built from the `api_platform.formats` container
+ * parameter rather than a copy, plus whatever the route declares it also serves.
  *
  * It negotiates over the parsed, q=0-filtered list from AcceptHeader rather than through
  * willdurand/negotiation, which treats `q=0` as the weakest preference instead of the explicit
@@ -32,77 +30,77 @@ use Symfony\Component\HttpFoundation\Request;
  */
 readonly class ApiFormatNegotiator
 {
-    /** @var list<string> */
-    private array $supportedMediaTypes;
-
     /**
-     * @param array<string, list<string>> $formats the api_platform.formats parameter — format
-     *                                             key to the media types that select it
-     */
-    public function __construct(
-        array $formats,
-    ) {
-        $this->supportedMediaTypes = \array_merge(...\array_values($formats));
-    }
-
-    /**
+     * @param list<string> $serveable what the route can answer with, its default first
+     *
+     * @return string|null the served media type the client prefers, or null when it sent no
+     *                     `Accept` and gets the default
+     *
      * @throws \Ajajaj\Api\Exceptions\ApiFormatNotSupported when nothing this API can produce is acceptable
      */
-    public function negotiate(Request $request): void
+    public function negotiate(Request $request, array $serveable): ?string
     {
         $accept = $request->headers->get('Accept');
 
         // No preference is not a failure: RFC 9110 treats an absent Accept as "anything", and
         // the client gets the default representation.
         if ($accept === null || $accept === '') {
-            return;
+            return null;
         }
 
-        $acceptable = AcceptHeader::acceptableMediaTypes($request);
+        $rejected = AcceptHeader::rejectedMediaTypes($request);
+        $notRefused = \array_values(\array_filter(
+            $serveable,
+            static fn(string $served): bool => !isset($rejected[\strtolower($served)])
+                && !isset($rejected[\strtolower(\explode('/', $served, 2)[0]) . '/*']),
+        ));
 
-        // Everything the client listed, it also excluded with q=0. There is nothing left to
+        // Everything the client listed it may also have excluded with q=0, leaving nothing to
         // offer, which is a refusal rather than an absence of preference.
-        if ($acceptable === []) {
-            throw new ApiFormatNotSupported($accept, $this->supportedMediaTypes);
-        }
+        foreach (AcceptHeader::acceptableMediaTypes($request) as $mediaType) {
+            // acceptableMediaTypes() already left out what was refused, so only a wildcard, which
+            // can match a refused type, needs the narrower list.
+            $produced = $this->producedFor($mediaType, \str_contains($mediaType, '*') ? $notRefused : $serveable);
 
-        foreach ($acceptable as $mediaType) {
-            if ($this->canProduce($mediaType)) {
-                return;
+            if ($produced !== null) {
+                return $produced;
             }
         }
 
-        throw new ApiFormatNotSupported($accept, $this->supportedMediaTypes);
+        throw new ApiFormatNotSupported($accept, $serveable);
     }
 
     /**
-     * A wildcard the client has not excluded means anything we serve will do.
+     * The served type answering one the client accepts. A wildcard the client has not excluded
+     * means anything we serve will do, and gets the first of them, the default.
      *
      * Matched here rather than by asking willdurand/negotiation a second time on a bare `*\/*`,
      * which is how API Platform works around the same library quirk: that retry looks only at
      * whether the raw header contains the substring, so it also fires for `*\/*;q=0` — a client
      * saying "anything except everything" — and for a `*\/*` appearing inside a parameter
      * value. Working from the parsed, q=0-filtered list makes both cases fall out.
+     *
+     * @param list<string> $serveable
      */
-    private function canProduce(string $mediaType): bool
+    private function producedFor(string $mediaType, array $serveable): ?string
     {
         if ($mediaType === '*/*') {
-            return true;
+            return $serveable[0] ?? null;
         }
 
         [$type] = \explode('/', $mediaType, 2);
 
-        foreach ($this->supportedMediaTypes as $supported) {
+        foreach ($serveable as $supported) {
             if (\strcasecmp($mediaType, $supported) === 0) {
-                return true;
+                return $supported;
             }
 
             // `application/*` accepts every media type of that top-level type.
             if (\str_ends_with($mediaType, '/*') && \str_starts_with($supported, $type . '/')) {
-                return true;
+                return $supported;
             }
         }
 
-        return false;
+        return null;
     }
 }

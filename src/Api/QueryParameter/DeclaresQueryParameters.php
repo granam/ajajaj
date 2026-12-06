@@ -22,7 +22,7 @@ namespace Ajajaj\Api\QueryParameter;
  *
  * One declaration, three effects — the name enters the accepted set, the published OpenAPI
  * operation, and what its module may read back. Nothing can read a parameter it did not
- * declare, and nothing can be accepted without appearing in `/docs`.
+ * declare, and nothing can be accepted without appearing in `/openapi`.
  *
  * Implementing the interface is the whole registration; `_instanceof` in services.yaml tags
  * it. A declaration that had to be tagged by hand would eventually be written without the

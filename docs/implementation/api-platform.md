@@ -20,7 +20,7 @@ models is preferred"*.
 
 **There is no `/api` prefix, and none for API Platform's own routes either.** This core has no API
 prefix — the whole application is the API — so the catalogue lives at the root, and what is
-genuinely API Platform's (`/docs`, `/errors`, `/validation_errors`, `/.well-known`) lands there;
+genuinely API Platform's (`/openapi`, `/errors`, `/validation_errors`, `/.well-known`) lands there;
 `config/routes/api_platform.yaml` records why. Watch for a resource that wants one of those names.
 The recipe's default also registers its own `api_entrypoint` at `/`, which collided with ours; we
 won only because our controller is registered later, which is luck rather than design.
@@ -31,10 +31,33 @@ selects an encoder, and a new key without one fails the metadata build
 `application/vnd.ajajaj.v1+json` first makes it the default when a client expresses no
 preference.
 
-**Documentation is generated, at `/docs`** (`/docs.json` for the raw OpenAPI 3.1). It is derived
-entirely from the DTO's constructor types — every property and its nullability, with no annotation
-written by hand. That is the clearest payoff of publishing DTOs rather than entities: the schema
-describes the public contract because the DTO *is* the public contract.
+**Documentation is generated, at `/openapi`** (`/openapi.json` for the raw OpenAPI 3.1). It is
+derived entirely from the DTO's constructor types — every property and its nullability, with no
+annotation written by hand. That is the clearest payoff of publishing DTOs rather than entities: the
+schema describes the public contract because the DTO *is* the public contract.
+
+**A browser opening `/` is shown that documentation**, rendered by API Platform's Swagger UI. The
+root is the API, so it is where a person lands. The spec is at `/openapi`, named for what it serves,
+and the guides are to be the manual at `/manual` ([documentation.md](documentation.md)). How it
+works, and what bites:
+
+- `ApiEntrypointController` answers HTML when the client ranks `text/html` above any JSON type
+  (a browser does; `*/*`, `application/*`, no `Accept` and a tie written JSON-first get the JSON
+  entrypoint). The choice is the one `ContentNegotiationListener` made, read from
+  `NEGOTIATED_MEDIA_TYPE`, never asked again.
+- The route declares `text/html` with `AlsoServedMediaTypes::DEFAULT`, so both halves of
+  negotiation read it: `v9+json, text/html` on `/` now answers 200 with the page, as it does on
+  any route serving HTML, while a wildcard still never waives.
+- The page is a sub-request to `api_platform.action.documentation` with `_route: api_doc`: the
+  template links each format through the original route, and `/`'s name would build `/?_format=`.
+  The controller adds `Vary: Accept`; API Platform's own `vary` list does not include it.
+- `api_doc` is **redefined by name** in `config/routes/api_platform.yaml`, after the import, at
+  `/openapi.{_format}`. A second route would leave Swagger UI fetching the old path, since it, the
+  JSON-LD context builder and Hydra all build the URL from the name. No path option exists in
+  API Platform's configuration (checked on 4.3).
+- **Twig is a production dependency for this page alone.** Without it API Platform switches every
+  documentation UI off and `/docs` answered HTML with a 404. ReDoc and Scalar stay disabled, so
+  there is one page to keep working.
 
 **Extending the generated docs — two mechanisms, and the choice between them matters:**
 
@@ -56,7 +79,7 @@ Prefer the per-operation form. A global factory that reaches into one endpoint's
 the description a long way from the code it describes.
 
 **Validate real responses against the published spec**, not just that paths exist.
-`ApiMatchesDocumentationTest` fetches `/docs.json` from the running API — never a checked-in copy,
+`ApiMatchesDocumentationTest` fetches `/openapi.json` from the running API — never a checked-in copy,
 which could be stale — and validates actual responses field by field with
 `league/openapi-psr7-validator`.
 
@@ -90,7 +113,7 @@ provider's parameters went undocumented, and the `fallback` schema was wrong fro
 
 `docs_formats` is a **separate list** from `formats`. Narrowing the resource formats silently made
 the documentation unreachable once (`Format "json" is not supported`), so both are named explicitly
-and a test asserts `/docs.json` still describes the catalogue.
+and a test asserts `/openapi.json` still describes the catalogue.
 
 **Defaults that encode decisions taken elsewhere:** `pagination_partial: true` (no `COUNT(*)` unless
 asked — see `docs/core-code-study.md`), and `Accept-Language` in the cache `vary`, without which a

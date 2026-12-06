@@ -48,7 +48,7 @@ use Symfony\Component\HttpFoundation\Request;
  * against `error_formats`; this negotiator runs on every route, so holding any one of those
  * lists itself would impose it on all of them. That is the coupling ContentNegotiationListener
  * and UnsupportedFormatExceptionListener both exist to avoid, and it is not hypothetical — an
- * earlier draft holding `formats` refused `/docs` for `v9+json, application/vnd.openapi+json`
+ * earlier draft holding `formats` refused `/openapi` for `v9+json, application/vnd.openapi+json`
  * and `/errors/{status}` for `v9+json, application/problem+json`, both types those routes serve.
  *
  * `null` means the caller does not know the list because something else owns it — API Platform,
@@ -133,8 +133,8 @@ class ApiVersionNegotiator
      * matched — `*\/*` and `application/*` do cover our types, which is exactly why matching
      * them would read consent from a header the client's library wrote.
      *
-     * Close to ApiFormatNegotiator::canProduce() and deliberately not shared with it: that one
-     * answers whether we *could* serve the request, so a wildcard is a match there and the
+     * Close to ApiFormatNegotiator::producedFor() and deliberately not shared with it: that one
+     * answers which served type the request would get, so a wildcard is a match there and the
      * opposite of one here. What the two have in common is a case-insensitive comparison; what
      * they disagree on is the whole point of this class.
      *

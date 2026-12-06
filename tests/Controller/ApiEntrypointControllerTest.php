@@ -12,6 +12,7 @@ use Ajajaj\Tests\ResponseBody;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 class ApiEntrypointControllerTest extends TestCase
 {
@@ -28,7 +29,7 @@ class ApiEntrypointControllerTest extends TestCase
         $request = Request::create('/');
         $request->attributes->set(ContentNegotiationListener::NEGOTIATED_VERSION, ApiVersion::default());
 
-        $body = ResponseBody::json(new ApiEntrypointController($support)($request));
+        $body = ResponseBody::json(new ApiEntrypointController($support, $this->createStub(HttpKernelInterface::class))($request));
 
         self::assertSame([], $body['supportedVersions'] ?? null);
     }

@@ -26,7 +26,7 @@ because the dev compose override sets `APP_DEBUG=1` in the container — without
 actually deploys.
 
 `check-api-docs` then generates the API docs from a fresh production container and throws the
-document away ([errors.md](errors.md)). The tests already request `/docs.json`, so a mistake in a
+document away ([errors.md](errors.md)). The tests already request `/openapi.json`, so a mistake in a
 description of this repository fails there first; what this step adds is the production container.
 The production image build runs the same script, over whatever a shop has installed.
 

@@ -107,6 +107,7 @@ evidence, and the evidence is cited there.
 | Query parameters are **declared by their module**; the accepted set is the union | [query-parameters.md](docs/implementation/query-parameters.md) |
 | Every instant comes from the clock; SQL gets it as a bound parameter | [clock.md](docs/implementation/clock.md) |
 | API at the root, no `/api` prefix; version via `Accept` header | [README.md](README.md) |
+| `/` shows a browser the API docs; the spec is `/openapi.json`, named for what it serves | [api-platform.md](docs/implementation/api-platform.md) |
 | Version is negotiated on every route; format only where API Platform does not | [content-negotiation.md](docs/implementation/content-negotiation.md) |
 | An endpoint's versions are the **intersection** of what each participant declares it can produce | [content-negotiation.md](docs/implementation/content-negotiation.md) |
 | Migrations are Nextras SQL; a diff obeys `migrations/ignored.sql` | [migrations.md](docs/implementation/migrations.md) |
@@ -187,12 +188,17 @@ Full text: [postgresql.md](docs/implementation/postgresql.md), and
 - API Platform does routing, content negotiation, serialization and OpenAPI. It does **not** drive
   the model. **Everything real uses custom state providers and DTOs**; entity-as-resource is only
   for basic admin CRUD where the entity shape genuinely is the contract.
-- There is **no `/api` prefix**, and none for API Platform's own routes either: `/docs`, `/errors`,
-  `/validation_errors` and `/.well-known` are at the root, so watch for a resource that wants one of
-  those names.
+- There is **no `/api` prefix**, and none for API Platform's own routes either: `/openapi`,
+  `/errors`, `/validation_errors` and `/.well-known` are at the root, so watch for a resource that
+  wants one of those names. The guides are to be the manual, at `/manual`.
+- **`/` shows a browser the API documentation** (Swagger UI; a client ranking `text/html` above
+  JSON) and gives everyone else the JSON entrypoint. The route says it also serves `text/html`
+  with `AlsoServedMediaTypes::DEFAULT`, so HTML waives a version there as on any route serving
+  it. The spec is `/openapi.json`: `api_doc` is redefined **by name**, because Swagger UI links
+  through the name. Twig is installed for that page alone.
 - The vendor media type maps to the `json` format key (a new key with no encoder fails the metadata
   build) and is listed first. `docs_formats` is a separate list from `formats`.
-- Docs are generated at `/docs` (`/docs.json`) from DTO constructor types. An `array` member needs a
+- Docs are generated at `/openapi` (`/openapi.json`) from DTO constructor types. An `array` member needs a
   `@var` docblock to say list or map; both `phpstan/phpdoc-parser` and `phpdocumentor/type-resolver`
   must stay installed. After installing anything that changes schema generation, run
   `make clean-cache`: it also removes `build/`, where the compiled container is, and `cache:clear`
@@ -200,7 +206,7 @@ Full text: [postgresql.md](docs/implementation/postgresql.md), and
 - Document per operation with `openapi:`. Decorate `api_platform.openapi.factory` only for what an
   operation cannot express: paths API Platform cannot know about, or values that cannot be written
   in attribute arguments.
-- `ApiMatchesDocumentationTest` validates **real responses** against the live `/docs.json`.
+- `ApiMatchesDocumentationTest` validates **real responses** against the live `/openapi.json`.
 - `pagination_partial: true` (no `COUNT(*)` unless asked), and `Accept-Language` is in the cache
   `vary`. `total` and `totalIsExact` appear and vanish together. The flag is `true` today;
   `ProductSource` reports it, and clients branch on it, not on the mode they asked for.
@@ -216,7 +222,10 @@ Full text: [api-platform.md](docs/implementation/api-platform.md)
 - What a route can serve decides which named type may waive a version. For a route with an operation
   (`_api_resource_class` and `_api_operation_name`) it is **read from that operation's
   `outputFormats`, never inferred**. The resource list applies to every other route and to an
-  operation left with no format; only the documentation is left open.
+  operation left with no format; only the documentation is left open. One of our own routes adds
+  to it with `AlsoServedMediaTypes::DEFAULT` (the root: `text/html`), and both halves read the sum.
+  A wildcard never picks a served type the same header refused with `q=0`, by name or by its `type/*` range.
+  (The JSON entrypoint still answers in its version's vendor type, whichever JSON type won.)
 - **No HTTP operation advertises an output format this deployment cannot encode:**
   `EncodableFormatsResourceMetadataCollectionFactory` strips it from API Platform's error
   operations and **fails the metadata build** for any other operation offering one. `html` counts
@@ -387,8 +396,8 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
 
 ## Authorization: an endpoint names a permission, and the answer is a row
 
-- Both product writes require `catalogue.product:write`. Catalogue reads, `/docs.json` and `/health`
-  are public **by decision**.
+- Both product writes require `catalogue.product:write`. Catalogue reads, `/`, `/openapi.json` and
+  `/health` are public **by decision**.
 - The requirement travels on the operation as `RequiresPermission::KEY` in `extraProperties`. **Do
   not use API Platform's `security:`**, and never name a role.
 - `PermissionListener` resolves the operation from `_api_resource_class` and `_api_operation_name`.
@@ -541,7 +550,7 @@ Full text: [tests.md](docs/implementation/tests.md)
   `make sync-doc-snippets` refills; the suite fails on drift, and on a block with no marker
   right above it. Never quote a test's own fixture.
 - A reference page lists exactly the declared problem types, query parameters and code
-  sequences: a new one needs a row, or `ReferencePagesTest` fails. Do not copy what `/docs`
+  sequences: a new one needs a row, or `ReferencePagesTest` fails. Do not copy what `/openapi`
   publishes.
 - `make ci` runs `check-doc-links` (lychee offline: files and `#anchors`) and `check-doc-badges`
   (`Added in vX.Y` must name a released minor of this major; none exists yet). External links

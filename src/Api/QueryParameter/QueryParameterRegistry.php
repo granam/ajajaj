@@ -16,7 +16,7 @@ use Ajajaj\Api\QueryParameter\Exceptions\QueryParameterDeclaredTwice;
  * Deliberately not a service a hook can write to at request time. The declarations are
  * collected from a tagged iterator built at container compile, so the accepted set is a fact
  * about the deployment rather than about one request — which is what lets it be published in
- * `/docs` and refused consistently, and what keeps it safe under worker mode, where a
+ * `/openapi` and refused consistently, and what keeps it safe under worker mode, where a
  * registry that accumulated per-request state would leak one customer's parameters into the
  * next request.
  */

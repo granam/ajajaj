@@ -41,7 +41,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  * **Format is negotiated only where nothing else does.** API Platform already negotiates its
  * own routes, against the format list each of them actually serves — `formats` for a resource,
  * `docs_formats` for the documentation, `error_formats` for an error. Those lists differ, and a
- * listener applying the resource list to all of them refuses `text/html` on `/docs` and
+ * listener applying the resource list to all of them refuses `text/html` on `/openapi` and
  * `application/problem+json` on `/products`: the API rejecting its own documentation and its
  * own error type. So format is settled here for our own controllers only, and left to API
  * Platform where API Platform owns it.
@@ -66,6 +66,12 @@ class ContentNegotiationListener
 {
     /** Request attribute carrying the version this listener negotiated. */
     public const string NEGOTIATED_VERSION = '_ajajaj_api_version';
+
+    /**
+     * Request attribute carrying the media type negotiated on one of our own routes; absent on
+     * API Platform's, which settle their own, and null when the client sent no `Accept`.
+     */
+    public const string NEGOTIATED_MEDIA_TYPE = '_ajajaj_media_type';
 
     /** @var list<string> */
     private readonly array $resourceMediaTypes;
@@ -118,9 +124,13 @@ class ContentNegotiationListener
         // format negotiator below claimed it while the waiver was left open — and the same
         // header then got the unsupported-version problem on `/` and the unsupported-format one
         // there, which is the divergence this listener exists to remove.
+        $serveable = $isApiPlatformRoute
+            ? $this->serveableMediaTypes($request)
+            : [...$this->resourceMediaTypes, ...$this->alsoServedBy($request)];
+
         $version = $this->versionNegotiator->negotiate(
             $request,
-            $isApiPlatformRoute ? $this->serveableMediaTypes($request) : $this->resourceMediaTypes,
+            $serveable,
             // The route name is the operation name on API Platform's routes, so one key serves both.
             $this->versionSupport->versionsFor($request->attributes->getString('_route')),
         );
@@ -130,11 +140,24 @@ class ContentNegotiationListener
         // depends on the route's format list, would have to rediscover which list applied.
         $request->attributes->set(self::NEGOTIATED_VERSION, $version);
 
-        if ($isApiPlatformRoute) {
+        if ($serveable === null || $isApiPlatformRoute) {
             return;
         }
 
-        $this->formatNegotiator->negotiate($request);
+        $request->attributes->set(
+            self::NEGOTIATED_MEDIA_TYPE,
+            $this->formatNegotiator->negotiate($request, $serveable),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function alsoServedBy(Request $request): array
+    {
+        $declared = $request->attributes->get(AlsoServedMediaTypes::DEFAULT);
+
+        return \is_array($declared) ? \array_values(\array_filter($declared, \is_string(...))) : [];
     }
 
     /**

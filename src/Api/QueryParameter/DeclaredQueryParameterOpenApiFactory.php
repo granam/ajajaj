@@ -18,7 +18,7 @@ use ApiPlatform\OpenApi\OpenApi;
  * that makes ProblemSchema::REF a longhand string).
  *
  * The constraint gives the property the issue asked for. A module outside the catalogue can
- * add a parameter that appears in `/docs` without editing this file or ProductResource — and
+ * add a parameter that appears in `/openapi` without editing this file or ProductResource — and
  * because the same registry answers the provider, a name cannot be accepted without being
  * documented, or documented without being accepted. Those were previously two lists that
  * agreed by hand.

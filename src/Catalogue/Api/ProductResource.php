@@ -408,7 +408,8 @@ readonly class ProductResource
 {
     /*
      * Each is also the route name, and the published operationId is derived from it, so the values
-     * are the ones API Platform used to derive from template and method; changing one changes `/docs`.
+     * are the ones API Platform used to derive from template and method; changing one changes
+     * `/openapi`.
      */
     public const string COLLECTION_OPERATION = '_api_/products_get';
     public const string ITEM_OPERATION = '_api_/products/{code}_get';

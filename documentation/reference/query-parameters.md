@@ -5,7 +5,7 @@ Every query parameter an endpoint accepts. A name not listed for an endpoint is 
 takes a list: `?availability[]=in_stock&availability[]=on_backorder`.
 
 What each one does, the values it takes and its default are published in the running
-application's `/docs`, generated from the same declarations this list is checked against.
+application's `/openapi.json`, generated from the same declarations this list is checked against.
 
 | Endpoint | Parameter |
 |---|---|

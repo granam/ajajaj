@@ -74,12 +74,12 @@ class DeclaredQueryParameterTest extends WorkerModeWebTestCase
     /**
      * Accepting a name is not enough — an API that takes input it does not describe has
      * stopped being able to publish its own contract, which is why the wildcard prefix was
-     * refused. The same declaration therefore has to reach `/docs`.
+     * refused. The same declaration therefore has to reach `/openapi`.
      */
     #[Test]
     public function a_declared_parameter_is_published_in_the_documentation(): void
     {
-        $documentation = $this->jsonFor('/docs.json');
+        $documentation = $this->jsonFor('/openapi.json');
 
         $byName = \array_column(self::parametersOf($documentation, '/products'), 'in', 'name');
 

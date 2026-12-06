@@ -286,7 +286,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     #[Test]
     public function both_negotiation_failures_are_published_as_their_own_problem_types(): void
     {
-        $this->client->request('GET', '/docs.json', server: ['HTTP_ACCEPT' => 'application/json']);
+        $this->client->request('GET', '/openapi.json', server: ['HTTP_ACCEPT' => 'application/json']);
         $schemas = ResponseBody::json($this->client->getResponse())['components'] ?? null;
 
         self::assertIsArray($schemas);
@@ -334,7 +334,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             ['/health', 'application/vnd.ajajaj.v9+json'],
             // API Platform's own routes negotiate against their own format lists, which are
             // not the resource list — imposing that one on them refuses the documentation.
-            ['/docs.json', 'application/json'],
+            ['/openapi.json', 'application/json'],
         ] as [$uri, $accept]) {
             $this->client->request('GET', $uri, server: ['HTTP_ACCEPT' => $accept]);
 
@@ -444,7 +444,10 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
             'application/vnd.ajajaj.v9+json, application/*',
             'application/vnd.ajajaj.v9+json, text/html',
         ] as $accept) {
-            foreach (['/', '/products', '/products/1560'] as $uri) {
+            // The root serves HTML too, so there `text/html` waives (ApiDocumentationAtRootTest).
+            $uris = \str_contains($accept, 'text/html') ? ['/products', '/products/1560'] : ['/', '/products', '/products/1560'];
+
+            foreach ($uris as $uri) {
                 $problem = $this->problemFor($uri, $accept);
 
                 self::assertSame(
@@ -641,16 +644,17 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
      * fell between them and answered with the format problem where the others answered with
      * the version one. Both are 406, so only the `type` shows it.
      *
-     * Deliberately *not* every route. `text/html` is a type API Platform's own routes can serve
-     * and ours cannot, so it waives there and refuses here — `/docs` and `/errors/{status}`
-     * answer it rather than refusing, which is correct and is pinned by
-     * `api_platform_routes_judge_the_waiver_by_their_own_formats`. The uniformity claimed here
-     * is over routes sharing a format list, not over the whole router.
+     * Deliberately *not* every route. `text/html` is a type some routes can serve and these
+     * cannot, so it waives there and refuses here: `/openapi`, `/errors/{status}` and the root,
+     * which shows a browser the documentation, answer it rather than refusing. That is correct
+     * and is pinned by `api_platform_routes_judge_the_waiver_by_their_own_formats` and
+     * `ApiDocumentationAtRootTest`. The uniformity claimed here is over routes sharing a format
+     * list, not over the whole router.
      */
     #[Test]
     public function routes_sharing_the_resource_formats_answer_one_type(): void
     {
-        foreach (['/', '/products', '/products/1560', '/validation_errors/abc'] as $uri) {
+        foreach (['/products', '/products/1560', '/validation_errors/abc'] as $uri) {
             $problem = $this->problemFor($uri, 'application/vnd.ajajaj.v9+json, text/html');
 
             self::assertSame('/errors/api-version-not-supported', $problem['type'], $uri);
@@ -700,7 +704,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
 
     /**
      * The waiver is a *format* question, so it must be asked against the list that governs the
-     * route — and the route families do not share one. `/docs` serves `vnd.openapi+json`, and
+     * route — and the route families do not share one. `/openapi` serves `vnd.openapi+json`, and
      * `/errors/{status}` — the path this API's `type` URIs point at — serves `problem+json`,
      * which is what a problem-aware client sends. Naming either beside an unsupported version
      * genuinely offers something that route can answer with, exactly as `application/json` does
@@ -709,7 +713,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
      * Four drafts got the split wrong, each refusing or admitting something the last did not,
      * which is why every family is pinned here rather than only the one that motivated the fix.
      * The first held the *resource* list inside the negotiator, which runs on every route, and
-     * refused `/docs`. The second inferred the list from which `_api_*` attributes were present
+     * refused `/openapi`. The second inferred the list from which `_api_*` attributes were present
      * and refused `/errors/{status}` for `problem+json`, because an error resource carries
      * `_api_resource_class` while serving none of the resource formats. The third left the
      * error routes to refuse an unserveable type themselves — which they provably never do. The
@@ -728,7 +732,7 @@ class ContentNegotiationTest extends WorkerModeWebTestCase
     public function api_platform_routes_judge_the_waiver_by_their_own_formats(): void
     {
         foreach ([
-            ['/docs', 'application/vnd.ajajaj.v9+json, application/vnd.openapi+json', 200],
+            ['/openapi', 'application/vnd.ajajaj.v9+json, application/vnd.openapi+json', 200],
             ['/errors/404', 'application/vnd.ajajaj.v9+json, application/problem+json', 200],
             ['/errors/404', 'application/problem+json', 200],
             // The three the *global* `error_formats` parameter does not list, though the Error

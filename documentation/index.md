@@ -24,4 +24,5 @@ live in the `Ajajaj\Tests\Docs\Example` namespace: put them in your own.
 - [Query parameters](reference/query-parameters.md): every query parameter each endpoint accepts.
 - [Code sequences](reference/code-sequences.md): where generated codes come from.
 
-The full HTTP contract, schemas included, is served by the running application at `/docs`.
+The full HTTP contract, schemas included, is served by the running application: a browser
+opening `/` is shown it, and `/openapi.json` is the OpenAPI document.

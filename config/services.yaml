@@ -23,7 +23,7 @@ services:
             tags: [ 'ajajaj.pipeline.hook' ]
 
         # Same reasoning: a module documents its own problem types by implementing the
-        # interface, and an untagged one would simply vanish from /docs with nothing failing.
+        # interface, and an untagged one would simply vanish from /openapi with nothing failing.
         Ajajaj\Api\Problem\DocumentsProblemType:
             tags: [ 'ajajaj.api.problem_type_documentation' ]
 
@@ -106,13 +106,8 @@ services:
             $decorated: '@.inner'
             $encoder: !service_closure '@serializer'
 
-    # The supported media types come from api_platform.formats rather than a copy: the list is
-    # decided in config/packages/api_platform.yaml, and a second one here would disagree with
-    # it the first time either was edited.
     ajajaj.api.format_negotiator:
         class: Ajajaj\Api\ApiFormatNegotiator
-        arguments:
-            $formats: '%api_platform.formats%'
     Ajajaj\Api\ApiFormatNegotiator:
         alias: ajajaj.api.format_negotiator
 
@@ -214,7 +209,7 @@ services:
     # order themselves against, and OrderedDecoratorPass turns the constraints into the
     # integers Symfony sorts by. Ordering matters here because both this and the declared-
     # parameter factory rebuild each PathItem from the one they were handed, so a reordering
-    # would drop whatever the outer one had added and /docs would quietly stop describing it.
+    # would drop whatever the outer one had added and /openapi would quietly stop describing it.
     ajajaj.api.problem_schema_open_api_factory:
         class: Ajajaj\Api\Problem\ProblemSchemaOpenApiFactory
         decorates: api_platform.openapi.factory

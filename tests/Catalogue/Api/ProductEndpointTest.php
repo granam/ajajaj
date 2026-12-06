@@ -370,7 +370,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
     #[Test]
     public function it_documents_itself(): void
     {
-        $this->client->request('GET', '/docs.json');
+        $this->client->request('GET', '/openapi.json');
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
 
@@ -389,7 +389,7 @@ class ProductEndpointTest extends WorkerModeWebTestCase
     #[Test]
     public function it_documents_what_the_provider_does_that_metadata_cannot_infer(): void
     {
-        $this->client->request('GET', '/docs.json');
+        $this->client->request('GET', '/openapi.json');
 
         $operation = ResponseBody::json($this->client->getResponse())
             ['paths']['/products/{code}']['get'];

@@ -192,7 +192,7 @@ class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
     #[Test]
     public function the_published_documentation_needs_no_credential(): void
     {
-        $this->client->request('GET', '/docs.json');
+        $this->client->request('GET', '/openapi.json');
 
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
     }

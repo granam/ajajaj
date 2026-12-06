@@ -26,7 +26,7 @@ class AcceptHeader
      * Matched on the range rather than on the sorted output because Symfony's parser keeps
      * `q=0` entries in the list, merely last, which is exactly the reading that is wrong.
      */
-    private const string EXPLICITLY_REJECTED_PATTERN = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0+)?\s*(?:;|$)#i';
+    private const string EXPLICITLY_REJECTED_PATTERN = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0{0,3})?\s*(?:;|$)#i';
 
     private const string ACCEPT = 'Accept';
 
@@ -59,6 +59,17 @@ class AcceptHeader
         }
 
         return $acceptable;
+    }
+
+    /**
+     * The media types the request refused outright with `q=0`, lower-cased, so a wildcard it
+     * also sent is never answered with one of them.
+     *
+     * @return array<string, true>
+     */
+    public static function rejectedMediaTypes(Request $request): array
+    {
+        return self::explicitlyRejected($request, self::ACCEPT);
     }
 
     /**
