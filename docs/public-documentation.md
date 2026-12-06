@@ -233,17 +233,18 @@ Recorded here rather than by rewriting the sections above; the detail is in
 - **The core is to serve the manual itself, at `GET /manual`.** No separate site is needed to read
   a shop's own manual: someone running a shop on their own server gets it with no subdomain, DNS
   record or second web server to set up. Simplicity for that reader decided it.
-- **The manual is HTML, and content negotiation decides who answers.** A request that accepts HTML,
-  or names no media type, gets the manual. A request for JSON is not for the manual at all: it
-  reaches whatever API endpoint is at `/manual`, if one is, as on `GET /`, which
-  [PR #132](https://github.com/granam/ajajaj/pull/132) splits between Swagger UI and the JSON
-  entrypoint. So `/manual` stays free for an API resource.
+- **The manual is HTML, and content negotiation decides who answers.** A request asking for HTML,
+  or naming no media type, gets the manual. A request for JSON is not for the manual at all: it
+  reaches whatever API endpoint is at `/manual`, if one is. So `/manual` stays free for an API
+  resource. (`GET /` in [PR #132](https://github.com/granam/ajajaj/pull/132) splits the same way
+  but defaults the other way: no `Accept` there gets JSON.)
 - **Each major has its own manual**, and a deployment serves the one of the major it runs, so what
   a reader sees matches the code answering them.
 - **Public, but answered only in development or when configuration enables it.** Otherwise no
   manual is served, while an API endpoint at `/manual` still answers JSON.
-- **Rendered per request from `documentation/`, and cached.** No build step and no generated files
-  in the image; the anchor check moves to the rendered pages.
+- **Rendered per request from `documentation/`, and cached.** No build step and no generated
+  files. The image has to carry `documentation/` then, which `.dockerignore` excludes today with
+  every `*.md`.
 
 Not decided yet:
 
@@ -257,8 +258,16 @@ Not decided yet:
 - Where the unversioned migration guides are served:
   [Issue #67](https://github.com/granam/ajajaj/issues/67) puts them at `/migrations/` on `main`
   only. A copy under `/manual/` in every image, a public site, or a root `/migrations` route.
-- How the HTML route meets the API version negotiation every other route goes through, probably
-  as an `UnversionedRoute`, and what a disabled manual answers to a browser.
+- How one path is shared. Symfony matches one route per path and method, and an API Platform
+  operation at `/manual` would answer a browser with `api-format-not-supported`, so the manual
+  needs a dispatch of its own: a mechanism like `AlsoServedMediaTypes` from
+  [PR #132](https://github.com/granam/ajajaj/pull/132), a route condition, or one controller.
+- Which side a wildcard gets (`*/*`, as curl sends), and a header ranking HTML and JSON equally.
+- How the manual meets the API version negotiation every other route goes through, probably as an
+  `UnversionedRoute`, and what a disabled manual answers to a browser.
+- How a relative `.md` link in `documentation/` becomes a URL under `/manual`.
+- Where the anchor check runs once pages are rendered only by the running app: today it reads the
+  Markdown files on disk.
 
 ## Sources
 

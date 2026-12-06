@@ -13,7 +13,7 @@ application's `/docs`, generated from the same declarations this list is checked
 | Type | What to do |
 |---|---|
 | `/errors/api-format-not-supported` | Ask in `Accept` for a media type this API serves, listed in `metadata.expected.allowed` when it is known. |
-| `/errors/api-version-not-available` | Ask in `Accept` for one of the versions in `metadata.expected.allowed`: this endpoint cannot produce the one asked for, though others may. |
+| `/errors/api-version-not-available` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`: this endpoint cannot produce the version asked for, though other endpoints may. |
 | `/errors/api-version-not-supported` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`. |
 | `/errors/authentication-required` | Send a valid bearer token in `Authorization`. |
 | `/errors/currency-not-priced` | Ask in a currency the shop prices in. |

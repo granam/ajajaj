@@ -88,8 +88,8 @@ recommends. The image is pinned by digest in the `Makefile`; `lychee.toml` holds
 settings.
 
 - **Anchors are checked on the Markdown**, as GitHub renders it, because no HTML manual exists
-  yet. Once it does, the check moves to the rendered pages, where anchors are what a reader
-  actually follows.
+  yet. Pages will be rendered per request, so where the check runs then is still open
+  ([public-documentation.md](../public-documentation.md#settled-2026-12-06-a-shop-serves-its-own-manual-at-manual)).
 - **`include_fragments` takes a string in the config file** (`"full"`). `true` works on the
   command line and fails the config parse.
 - **lychee skips code spans**, which is what the dead-source policy below relies on.
