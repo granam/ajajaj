@@ -224,6 +224,27 @@ product operations.
 - **`supportedVersions` at `/` is the set every endpoint produces**: the versions a client can pin
   to everywhere. The member's shape is unchanged.
 
+### How a shop narrows or widens an endpoint's versions
+
+- **To narrow, add a declaration.** A shop whose own presenter cannot render a version declares
+  the operations it replaced (`ProductResource::ITEM_OPERATION`, …) with what it can render. The
+  intersection does the rest, and the module's class stays untouched.
+- **To widen, extend the module's declaration.** Another declaration cannot widen an
+  intersection. Subclass it (`CatalogueApiVersions`), override `producibleVersions()`, and point
+  its service id (`ajajaj.catalogue.api_versions`) at the subclass. The pass builds whatever class
+  that id names. Only a version `ApiVersion` already has can be added, and the promise is honest
+  only if the shop also replaced everything behind those operations that renders it.
+- **Do not decorate a declaration.** A decorator needs the inner service as a constructor
+  argument. Tagged, it fails the build, because the pass builds every declaration with
+  `new $class()`. Untagged, the build checks the original class while the runtime uses the
+  decorator, so a decorator dropping the default version fails the first request instead of the
+  build.
+- **Keep the tag.** `_instanceof` tags only services defined in core's own `services.yaml`, so a
+  declaration registered in a shop's file needs `ajajaj.api.version_declaration` by hand
+  ([Issue #131](https://github.com/granam/ajajaj/issues/131)). A redefined
+  `ajajaj.catalogue.api_versions` without it removes the catalogue's declaration, and the product
+  operations then accept every version.
+
 ### What is not settled, and why
 
 - **Nothing honours the negotiated version while serializing yet.** A declaration is a promise
