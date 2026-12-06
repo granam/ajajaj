@@ -206,7 +206,8 @@ repos symlinked into a build repo that patches VitePress, six content repos on o
 is the most elaborate arrangement surveyed and solves a problem we do not have. Symfony's ~90-line
 `build.php` is the other end `[S4]`. The choice interacts with the "no JS/TS toolchain" rule and
 with CI running on a 4 GB box, and it should be made against a real build, not in the abstract.
-(Where it is served was settled on 2026-12-06, see the end of this section.)
+(Where it is served was settled on 2026-12-06:
+[every shop serves its own manual](#settled-2026-12-06-every-shop-serves-its-own-manual-at-manual).)
 
 **Whether the reference quadrant is generated or written.** The 21 interfaces in `src/` already
 carry publishable docblocks (#67 says nineteen; counted 2026-09-01). Saleor generates its whole
@@ -225,7 +226,7 @@ Recorded here rather than by rewriting the sections above; the detail is in
   unchanged: markers in the page, source files the suite runs.
 - **lychee does the link checking, as §4 recommends**, pinned by image digest: offline in
   `make ci` for files and anchors, online once a week for external links.
-- **Anchors are checked on the Markdown for now**, because no site is built yet.
+- **Anchors are checked on the Markdown for now**, because no HTML manual is built yet.
 
 ### Settled 2026-12-06: every shop serves its own manual at `/manual`
 
@@ -233,12 +234,13 @@ Recorded here rather than by rewriting the sections above; the detail is in
   someone running a shop on their own server gets it with no subdomain, DNS record or second web
   server to set up. Simplicity for that reader decided it.
 - **Content negotiation picks the form**: a browser gets the HTML manual, an API client JSON. It is
-  the split `GET /` makes between Swagger UI and the JSON entrypoint
-  ([PR #132](https://github.com/granam/ajajaj/pull/132)): `/` is the API reference, `/manual`
-  describes how the shop behaves.
+  the split [PR #132](https://github.com/granam/ajajaj/pull/132) gives `GET /`, Swagger UI or the
+  JSON entrypoint: once it merges, `/` is the API reference and `/manual` describes how the shop
+  behaves.
 - **A deployment serves the manual of the version it runs**, so what a reader sees matches the code
   answering them.
-- **`/manual` is a root path no API resource may take**, like API Platform's own `/errors`.
+- **`/manual` is a root path kept from API resources**, by convention, as API Platform's own
+  `/errors` and `/validation_errors` are. Nothing enforces it yet.
 
 Not decided yet:
 
@@ -246,8 +248,14 @@ Not decided yet:
   both.
 - The picker of [Issue #67](https://github.com/granam/ajajaj/issues/67): one deployment holds only
   its own major. Whether it links other majors to a public copy, or shows no picker.
-- Migration guides are on `main` only ([Issue #67](https://github.com/granam/ajajaj/issues/67)),
-  so a deployment of a major does not carry them yet.
+- The stub page for a page missing in another major, and the build check listing such pages:
+  one deployment knows only its own major's pages.
+- Where the unversioned migration guides are served:
+  [Issue #67](https://github.com/granam/ajajaj/issues/67) puts them at `/migrations/` on `main`
+  only. A copy under `/manual/` in every image, a public
+  site, or a root `/migrations` route that would be reserved too.
+- How `/manual` meets the negotiation rules: versioned or an `UnversionedRoute`, which media type
+  the JSON is, and whether it is public, as catalogue reads are.
 - Whether the HTML is built with the image (static files) or rendered per request, and so where the
   anchor check moves to.
 

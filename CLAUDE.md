@@ -126,7 +126,7 @@ evidence, and the evidence is cited there.
 | Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
 | Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
 | Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
-| Every deployment serves its **manual at `/manual`** (HTML or JSON by `Accept`); API reference is at `/` | [docs/public-documentation.md](docs/public-documentation.md) |
+| Every deployment serves its **manual at `/manual`**, HTML or JSON by `Accept`; no separate docs site | [docs/public-documentation.md](docs/public-documentation.md) |
 | External links are checked **weekly**, never on a pull request | [documentation.md](docs/implementation/documentation.md) |
 | The anonymous catalogue is **shared-cacheable**; the key is resolver dimensions | [docs/http-caching.md](docs/http-caching.md) |
 | No `ETag` until a shared cache can revalidate one; compress before validating | [docs/etag-and-conditional-requests.md](docs/etag-and-conditional-requests.md) |
@@ -189,7 +189,7 @@ Full text: [postgresql.md](docs/implementation/postgresql.md), and
   for basic admin CRUD where the entity shape genuinely is the contract.
 - There is **no `/api` prefix**, and none for API Platform's own routes either: `/docs`, `/errors`,
   `/validation_errors` and `/.well-known` are at the root, so watch for a resource that wants one of
-  those names.
+  those names, or `/manual`, which the core keeps for its manual.
 - The vendor media type maps to the `json` format key (a new key with no encoder fails the metadata
   build) and is listed first. `docs_formats` is a separate list from `formats`.
 - Docs are generated at `/docs` (`/docs.json`) from DTO constructor types. An `array` member needs a
@@ -546,6 +546,8 @@ Full text: [tests.md](docs/implementation/tests.md)
 - `make ci` runs `check-doc-links` (lychee offline: files and `#anchors`) and `check-doc-badges`
   (`Added in vX.Y` must name a released minor of this major; none exists yet). External links
   are a weekly workflow; a dead source in `docs/` stays cited, as code, with the date.
+- Every deployment is to serve `documentation/` itself at `/manual`, HTML or JSON by `Accept`.
+  How the JSON looks, the version picker and the negotiation details are still open.
 
 Full text: [documentation.md](docs/implementation/documentation.md)
 
