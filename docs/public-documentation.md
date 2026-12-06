@@ -258,9 +258,10 @@ Not decided yet:
 - Where the unversioned migration guides are served:
   [Issue #67](https://github.com/granam/ajajaj/issues/67) puts them at `/migrations/` on `main`
   only. A copy under `/manual/` in every image, a public site, or a root `/migrations` route.
-- How one path is shared. Symfony matches one route per path and method, and an API Platform
-  operation at `/manual` would answer a browser with `api-format-not-supported`, so the manual
-  needs a dispatch of its own: a mechanism like `AlsoServedMediaTypes` from
+- How one path is shared. Symfony matches one route per path and method. An API Platform
+  operation at `/manual` would answer a browser with its JSON, because the browser's `*/*`
+  matches, and a bare `text/html` with `api-format-not-supported`. So the manual needs a dispatch
+  of its own: a mechanism like `AlsoServedMediaTypes` from
   [PR #132](https://github.com/granam/ajajaj/pull/132), a route condition, or one controller.
 - Which side a wildcard gets (`*/*`, as curl sends), and a header ranking HTML and JSON equally.
 - How the manual meets the API version negotiation every other route goes through, probably as an
