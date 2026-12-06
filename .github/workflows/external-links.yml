@@ -20,8 +20,8 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            # Only successes are cached, for six days: a re-run after fixing a link asks only what
-            # failed, while the next weekly run asks everything again.
+            # lychee keeps only successful answers, for six days. A re-run of a failed run asks only
+            # what failed (a site that was down); any other run starts from the newest cache.
             - uses: actions/cache/restore@v4
               with:
                   path: .lycheecache

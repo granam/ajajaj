@@ -40,13 +40,15 @@ failure says to run it.
 - **A block with no marker on the line right above it is refused**, typed or not. A blank line
   between marker and block, which formatters like to add, would otherwise make the sync insert a
   fresh block and leave the old one below it, checked by nothing.
-- **A marker must be spelt exactly**; anything else containing `<!-- snippet` is refused rather
-  than skipped, since a skipped marker is a block nobody checks.
-- **Quote only `tests/Docs/Example/`** (the suite refuses any other path, `..` resolved). A quoted
-  file may hold no fence line of its own.
-- An indented code block or a `<pre>` is not detected; write neither. Those classes are written to be copied, and each has a test
-  beside it. A test's own fixture is not an example: `RecordingPipelineHook` keeps static state on
-  purpose, which would be a bug in any real hook.
+- **A marker must be spelt exactly, alone on its line**; one starting a line, list item or quote
+  in any other spelling is refused rather than skipped, since a skipped marker is a block nobody
+  checks.
+- **Quote only `tests/Docs/Example/`** (`DocumentationSnippetsTest` refuses any other path, `..`
+  resolved; the renderer itself quotes whatever it is given). Those classes are written to be
+  copied, and each has a test beside it. A test's own fixture is not an example:
+  `RecordingPipelineHook` keeps static state on purpose, which would be a bug in any real hook.
+- **What a quote may hold:** no line that would close its block (a line of backticks alone).
+- **An indented code block or a `<pre>` is not detected**; write neither.
 - **A configuration snippet is a file the test loads.** `ExampleServices` loads an example's
   `services.yaml` into a container beside stand-ins for the core services it decorates, and the
   test compiles it, so the YAML a guide shows is YAML that wires.

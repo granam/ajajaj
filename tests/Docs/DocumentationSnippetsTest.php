@@ -136,6 +136,22 @@ class DocumentationSnippetsTest extends TestCase
     }
 
     #[Test]
+    public function a_block_closed_by_an_indented_fence_ends_there(): void
+    {
+        $rendered = $this->snippets()->render("<!-- snippet: Quoted.php#greet -->\n```php\nold\n  ```\nKept prose.");
+
+        self::assertStringEndsWith("```\nKept prose.", $rendered);
+    }
+
+    #[Test]
+    public function a_misspelt_marker_in_a_list_item_is_refused(): void
+    {
+        $this->expectExceptionMessage('The snippet marker on line 1 is misspelt');
+
+        $this->snippets()->render('- <!-- snippet: Quoted.php -->');
+    }
+
+    #[Test]
     public function a_misspelt_marker_is_refused(): void
     {
         $this->expectExceptionMessage('The snippet marker on line 1 is misspelt');
@@ -158,10 +174,9 @@ class DocumentationSnippetsTest extends TestCase
         self::assertNotSame([], $quoted);
         self::assertSame([], \array_values(\array_filter(
             $quoted,
-            static fn(string $path): bool => !\str_starts_with(
-                (string) \realpath($projectRoot . '/' . $path),
-                $projectRoot . '/tests/Docs/Example/',
-            ),
+            // A missing file is reported by the drift test, with a clearer message.
+            static fn(string $path): bool => ($resolved = \realpath($projectRoot . '/' . $path)) !== false
+                && !\str_starts_with($resolved, $projectRoot . '/tests/Docs/Example/'),
         )));
     }
 

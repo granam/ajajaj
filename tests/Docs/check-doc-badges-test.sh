@@ -56,7 +56,7 @@ expect 1 'a tag not merged into this branch' 'Added in v2.2'
 
 mv "$repository/documentation" "$repository/renamed"
 
-unreadable=$("$repository/bin/check-doc-badges.sh" 2>&1)
+unreadable=$(LC_ALL=C "$repository/bin/check-doc-badges.sh" 2>&1)
 
 if [[ $? == 0 || $unreadable != *'documentation: No such file'* ]]; then
     echo 'check-doc-badges: a folder it cannot read: not refused for that reason' >&2

@@ -27,7 +27,9 @@ class DocumentationSnippets
 
     private const string ANY_FENCE_PATTERN = '/^\s*(?:```|~~~)/';
 
-    private const string ANY_MARKER_PATTERN = '/^\s*<!--\s*snippet/';
+    private const string ANY_MARKER_PATTERN = '/^[\s>*+-]*(?:\d+[.)]\s*)?<!--\s*snippet/';
+
+    private const string CLOSING_FENCE_PATTERN = '/^ {0,3}`{3,}\s*$/';
 
     public function __construct(
         private readonly string $projectRoot,
@@ -108,7 +110,7 @@ class DocumentationSnippets
         $lineCount = \count($lines);
 
         for ($index = $opening + 1; $index < $lineCount; ++$index) {
-            if (\rtrim($lines[$index]) === self::FENCE) {
+            if (\preg_match(self::CLOSING_FENCE_PATTERN, $lines[$index]) === 1) {
                 return $index;
             }
         }
@@ -129,19 +131,21 @@ class DocumentationSnippets
 
         $lines = \explode("\n", \rtrim($source, "\n"));
 
-        if (\preg_grep(self::ANY_FENCE_PATTERN, $lines) !== []) {
-            throw new \RuntimeException(\sprintf('"%s" holds a fence line of its own, which would end the quoting block early.', $path));
-        }
-
         if ($region !== '') {
             $lines = $this->regionOf($lines, $region, $path);
         }
 
-        return $this->dedented(\array_values(\array_filter(
+        $quoted = $this->dedented(\array_values(\array_filter(
             $lines,
             static fn(string $line): bool => \preg_match(self::REGION_START_PATTERN, $line) !== 1
                 && \preg_match(self::REGION_END_PATTERN, $line) !== 1,
         )));
+
+        if (\preg_grep(self::CLOSING_FENCE_PATTERN, $quoted) !== []) {
+            throw new \RuntimeException(\sprintf('"%s" holds a fence line of its own, which would end the quoting block early.', $path));
+        }
+
+        return $quoted;
     }
 
     /**
