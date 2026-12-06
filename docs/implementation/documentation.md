@@ -37,6 +37,9 @@ A code block in `documentation/` follows a marker naming the file it quotes:
 refills every block; the suite fails while a page differs from what it would write, and the
 failure says to run it.
 
+- **A block with no marker on the line right above it is refused**, typed or not. A blank line
+  between marker and block, which formatters like to add, would otherwise make the sync insert a
+  fresh block and leave the old one below it, checked by nothing.
 - **Quote only `tests/Docs/Example/`.** Those classes are written to be copied, and each has a test
   beside it. A test's own fixture is not an example: `RecordingPipelineHook` keeps static state on
   purpose, which would be a bug in any real hook.
@@ -55,6 +58,10 @@ by `go install` inside `golang:1-alpine`. That resolves a remote package on ever
 [reproducible-image-builds.md](../reproducible-image-builds.md) rules out, and adds a second
 toolchain for the work of one small class. `DocumentationSnippets` does the same in the container the
 suite already runs in, and is tested like the rest of it.
+
+The lychee image below is a remote pull too, but of the kind that document accepts for the base
+image: pinned by digest, so content-addressed, and cached by the runner after the first pull. An
+outage can stop a run that lacks it, never change what runs; `go install` re-resolves every time.
 
 ## Reference pages are checked both ways
 

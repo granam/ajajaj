@@ -537,7 +537,8 @@ Full text: [tests.md](docs/implementation/tests.md)
   decision record. Never copy one into the other.
 - **A code block in `documentation/` is quoted, never typed:** a `<!-- snippet: path[#region] -->`
   marker names a file under `tests/Docs/Example/`, written to be copied and tested beside it.
-  `make sync-doc-snippets` refills; the suite fails on drift. Never quote a test's own fixture.
+  `make sync-doc-snippets` refills; the suite fails on drift, and on a block with no marker
+  right above it. Never quote a test's own fixture.
 - A reference page lists exactly the declared problem types, query parameters and code
   sequences: a new one needs a row, or `ReferencePagesTest` fails. Do not copy what `/docs`
   publishes.

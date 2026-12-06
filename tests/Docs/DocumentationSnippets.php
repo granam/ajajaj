@@ -25,6 +25,8 @@ class DocumentationSnippets
 
     private const string FENCE = '```';
 
+    private const string ANY_FENCE_PATTERN = '/^\s*(?:```|~~~)/';
+
     public function __construct(
         private readonly string $projectRoot,
     ) {}
@@ -44,7 +46,8 @@ class DocumentationSnippets
     }
 
     /**
-     * @throws \RuntimeException when a marker names a file or region that does not exist, or a block is not closed
+     * @throws \RuntimeException when a marker names a file or region that does not exist, a block is not
+     *                           closed, or a block follows no marker: a typed block would be checked by nothing
      */
     public function render(string $markdown): string
     {
@@ -53,6 +56,13 @@ class DocumentationSnippets
         $lineCount = \count($lines);
 
         for ($index = 0; $index < $lineCount; ++$index) {
+            if (\preg_match(self::ANY_FENCE_PATTERN, $lines[$index]) === 1) {
+                throw new \RuntimeException(\sprintf(
+                    'The code block on line %d quotes no file: put a snippet marker on the line right above it.',
+                    $index + 1,
+                ));
+            }
+
             $rendered[] = $lines[$index];
 
             if (\preg_match(self::MARKER_PATTERN, $lines[$index], $marker) !== 1) {

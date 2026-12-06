@@ -93,6 +93,25 @@ class DocumentationSnippetsTest extends TestCase
     }
 
     #[Test]
+    public function a_block_with_no_marker_is_refused(): void
+    {
+        $this->expectExceptionMessage('The code block on line 3 quotes no file');
+
+        $this->snippets()->render("Intro.\n\n```php\nreturn;\n```\n");
+    }
+
+    /**
+     * A formatter adding that blank line would otherwise leave the old block below a fresh one, unchecked.
+     */
+    #[Test]
+    public function a_block_separated_from_its_marker_is_refused(): void
+    {
+        $this->expectExceptionMessage('The code block on line 3 quotes no file');
+
+        $this->snippets()->render(\implode("\n", [self::MARKER, '', ...$this->greetBlock()]));
+    }
+
+    #[Test]
     public function every_page_quotes_its_files_as_they_are_now(): void
     {
         $projectRoot = \dirname(__DIR__, 2);

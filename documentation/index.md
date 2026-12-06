@@ -5,7 +5,8 @@ is lives in [`docs/`](../docs/), which is the project's decision record; this is
 
 Every code block in these pages is quoted from a file the test suite compiles and runs, so a
 block that drifts from its source fails the build (see
-[how these pages are checked](../docs/implementation/documentation.md)).
+[how these pages are checked](../docs/implementation/documentation.md)). That is why the examples
+live in the `Ajajaj\Tests\Docs\Example` namespace: put them in your own.
 
 ## How to extend it
 
