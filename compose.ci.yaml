@@ -28,8 +28,8 @@
 # than first allocated. Re-measure with `docker stats` before tightening any of them.
 services:
     app:
-        # Measured at 46 MB idle. The cap is generous because PHPUnit and the Symfony
-        # container compile are the peak, not serving requests.
+        # Measured at 46 MB idle. PHPStan has come closest to the cap so far: see
+        # phpstan.dist.neon before lowering this or adding workers.
         mem_limit: 640m
         # No ports and no bind mount of the source: the runner checks the repo out into
         # its own _work directory, and the image is built from it each run.
