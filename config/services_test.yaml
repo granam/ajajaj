@@ -71,6 +71,16 @@ services:
         arguments:
             $declarations: !tagged_iterator ajajaj.api.version_declaration
 
+    # What the reference pages must name, collected from the tags themselves: no production
+    # service holds all three sets, and a registry would include the plugin stand-ins above.
+    ajajaj.test.published_declarations:
+        class: Ajajaj\Tests\Docs\PublishedDeclarations
+        public: true
+        arguments:
+            $problemTypes: !tagged_iterator ajajaj.api.problem_type_declaration
+            $queryParameters: !tagged_iterator ajajaj.api.query_parameter_declaration
+            $codeSequences: !tagged_iterator ajajaj.catalogue.code_sequence_declaration
+
     # A permission declaration from outside Ajajaj\Catalogue, so the vocabulary can be shown
     # to be a union rather than the catalogue's own list. Registered here for the same reason
     # the hooks above are: the tagged iterator is built at compile time, so a declaration the

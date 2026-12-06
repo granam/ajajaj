@@ -29,3 +29,6 @@
 /phpunit.dist.xml.bak
 /.phpunit.cache/
 ###< phpunit/phpunit ###
+
+# lychee, `make check-external-links`
+/.lycheecache

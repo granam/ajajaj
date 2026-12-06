@@ -1,0 +1,32 @@
+name: External links
+
+# Weekly rather than on every pull request: a site going down is not something the pull request
+# broke or can fix. Policy: docs/implementation/documentation.md.
+on:
+    schedule:
+        - cron: '17 5 * * 1'
+    workflow_dispatch:
+
+concurrency:
+    group: external-links
+    cancel-in-progress: true
+
+jobs:
+    links:
+        name: make check-external-links
+        # Self-hosted like CI. lychee is one small container, nothing beside the stack's memory.
+        runs-on: [self-hosted, linux, docker]
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v6
+
+            # Only successes are cached, for six days: a re-run after fixing a link asks only what
+            # failed, while the next weekly run asks everything again.
+            - uses: actions/cache@v4
+              with:
+                  path: .lycheecache
+                  key: lychee-${{ github.run_id }}
+                  restore-keys: lychee-
+
+            - name: Check external links
+              run: make check-external-links

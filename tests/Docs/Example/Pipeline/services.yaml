@@ -1,0 +1,4 @@
+services:
+    app.catalogue.hide_unsellable_from_anonymous_pipeline_hook:
+        class: Ajajaj\Tests\Docs\Example\Pipeline\HideUnsellableFromAnonymousPipelineHook
+        tags: [ 'ajajaj.pipeline.hook' ]

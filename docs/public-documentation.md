@@ -213,6 +213,20 @@ reference from a schema `[S2]` and Vendure from TypeScript source `[S13]`; PHP h
 that was found to be worth adopting. Extraction
 (§3) covers examples, not API listings.
 
+### Settled since, in building the checks
+
+Recorded here rather than by rewriting the sections above; the detail is in
+[implementation/documentation.md](implementation/documentation.md).
+
+- **Snippets are extracted by a PHP class in the test suite, not by embedmd.** The proof above
+  ran `go install` inside `golang:1-alpine`, which resolves a remote package on every build, and
+  [reproducible-image-builds.md](reproducible-image-builds.md) rules that out. The model is
+  unchanged: markers in the page, source files the suite runs.
+- **lychee does the link checking, as §4 recommends**, pinned by image digest: offline in
+  `make ci` for files and anchors, online once a week for external links.
+- **Anchors are checked on the Markdown for now**, because no site is built yet. Where the site is
+  built and hosted is still open.
+
 ## Sources
 
 All consulted 2026-08-31. `[read]` = page fetched and read, or file read on disk; `[search]` =
@@ -231,5 +245,5 @@ search-result summary only, details unverified.
 | `[S9]` | [Psalm `tests/DocumentationTest.php`](https://github.com/vimeo/psalm) [read] | Parses fenced PHP blocks from `docs/running_psalm/issues/*.md`; `testAllIssuesCovered()` asserts the documented set equals the real set; ~25 per-block escape hatches |
 | `[S10]` | [campoy/embedmd](https://github.com/campoy/embedmd) README and `main.go`; local `docker run golang:1-alpine` probe against this repo's `PipelineHook` [read] | `-w` fills, `-d` diffs with exit 2; regex delimiters survive line moves; no JS toolchain |
 | `[S11]` | [lychee](https://lychee.cli.rs/guides/cli/) CLI docs + [`lychee.example.toml`](https://github.com/lycheeverse/lychee); [htmltest](https://github.com/wjdp/htmltest), [muffet](https://github.com/raviqqe/muffet), [linkinator](https://github.com/JustinBeckwith/linkinator), [markdown-link-check](https://github.com/tcort/markdown-link-check), [remark-validate-links](https://github.com/remarkjs/remark-validate-links) READMEs [read] | The capability matrix; `--include-fragments` since v0.19.0 and the GET-only caveat; caching and per-host limits |
-| `[S12]` | [Docusaurus broken-links config](https://docusaurus.io/docs/configuration#broken-links-checker) and [issue #3193](https://github.com/facebook/docusaurus/issues/3193) [read] | `onBrokenLinks` never checks external links |
+| `[S12]` | [Docusaurus broken-links config](https://docusaurus.io/docs/api/docusaurus-config#onBrokenLinks) (moved from `https://docusaurus.io/docs/configuration#broken-links-checker`) and issue #3193, `https://github.com/facebook/docusaurus/issues/3193` (404 when checked on 2026-12-06) [read] | `onBrokenLinks` never checks external links |
 | `[S13]` | [Vendure docs-generator](https://github.com/vendure-ecommerce/vendure/tree/master/scripts/docs) [read] | Reference generated from TypeScript source via JSDoc tags |

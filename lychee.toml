@@ -1,0 +1,22 @@
+# Read by `make check-doc-links` (offline, in `make ci`) and `make check-external-links`
+# (online, weekly). Why the two are split: docs/implementation/documentation.md.
+
+include_fragments = "full"
+
+# A rate limit says the page exists.
+accept = "200..=299, 429"
+
+# Only successes are cached, so a link that failed is asked again on the next run.
+cache_exclude_status = "300.."
+
+max_retries = 3
+retry_wait_time = 5
+timeout = 20
+
+exclude = [
+    # The running application's own address, as the README tells a developer to open it.
+    '^http://localhost(:\d+)?/',
+    # This repository and its board are private, so they answer 404 without a login.
+    '^https://github\.com/granam/ajajaj/',
+    '^https://github\.com/orgs/granam/projects/',
+]

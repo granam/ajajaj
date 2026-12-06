@@ -370,25 +370,17 @@ proposal to argue with, not a settled scope.
 
 ## Status
 
-**Infrastructure plus a bare Symfony skeleton.** The stack is real and verified: both images build,
-the production image serves in worker mode with preloading, and the app reaches PostgreSQL, Valkey
-and OpenSearch. Symfony 8.1 is installed but empty — no routes, no entities, no migrations, no
-tests. A request returns 404 from the router, which is the correct answer for a skeleton.
+**Pre-1.0: no release yet, and nothing promised to stay.** The catalogue API exists: products are read
+with their variants, prices, availability and translations, filtered and paged by keyset, and
+created and changed through `POST` and `PATCH`. So do authentication by API token, permissions,
+idempotent writes and RFC 9457 errors. It
+runs on Symfony 7.4 LTS, in FrankenPHP worker mode.
 
 Worker mode needs no runtime package: **Symfony has supported FrankenPHP worker mode natively
 since 7.4**, and `runtime/frankenphp-symfony` has no Symfony 8 release, so it must not be added.
 
-The Makefile is still thin. `ecs` / `phpstan` / `phpunit` and the migration targets are
-deliberately absent rather than stubbed, and get added with the code they would run.
-
-Next, in order:
-
-1. **Audit the shop and its Shoptet admin** and turn it into the tiered feature list. The
-   storefront is readable from outside; the admin is not, and the unglamorous half of a migration
-   lives there — invoicing, accounting handover, Heureka/Zboží/Google feeds, e-mail templates,
-   exports, package tracking. This is the gating task: it decides scope.
-2. **Design the plugin mechanism**, which the runtime-activation requirement makes the hardest and
-   least reversible decision in the project. It wants a spike before it wants a commitment.
+How to build on it is in [documentation/](documentation/index.md); why it is built this way is in
+[docs/](docs/). What comes next is on the [project board](https://github.com/orgs/granam/projects/1).
 
 For pulling data out of the current shop, the Shoptet REST API has two traps, verified against
 the API: historical purchase prices are not recoverable (only the current one is stored), and

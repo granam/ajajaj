@@ -30,7 +30,10 @@ jobs:
             # lost its layers, or a change to a layer below it.
             WITH_XDEBUG: 0
         steps:
+            # Whole history with tags: `make check-doc-badges` asks which releases are merged.
             - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
 
             # The Makefile derives these from `id -u`/`id -g`, which is the runner
             # user here rather than the developer's 1000. Passing them explicitly means

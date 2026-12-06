@@ -1,0 +1,33 @@
+# Problem types
+
+Every error this API returns is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem
+document. Branch on its `type`, which is the contract and the same in every environment; `detail`
+is prose for a person and may change. What the request did wrong is in `metadata.given`, and what
+would have been accepted is in `metadata.expected`.
+
+The status, title and the shape of `metadata` for each type are published in the running
+application's `/docs`, generated from the same declarations this list is checked against.
+
+| Type | What to do |
+|---|---|
+| `/errors/api-format-not-supported` | Ask in `Accept` for one of the media types in `metadata.expected.allowed`. |
+| `/errors/api-version-not-supported` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`. |
+| `/errors/authentication-required` | Send a valid bearer token in `Authorization`. |
+| `/errors/currency-not-priced` | Ask in a currency the shop prices in. |
+| `/errors/cursor-unreadable` | Start the listing again from its first page; a cursor is opaque. |
+| `/errors/filter-field-unknown` | Nothing on the client side: server code filtered on a field that does not exist. Report it. |
+| `/errors/idempotency-key-reused` | Use a new `Idempotency-Key`: this one belongs to a different request. |
+| `/errors/idempotency-key-unusable` | Send a key of at most 255 printable ASCII characters. |
+| `/errors/idempotency-store-unavailable` | Retry later. A request without `Idempotency-Key` is not affected. |
+| `/errors/permission-denied` | The token is valid but lacks the permission in `metadata.expected.permission`. |
+| `/errors/product-not-found` | Check the product code in the path. |
+| `/errors/query-parameter-has-wrong-shape` | Send the parameter under the spelling the endpoint accepts: `name[]` for a list, `name` for one value. |
+| `/errors/query-parameter-invalid` | Send a value that satisfies `metadata.expected`. |
+| `/errors/query-parameter-repeated` | Send the parameter once. |
+| `/errors/query-parameter-unknown` | Use one of the names in `metadata.expected.allowed`. |
+| `/errors/request-already-in-flight` | Wait, then repeat with the same `Idempotency-Key` to get the stored answer. |
+| `/errors/request-body-unreadable` | Send a valid JSON body. |
+| `/errors/request-field-invalid` | Fix the member `metadata.given.pointer` points at. |
+| `/errors/request-has-several-problems` | Read `errors`: each entry is one of the problems above. |
+| `/errors/request-media-type-not-supported` | Send the body under a `Content-Type` from `metadata.expected.allowed`. |
+| `/errors/sort-field-unknown` | Sort by a field in `metadata.expected.allowed`. |

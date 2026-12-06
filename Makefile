@@ -1,4 +1,4 @@
-.PHONY: run init up down restart logs bash var static ecs phpstan preview-rector fix lint-yaml lint-composer audit-composer validate-schema say-ok test build build-prod run-prod fixtures migrate create-migration check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache warm-prod-cache check-api-docs
+.PHONY: run init up down restart logs bash var static ecs phpstan preview-rector fix lint-yaml lint-composer audit-composer validate-schema say-ok test build build-prod run-prod fixtures migrate create-migration check-missing-migrations check-empty-migrations check-no-final ci init-test clean-cache warm-prod-cache check-api-docs check-doc-links check-doc-badges sync-doc-snippets check-external-links
 
 MAKEFLAGS += --no-print-directory # Suppress "Entering/Leaving directory ..." messages
 
@@ -103,7 +103,7 @@ test:
 # Everything CI runs, from nothing. Deliberately starts by throwing away both compiled
 # containers and rebuilding the image, so a green run means the code is good rather than
 # that some cached artefact still happens to fit it.
-ci: clean-cache build init-test test static check-missing-migrations check-empty-migrations warm-prod-cache check-api-docs
+ci: clean-cache check-doc-links check-doc-badges build init-test test static check-missing-migrations check-empty-migrations warm-prod-cache check-api-docs
 
 # Rebuilds the test environment from scratch: fresh container, fresh schema, fresh
 # fixtures. tests/bootstrap.php also migrates, but doing it here means `make ci` fails on
@@ -127,6 +127,27 @@ warm-prod-cache:
 check-api-docs:
 	rm -fr var/cache/prod build/prod
 	./bin/docker-bash -c 'APP_ENV=prod APP_DEBUG=0 bin/check-api-docs.sh'
+
+# The image is pinned by digest: a tag can be moved, and this runs in every `make ci`.
+LYCHEE = docker run --rm --user $(USER_ID):$(GROUP_ID) -v "$(CURDIR):/input" -w /input \
+	lycheeverse/lychee@sha256:eaff3e0a13603c9a701accfcc84f44158bb77bf36ecfa4622b626056c3463892 \
+	--no-progress README.md CLAUDE.md 'docs/**/*.md' 'documentation/**/*.md'
+
+# Every relative link and #anchor in the Markdown, with no network: what the build decides.
+check-doc-links:
+	$(LYCHEE) --offline
+
+# The outside world, which a pull request cannot fix: run weekly by its own workflow.
+check-external-links:
+	$(LYCHEE) --cache --max-cache-age 6d
+
+check-doc-badges:
+	tests/Docs/check-doc-badges-test.sh
+	bin/check-doc-badges.sh
+
+# Refills every quoted code block in documentation/ from the file it names.
+sync-doc-snippets:
+	./bin/php bin/sync-doc-snippets.php
 
 migrate:
 	./bin/sf ajajaj:migrations:continue

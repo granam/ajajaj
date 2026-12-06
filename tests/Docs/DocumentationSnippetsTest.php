@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ajajaj\Tests\Docs;
+
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+class DocumentationSnippetsTest extends TestCase
+{
+    private const string MARKER = '<!-- snippet: Quoted.php#greet -->';
+
+    private function snippets(): DocumentationSnippets
+    {
+        return new DocumentationSnippets(__DIR__ . '/Fixture');
+    }
+
+    private function page(string ...$block): string
+    {
+        return \implode("\n", ['Intro.', '', self::MARKER, ...$block, '', 'Outro.', '']);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function greetBlock(): array
+    {
+        return ['```php', 'public function greet(): string', '{', "    return 'hello';", '}', '```'];
+    }
+
+    #[Test]
+    public function a_marker_with_no_block_gets_one(): void
+    {
+        self::assertSame($this->page(...$this->greetBlock()), $this->snippets()->render($this->page()));
+    }
+
+    #[Test]
+    public function a_block_that_drifted_from_its_source_is_rewritten(): void
+    {
+        $drifted = $this->page('```php', 'public function greet(): string', '{', "    return 'hi';", '}', '```');
+
+        self::assertSame($this->page(...$this->greetBlock()), $this->snippets()->render($drifted));
+    }
+
+    #[Test]
+    public function a_block_in_sync_is_left_as_it_is(): void
+    {
+        $page = $this->page(...$this->greetBlock());
+
+        self::assertSame($page, $this->snippets()->render($page));
+    }
+
+    #[Test]
+    public function a_whole_file_is_quoted_without_its_region_markers(): void
+    {
+        $rendered = $this->snippets()->render("<!-- snippet: Quoted.php -->\n");
+
+        self::assertStringContainsString("class Quoted\n{\n    public function greet()", $rendered);
+        self::assertStringNotContainsString('region', $rendered);
+    }
+
+    #[Test]
+    public function a_missing_file_is_refused(): void
+    {
+        $this->expectExceptionMessage('A snippet quotes "absent.php", which does not exist.');
+
+        $this->snippets()->render('<!-- snippet: absent.php -->');
+    }
+
+    #[Test]
+    public function a_missing_region_is_refused(): void
+    {
+        $this->expectExceptionMessage('A snippet quotes the region "absent" of "Quoted.php", which has none.');
+
+        $this->snippets()->render('<!-- snippet: Quoted.php#absent -->');
+    }
+
+    #[Test]
+    public function an_unclosed_region_is_refused(): void
+    {
+        $this->expectExceptionMessage('The region "unclosed" of "Quoted.php" is never closed.');
+
+        $this->snippets()->render('<!-- snippet: Quoted.php#unclosed -->');
+    }
+
+    #[Test]
+    public function an_unclosed_block_is_refused(): void
+    {
+        $this->expectExceptionMessage('The code block opened on line 2 is never closed.');
+
+        $this->snippets()->render(self::MARKER . "\n```php\nreturn;\n");
+    }
+
+    #[Test]
+    public function every_page_quotes_its_files_as_they_are_now(): void
+    {
+        $projectRoot = \dirname(__DIR__, 2);
+        $snippets = new DocumentationSnippets($projectRoot);
+        $drifted = [];
+
+        foreach ($snippets->pages() as $page) {
+            $current = (string) \file_get_contents($projectRoot . '/' . $page);
+
+            if ($snippets->render($current) !== $current) {
+                $drifted[] = $page;
+            }
+        }
+
+        self::assertNotSame([], $snippets->pages());
+        self::assertSame([], $drifted, 'Run `make sync-doc-snippets`, then read what changed: the prose around a block may be wrong now too.');
+    }
+}

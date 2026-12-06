@@ -126,6 +126,7 @@ evidence, and the evidence is cited there.
 | Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
 | Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
 | Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
+| External links are checked **weekly**, never on a pull request | [documentation.md](docs/implementation/documentation.md) |
 | The anonymous catalogue is **shared-cacheable**; the key is resolver dimensions | [docs/http-caching.md](docs/http-caching.md) |
 | No `ETag` until a shared cache can revalidate one; compress before validating | [docs/etag-and-conditional-requests.md](docs/etag-and-conditional-requests.md) |
 
@@ -529,6 +530,22 @@ make migrate     # apply pending migrations
 - Fixture data is shaped like the real shop, and one product is half-translated on purpose.
 
 Full text: [tests.md](docs/implementation/tests.md)
+
+## Published documentation: quoted, checked, and kept apart from `docs/`
+
+- `documentation/` is what a shop or plugin author reads (how-to and reference); `docs/` is the
+  decision record. Never copy one into the other.
+- **A code block in `documentation/` is quoted, never typed:** a `<!-- snippet: path[#region] -->`
+  marker names a file under `tests/Docs/Example/`, written to be copied and tested beside it.
+  `make sync-doc-snippets` refills; the suite fails on drift. Never quote a test's own fixture.
+- A reference page lists exactly the declared problem types, query parameters and code
+  sequences: a new one needs a row, or `ReferencePagesTest` fails. Do not copy what `/docs`
+  publishes.
+- `make ci` runs `check-doc-links` (lychee offline: files and `#anchors`) and `check-doc-badges`
+  (`Added in vX.Y` must name a released minor of this major; none exists yet). External links
+  are a weekly workflow; a dead source in `docs/` stays cited, as code, with the date.
+
+Full text: [documentation.md](docs/implementation/documentation.md)
 
 ## Worker mode is not optional context
 

@@ -1,0 +1,9 @@
+services:
+    app.stock.discontinued_skus_availability_resolver:
+        class: Ajajaj\Tests\Docs\Example\Stock\DiscontinuedSkusAvailabilityResolver
+        decorates: ajajaj.stock.availability_resolver
+        arguments:
+            $inner: '@.inner'
+            $discontinuedSkus: [ 'TEA-OOLONG-50', 'TEA-OOLONG-100' ]
+        tags:
+            - { name: ajajaj.ordering.decorator, decorator: discontinued_skus }

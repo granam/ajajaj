@@ -1,0 +1,8 @@
+services:
+    app.pricing.whole_unit_price_resolver:
+        class: Ajajaj\Tests\Docs\Example\Pricing\WholeUnitPriceResolver
+        decorates: ajajaj.pricing.price_resolver
+        arguments:
+            $inner: '@.inner'
+        tags:
+            - { name: ajajaj.ordering.decorator, decorator: whole_unit_prices }
