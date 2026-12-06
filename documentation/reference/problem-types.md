@@ -8,9 +8,11 @@ would have been accepted is in `metadata.expected`.
 The status, title and the shape of `metadata` for each type are published in the running
 application's `/docs`, generated from the same declarations this list is checked against.
 
+## Declared types
+
 | Type | What to do |
 |---|---|
-| `/errors/api-format-not-supported` | Ask in `Accept` for one of the media types in `metadata.expected.allowed`. |
+| `/errors/api-format-not-supported` | Ask in `Accept` for a media type this API serves, listed in `metadata.expected.allowed` when it is known. |
 | `/errors/api-version-not-supported` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`. |
 | `/errors/authentication-required` | Send a valid bearer token in `Authorization`. |
 | `/errors/currency-not-priced` | Ask in a currency the shop prices in. |
@@ -31,3 +33,11 @@ application's `/docs`, generated from the same declarations this list is checked
 | `/errors/request-has-several-problems` | Read `errors`: each entry is one of the problems above. |
 | `/errors/request-media-type-not-supported` | Send the body under a `Content-Type` from `metadata.expected.allowed`. |
 | `/errors/sort-field-unknown` | Sort by a field in `metadata.expected.allowed`. |
+
+## Types made from a status
+
+A failure that no module declares a type for gets one made from its HTTP status, such as
+`/errors/not-found` for a path no route serves, `/errors/method-not-allowed` for a method an
+endpoint does not take (`PUT` and `DELETE` on a product, for one) and
+`/errors/internal-server-error`. These follow the status text, so branch on `status` for them
+rather than on the type.

@@ -40,7 +40,9 @@ failure says to run it.
 - **A block with no marker on the line right above it is refused**, typed or not. A blank line
   between marker and block, which formatters like to add, would otherwise make the sync insert a
   fresh block and leave the old one below it, checked by nothing.
-- **Quote only `tests/Docs/Example/`.** Those classes are written to be copied, and each has a test
+- **A marker must be spelt exactly**; anything else containing `<!-- snippet` is refused rather
+  than skipped, since a skipped marker is a block nobody checks.
+- **Quote only `tests/Docs/Example/`** (the suite refuses any other path). Those classes are written to be copied, and each has a test
   beside it. A test's own fixture is not an example: `RecordingPipelineHook` keeps static state on
   purpose, which would be a bug in any real hook.
 - **A configuration snippet is a file the test loads.** `ExampleServices` loads an example's

@@ -112,6 +112,33 @@ class DocumentationSnippetsTest extends TestCase
     }
 
     #[Test]
+    public function a_misspelt_marker_is_refused(): void
+    {
+        $this->expectExceptionMessage('The snippet marker on line 1 is misspelt');
+
+        $this->snippets()->render('<!-- snippet: Quoted.php --> ');
+    }
+
+    #[Test]
+    public function every_page_quotes_only_examples(): void
+    {
+        $projectRoot = \dirname(__DIR__, 2);
+        $snippets = new DocumentationSnippets($projectRoot);
+        $quoted = [];
+
+        foreach ($snippets->pages() as $page) {
+            \preg_match_all('/^<!-- snippet: ([^#\s]+)/m', (string) \file_get_contents($projectRoot . '/' . $page), $paths);
+            \array_push($quoted, ...$paths[1]);
+        }
+
+        self::assertNotSame([], $quoted);
+        self::assertSame([], \array_values(\array_filter(
+            $quoted,
+            static fn(string $path): bool => !\str_starts_with($path, 'tests/Docs/Example/'),
+        )));
+    }
+
+    #[Test]
     public function every_page_quotes_its_files_as_they_are_now(): void
     {
         $projectRoot = \dirname(__DIR__, 2);

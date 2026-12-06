@@ -22,11 +22,19 @@ jobs:
 
             # Only successes are cached, for six days: a re-run after fixing a link asks only what
             # failed, while the next weekly run asks everything again.
-            - uses: actions/cache@v4
+            - uses: actions/cache/restore@v4
               with:
                   path: .lycheecache
-                  key: lychee-${{ github.run_id }}
+                  key: lychee-${{ github.run_id }}-${{ github.run_attempt }}
                   restore-keys: lychee-
 
             - name: Check external links
               run: make check-external-links
+
+            # Saved after a failed run too, since that is the run a re-run follows. A key is written
+            # once, hence the attempt in it.
+            - uses: actions/cache/save@v4
+              if: always()
+              with:
+                  path: .lycheecache
+                  key: lychee-${{ github.run_id }}-${{ github.run_attempt }}

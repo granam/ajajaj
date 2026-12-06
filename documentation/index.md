@@ -10,8 +10,8 @@ live in the `Ajajaj\Tests\Docs\Example` namespace: put them in your own.
 
 ## How to extend it
 
-- [Write a pipeline hook](how-to/write-a-pipeline-hook.md): change what the catalogue returns,
-  for whom, without touching core.
+- [Write a pipeline hook](how-to/write-a-pipeline-hook.md): change what the product listing
+  returns, for whom, without touching core.
 - [Decorate the price resolver](how-to/decorate-the-price-resolver.md): change every price the
   shop shows, in one place.
 - [Answer availability from somewhere else](how-to/answer-availability-from-elsewhere.md): decide
@@ -19,8 +19,8 @@ live in the `Ajajaj\Tests\Docs\Example` namespace: put them in your own.
 
 ## Reference
 
-- [Problem types](reference/problem-types.md): every error `type` a client can receive, and what
-  to do about it.
+- [Problem types](reference/problem-types.md): the error `type`s a client can receive, and what
+  to do about each.
 - [Query parameters](reference/query-parameters.md): every query parameter each endpoint accepts.
 - [Code sequences](reference/code-sequences.md): where generated codes come from.
 

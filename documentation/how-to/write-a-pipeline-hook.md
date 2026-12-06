@@ -1,8 +1,11 @@
 # Write a pipeline hook
 
-A read of the catalogue runs through four stages, and a hook is a class that acts at one of them.
-This guide writes one that hides products nobody can buy from visitors who are not signed in,
-while staff still see the whole catalogue.
+The product listing, `GET /products`, runs through four stages, and a hook is a class that acts at
+one of them. This guide writes one that hides products nobody can buy from visitors who are not
+signed in, while anyone signed in still sees the whole listing.
+
+A lookup by code, `GET /products/{code}`, does not run the pipeline yet, so no hook can hide a
+product from it.
 
 ## Pick the stage
 
@@ -16,7 +19,8 @@ while staff still see the whole catalogue.
 Hiding products narrows the set, so it belongs in `Build`. It must never happen in `Render`: the
 cursor and the total are computed before that stage, so a hook that drops a resource there makes
 a client following the cursor silently skip it. Development and test environments refuse a
-`Render` hook that adds or removes a resource.
+`Render` hook that changes how many resources a page has; one that swaps a resource for another
+is not caught, and is just as wrong.
 
 ## Write the class
 
@@ -95,9 +99,12 @@ What each part promises:
   registered is ignored, so you may order yourself against a plugin that is not installed. There
   is no numeric priority.
 - **`isDeterministic()`** says the same context always gives the same result. Answer `false` if the
-  hook reads the clock, a session or a remote service: one such hook makes the whole response
-  uncacheable. Reading the viewer is fine, because the cache key already includes who is asking.
-- **`handle()`** changes the context in place and returns nothing. The context is the only state a
+  hook reads the clock, a session or a remote service. Core caches no listing yet; this is the flag
+  a cache will read, and one `false` will make the whole response uncacheable. Reading the viewer
+  is fine: the cache key core already computes includes who is asking.
+- **`handle()`** changes the context in place and returns nothing. To let only some signed-in
+  viewers through, ask for a permission with `$context->viewer->may(…)` instead of
+  `isAuthenticated()`. The context is the only state a
   request has: the kernel stays resident between requests, so a property on the hook itself would
   carry one customer's request into the next. Keep the class `readonly`.
 

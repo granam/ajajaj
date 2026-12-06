@@ -27,6 +27,8 @@ class DocumentationSnippets
 
     private const string ANY_FENCE_PATTERN = '/^\s*(?:```|~~~)/';
 
+    private const string ANY_MARKER_PATTERN = '/<!--\s*snippet/';
+
     public function __construct(
         private readonly string $projectRoot,
     ) {}
@@ -46,8 +48,9 @@ class DocumentationSnippets
     }
 
     /**
-     * @throws \RuntimeException when a marker names a file or region that does not exist, a block is not
-     *                           closed, or a block follows no marker: a typed block would be checked by nothing
+     * @throws \RuntimeException when a marker is misspelt or names a file or region that does not exist, a
+     *                           block is not closed, or a block follows no marker: a typed block would be
+     *                           checked by nothing
      */
     public function render(string $markdown): string
     {
@@ -66,6 +69,13 @@ class DocumentationSnippets
             $rendered[] = $lines[$index];
 
             if (\preg_match(self::MARKER_PATTERN, $lines[$index], $marker) !== 1) {
+                if (\preg_match(self::ANY_MARKER_PATTERN, $lines[$index]) === 1) {
+                    throw new \RuntimeException(\sprintf(
+                        'The snippet marker on line %d is misspelt; it must read exactly `<!-- snippet: path[#region] -->`.',
+                        $index + 1,
+                    ));
+                }
+
                 continue;
             }
 
