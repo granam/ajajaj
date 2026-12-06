@@ -40,6 +40,9 @@ Split by what selling a single article actually requires:
 **Taxonomy and search are a scaling response, not a foundation.** With twenty products a flat list
 works. The audit made faceting look urgent because the shop has hundreds of SKUs across three
 axes — that is a *migration* requirement, and migration is not what this order optimises for.
+(Since 2026-12-06 categories are P2: still no foundation, but placed with the real shop rather than
+with the migration. Facets stay P3. See "Reordered 2026-12-06: categories earlier, performance in
+its own tier" below.)
 
 ## Priority tiers
 
@@ -63,7 +66,8 @@ Items 1–4 are built. What landed with the read API, beyond the endpoints thems
 - **The data-source seam** (`src/Catalogue/Source/`) — `ProductSource` takes criteria and returns
   identifiers, no Doctrine type in the contract. Swapping it to OpenSearch is one line of
   `services.yaml`, per [data-sources.md](data-sources.md); choosing OpenSearch for facets as well
-  also changes the published parameters and the failure mode (same document).
+  changes the failure mode, and the published parameters once an OpenSearch-only feature exists
+  (same document).
 - **Keyset pagination with a tiebreaker**, proven by a test that inserts a product mid-pagination and
   asserts the following page neither repeats nor skips.
 
@@ -160,7 +164,8 @@ The shop works without these, but visibly poorly.
 
 ### P2 — needed to be a real shop
 
-Where "a catalogue with a phone number" becomes commerce.
+Where "a catalogue with a phone number" becomes commerce, and a catalogue a customer browses by
+category.
 
 | # | Thing |
 |---|---|
@@ -170,6 +175,7 @@ Where "a catalogue with a phone number" becomes commerce.
 | 14 | **Payment** — gateway integration |
 | 15 | **Shipping** — carriers, rates, free-shipping threshold |
 | 16 | **Transactional e-mail** — order confirmation is not optional once orders exist |
+| 17 | **Categories** — the three-axis taxonomy, browsable; its terms become facets in item 18. Moved from P3 on 2026-12-06; source `shoptet-audit.md` |
 
 ### P3 — needed to replace Shoptet
 
@@ -178,8 +184,7 @@ cutover** — it is postponed, not dropped.
 
 | # | Thing | Source |
 |---|---|---|
-| 17 | Three-axis taxonomy where a concept is both category and facet | `shoptet-audit.md` |
-| 18 | Faceted search with live counts (PostgreSQL by default, OpenSearch optional) | `shoptet-audit.md` — primary navigation on the live shop |
+| 18 | Faceted search with live counts, on PostgreSQL ([Issue #134](https://github.com/granam/ajajaj/issues/134)) | `shoptet-audit.md` — primary navigation on the live shop |
 | 19 | Multi-currency pricing (three currencies) | `shoptet-audit.md` |
 | 20 | B2B customer groups with group price lists | `shop-addons.md` — Velkoobchod confirmed |
 | 21 | Promotions with validity windows exposed via API | `shop-addons.md` |
@@ -188,7 +193,20 @@ cutover** — it is postponed, not dropped.
 | 24 | Event stream, webhooks, feeds (e-mail marketing, recommendations) | `shop-addons.md` |
 | 25 | Invoicing, accounting handover, comparison-shopping feeds | **Admin audit not done — this list will grow** |
 
-### P4 — later
+### P4 — performance, no new features
+
+What makes the shop faster or able to carry more, while a client gets the same features and the same
+results for the same criteria. What may differ is how it fails: a deployment that chose OpenSearch
+answers 503 while OpenSearch is down ([data-sources.md](data-sources.md)). **Nothing here may add a
+feature**: a feature that needs OpenSearch, or anything else listed here, sits in its own tier and
+takes the infrastructure it needs with it, never a P4 item. None is planned yet; see "supported only
+with OpenSearch" in [data-sources.md](data-sources.md).
+
+| # | Thing | Why it waits |
+|---|---|---|
+| 26 | OpenSearch as a second facet engine ([Issue #136](https://github.com/granam/ajajaj/issues/136)) | PostgreSQL is to serve the same facets with the same counts (item 18); only a bigger catalogue or heavier traffic needs a second engine |
+
+### P5 — later
 
 PL/DE market content and carriers (the *model* is a design constraint now; the *content* is not) ·
 loyalty · advanced merchandising · A/B testing · admin UI beyond the API.
@@ -247,6 +265,19 @@ failed** — the widely-quoted "30–50% use search" figure is vendor-sourced
 **symptom queries** ("dry skin", "redness" — our own facet vocabulary, 37% of sites fail them) and
 **non-product queries** (shipping, returns — 66% fail, the worst measured and the cheapest to fix).
 
+## Reordered 2026-12-06: categories earlier, performance in its own tier
+
+- **Categories moved P3 → P2** (item 17), by the project owner's decision. They are still no
+  foundation (see "The foundation stone is Product, not Catalogue"), but they come with the real
+  shop rather than with the migration. Facets stay in P3 (item 18) and build on the same terms.
+- **A new P4 holds performance work that adds no feature**, and the old "later" tier became P5.
+  OpenSearch as a facet engine went there first: the same day PostgreSQL was chosen to serve facets
+  with exact counts ([data-sources.md](data-sources.md)), so a second engine only makes a bigger
+  shop faster.
+- **Text search has no tier yet.** If ranked text search ends up "supported only with OpenSearch",
+  the OpenSearch service comes with it to that tier, by the P4 rule; item 26, the facet engine,
+  stays in P4.
+
 ## A challenge to "internal plugins only"
 
 `core-survey.md` concluded that first-party-only plugins with full access is safe, because the
@@ -304,8 +335,8 @@ published `Availability` cases in [stock.md](implementation/stock.md).)
 loud.** Both the search and the pagination passes reached that conclusion independently: an
 unindexed SQL fallback computing live facet counts is exactly the query that takes the database
 down, and it would do so at the moment search is already broken. Faceted browsing fails with 503 and
-`Retry-After` instead. (Since 2026-12-06 PostgreSQL is the default facet engine and OpenSearch an
-optional one; see [data-sources.md](data-sources.md).)
+`Retry-After` instead. (Since 2026-12-06 PostgreSQL is to be the default facet engine and
+OpenSearch an optional one; see [data-sources.md](data-sources.md).)
 
 ## Open questions that could reorder this
 2. **The admin audit has not run.** P3 item 25 is a placeholder for unknown scope. It will grow.

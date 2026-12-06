@@ -6,8 +6,8 @@ query is Doctrine, OpenSearch, an external PIM, or a cache.
 This matters more for us than for most cores. `priorities.md` puts a flat product list in P0 backed
 by PostgreSQL, while `core-code-study.md` puts faceted browsing on OpenSearch in P3. **Those are the
 same endpoint with a different data source**, roughly two phases apart. If the seam is not designed
-now, P3 is a rewrite of everything written against P0. (Since 2026-12-06 facets run on PostgreSQL
-by default and OpenSearch is optional, see below; the seam is needed all the same.)
+now, P3 is a rewrite of everything written against P0. (Since 2026-12-06 facets are to run on
+PostgreSQL by default, with OpenSearch optional, see below; the seam is needed all the same.)
 
 ## Read: BitBagCommerce/SyliusElasticsearchPlugin
 
@@ -232,10 +232,13 @@ takes the database down.
 
 ## Settled 2026-12-06: PostgreSQL counts facets, OpenSearch is optional
 
-**Every deployment can run faceted browsing on PostgreSQL alone.** The default `FacetedSource` is a
-Doctrine implementation running on PostgreSQL, and OpenSearch is a second one, which a shop
-configures when its catalogue or traffic needs it. A small shop should not have to run a search
-cluster to show a checkbox with a count next to it.
+**Every deployment is to be able to run faceted browsing on PostgreSQL alone.** The default
+`FacetedSource` will be a Doctrine implementation running on PostgreSQL, and OpenSearch a second
+one, which a shop configures when its catalogue or traffic needs it. A small shop should not have to
+run a search cluster to show a checkbox with a count next to it. So the OpenSearch facet engine is
+planned as performance work, in P4 of [priorities.md](priorities.md), not as part of the facets
+feature. A feature supported only with OpenSearch (below) takes the OpenSearch service into its own
+tier.
 
 - **One contract, two implementations.** Both must pass one conformance suite: the same criteria,
   the same expected identifiers, the same disjunctive counts, approximate on neither engine. Where
