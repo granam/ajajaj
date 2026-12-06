@@ -21,7 +21,7 @@ it is what tells us what can proceed in parallel and what is blocking everything
 | # | Module | Owns |
 |---|---|---|
 | 1 | **Catalogue** | Products, variants, the three-axis taxonomy, parameters, media, brands |
-| 2 | **Search** | Indexing, facets with live counts, sorting, full-text (OpenSearch) |
+| 2 | **Search** | Indexing or projection, facets with live counts, sorting, full-text (PostgreSQL by default, OpenSearch optional; ranked full-text possibly OpenSearch-only) |
 | 3 | **Pricing** | Scoped prices, currencies, tax, customer-group price lists |
 | 4 | **Identity** | Customers, addresses, customer groups, authentication, B2B approval |
 
@@ -146,7 +146,7 @@ activation requirement is unresolved (see `core-survey.md`). Building three modu
 discovering the extension model cannot support them is the expensive failure mode here.
 
 **Phase 1 — Catalogue + Search.** The three-axis taxonomy where a concept can be both category and
-facet; parameters; variants; media; OpenSearch indexing with live facet counts.
+facet; parameters; variants; media; live facet counts (PostgreSQL, with OpenSearch indexing optional).
 *Demonstrable:* faceted browsing over real data imported from the shop, matching its live
 storefront.
 

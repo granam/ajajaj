@@ -53,8 +53,8 @@ identifiers and mentions no Doctrine type precisely so an implementation can be 
 Redis or a hosted search service ([docs/data-sources.md](../data-sources.md)). A design that
 reaches the resolved value through a DQL join satisfies today's implementation and quietly
 undoes that seam; the materialised shape has to suit any of them. Facet counts point the same
-way — disjunctive counts over price bands are what a search engine is good at and SQL is poor
-at.
+way: they run on PostgreSQL by default and on OpenSearch where a deployment configures it
+([docs/data-sources.md](../data-sources.md)), so both have to count the same materialised values.
 
 Fields that are genuinely stored facts — `code`, `createdAt` — are filterable directly. The
 rule is about fields a resolver owns.

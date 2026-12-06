@@ -6,7 +6,8 @@ query is Doctrine, OpenSearch, an external PIM, or a cache.
 This matters more for us than for most cores. `priorities.md` puts a flat product list in P0 backed
 by PostgreSQL, while `core-code-study.md` puts faceted browsing on OpenSearch in P3. **Those are the
 same endpoint with a different data source**, roughly two phases apart. If the seam is not designed
-now, P3 is a rewrite of everything written against P0.
+now, P3 is a rewrite of everything written against P0. (Since 2026-12-06 facets run on PostgreSQL
+by default and OpenSearch is optional, see below; the seam is needed all the same.)
 
 ## Read: BitBagCommerce/SyliusElasticsearchPlugin
 
@@ -171,8 +172,8 @@ Mapping onto the four stages, this is what the seam changes:
 | **Render** | No | Shapes the payload. Cannot tell where the data came from |
 
 **Three of four stages never learn which source answered.** A listener written in P0 against
-PostgreSQL keeps working in P3 against OpenSearch, provided it only touched `Criteria` and the
-result — which the "no Doctrine outside Build" rule already requires.
+PostgreSQL keeps working against OpenSearch wherever a deployment configures it, provided it only
+touched `Criteria` and the result — which the "no Doctrine outside Build" rule already requires.
 
 The translation from `Criteria` to DQL or to OpenSearch DSL lives **inside** each source, and is the
 only code that knows both.
@@ -225,9 +226,61 @@ and `Elastica\Query\AbstractQuery` — engine types in the interface, the same l
 `QueryBuilder`, one layer down. Ours should return storage-agnostic descriptions that each source
 translates, or the facet registry is welded to OpenSearch exactly as theirs is to Elastica.
 
-That also lines up with the decision already taken: **faceted browsing fails with 503 rather than
-falling back**, because a SQL fallback computing live facet counts is the query that takes the
-database down.
+That also lines up with the decision already taken: **faceted browsing on OpenSearch fails with 503
+rather than falling back**, because a SQL fallback computing live facet counts is the query that
+takes the database down.
+
+## Settled 2026-12-06: PostgreSQL counts facets, OpenSearch is optional
+
+**Every deployment can run faceted browsing on PostgreSQL alone.** The default `FacetedSource` is a
+Doctrine implementation running on PostgreSQL, and OpenSearch is a second one, which a shop
+configures when its catalogue or traffic needs it. A small shop should not have to run a search
+cluster to show a checkbox with a count next to it.
+
+- **One contract, two implementations.** Both must pass one conformance suite: the same criteria,
+  the same expected identifiers, the same disjunctive counts, approximate on neither engine. Where
+  the engines are known to differ, name collation and OpenSearch's approximate `terms` counts above
+  the shard size, the suite settles it, not each implementation's judgement.
+- **The default stays inside the port promise.** Its counts are portable SQL through Doctrine, like
+  `DoctrineProductSource`, so a port of [database-engine.md](database-engine.md) inherits it. Should
+  a count need engine-specific SQL, the same change adds `FacetedSource` to that document's list of
+  what a port supplies, and corrects its audit of raw-SQL sites and the matching rule in
+  `CLAUDE.md`.
+- **Counting on PostgreSQL has to be made safe, not assumed safe.** The earlier passes objected to
+  the query itself as well as to its timing. So the default counts from indexed real columns or the
+  projection, one grouped query per facet, never from attribute rows joined once per selected filter
+  (the EAV shape `core-code-study.md` rejects). The anonymous catalogue is to become
+  shared-cacheable ([http-caching.md](http-caching.md)), but every filter combination is its own
+  cache entry there, so caching spares repeat views, not the count queries in general.
+- **The engine is chosen in configuration, never at runtime.** A deployment configured with
+  OpenSearch whose OpenSearch is down still answers 503 with `Retry-After`
+  ([priorities.md](priorities.md)), and never falls back to PostgreSQL: the heavy count query would
+  land on a database never prepared for it, exactly when search is already broken.
+- **A feature PostgreSQL cannot serve is "supported only with OpenSearch", and says so.** Where SQL
+  cannot do it at all, or only too slowly to be usable, the feature is published as OpenSearch-only
+  rather than built badly on SQL or held back from everyone. Such a feature:
+  - is a capability interface of its own, which only the OpenSearch source implements (the third
+    option above, applied per feature);
+  - exists exactly where the deployment's configured engine provides it, with no switch of its own:
+    there it declares its query parameters, and elsewhere they are neither published nor accepted
+    (an unknown parameter is refused already, with the accepted list in `expected.allowed`);
+  - makes anything that requires it, such as a hook asking for the capability, fail the container
+    build on a deployment whose engine lacks it, as the registry passes fail, never a request;
+  - is listed below with its reason, either "impossible in SQL" or "too slow" with the measurement
+    that showed it. Everything not listed must pass the conformance suite on both engines.
+
+Declaring parameters per engine needs **machinery the registry does not have yet**:
+`QueryParameterRegistryPass` collects every tagged `DeclaresQueryParameters` on every deployment.
+The first OpenSearch-only feature adds it: its declaration has to stay out of what
+`config/services.yaml` loads and tags on every deployment (the `src/` resource scan and the
+`_instanceof` tag), and be registered by the configuration that selects the engine.
+
+**Supported only with OpenSearch, so far:** nothing. Relevance-ranked full-text search is the first
+candidate (see *Not decided*).
+
+This replaces the choice of engine that `priorities.md` stated in a heading reading "Facet counts
+are OpenSearch-only", and `core-code-study.md`'s "facets belong in the index". The no-fallback half
+of the first stands.
 
 ## Consequences worth accepting deliberately
 
@@ -255,7 +308,8 @@ every source — the same criteria, the same expected IDs — rather than discov
 
 - **Does `Criteria` express relevance/ranking at all?** It is native to OpenSearch and nearly absent
   from SQL. Including it makes the SQL source a second-class implementation; excluding it means
-  full-text search bypasses the seam.
+  full-text search bypasses the seam. A third answer now exists: a separate capability, supported
+  only with OpenSearch, which leaves the SQL source whole for everything else.
 - **Where hydration lives.** IDs come back; something turns them into API payloads. Probably a
   Fetch-stage service independent of the source, but it interacts with the translation and price
   resolution questions from `core-code-study.md`.

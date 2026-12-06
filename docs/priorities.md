@@ -61,8 +61,9 @@ Items 1–4 are built. What landed with the read API, beyond the endpoints thems
   resolved by topological sort and a cycle refused by name at first use. Activation is a runtime
   seam (`HookActivation`) with an all-active implementation until plugins exist.
 - **The data-source seam** (`src/Catalogue/Source/`) — `ProductSource` takes criteria and returns
-  identifiers, no Doctrine type in the contract. Swapping to OpenSearch is one line of
-  `services.yaml`, per [data-sources.md](data-sources.md).
+  identifiers, no Doctrine type in the contract. Swapping it to OpenSearch is one line of
+  `services.yaml`, per [data-sources.md](data-sources.md); choosing OpenSearch for facets as well
+  also changes the published parameters and the failure mode (same document).
 - **Keyset pagination with a tiebreaker**, proven by a test that inserts a product mid-pagination and
   asserts the following page neither repeats nor skips.
 
@@ -178,7 +179,7 @@ cutover** — it is postponed, not dropped.
 | # | Thing | Source |
 |---|---|---|
 | 17 | Three-axis taxonomy where a concept is both category and facet | `shoptet-audit.md` |
-| 18 | Faceted search with live counts (OpenSearch) | `shoptet-audit.md` — primary navigation on the live shop |
+| 18 | Faceted search with live counts (PostgreSQL by default, OpenSearch optional) | `shoptet-audit.md` — primary navigation on the live shop |
 | 19 | Multi-currency pricing (three currencies) | `shoptet-audit.md` |
 | 20 | B2B customer groups with group price lists | `shop-addons.md` — Velkoobchod confirmed |
 | 21 | Promotions with validity windows exposed via API | `shop-addons.md` |
@@ -295,13 +296,16 @@ Two things turn out to be cheaper to decide now than to change later, both from
 
 **What "in stock" means.** Whether it is `stock > 0` or something closeout-aware has to be settled
 before the first OpenSearch index is built, because changing it means a full reindex. It looks like
-a P1 detail and is actually a P0 commitment.
+a P1 detail and is actually a P0 commitment. (Since 2026-12-06 OpenSearch is optional, so the
+reindex cost falls on a deployment that chooses it; the meaning is pinned in P0 regardless, by the
+published `Availability` cases in [stock.md](implementation/stock.md).)
 
-**Facet counts are OpenSearch-only, and failure is loud.** Live facet counts must never fall back to
-PostgreSQL. Both the search and the pagination passes reached that conclusion independently: an
+**A deployment that chose OpenSearch never falls back to PostgreSQL for facet counts, and failure is
+loud.** Both the search and the pagination passes reached that conclusion independently: an
 unindexed SQL fallback computing live facet counts is exactly the query that takes the database
 down, and it would do so at the moment search is already broken. Faceted browsing fails with 503 and
-`Retry-After` instead.
+`Retry-After` instead. (Since 2026-12-06 PostgreSQL is the default facet engine and OpenSearch an
+optional one; see [data-sources.md](data-sources.md).)
 
 ## Open questions that could reorder this
 2. **The admin audit has not run.** P3 item 25 is a placeholder for unknown scope. It will grow.

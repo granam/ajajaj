@@ -181,7 +181,9 @@ data (Saleor's version is proven, and PostgreSQL makes it queryable in a way MyS
 plus a registry emitting **real columns** for anything that will be filtered or sorted on.
 
 **Avoid Sylius-style EAV for filterable data.** Filtering on N attributes means N self-joins. We are
-on OpenSearch: facets belong in the index, and Postgres stays normalised.
+on OpenSearch: facets belong in the index, and Postgres stays normalised. (Since 2026-12-06
+OpenSearch is optional and PostgreSQL counts facets by default, from real columns or the
+projection, so the verdict against EAV stands; see [data-sources.md](data-sources.md).)
 
 ## Translations: separate table, and translate the slug
 
@@ -540,7 +542,8 @@ shared-criteria contract, but make the fallback policy **explicit per endpoint**
 browsing, **fail loudly** — 503 with `Retry-After` — rather than fall back. An unindexed SQL fallback
 computing live facet counts is precisely the query that will take the database down, and it would do
 so at the moment search is already broken. Silent fallback is acceptable only for low-cardinality
-admin lookups.
+admin lookups. (Since 2026-12-06 this binds a deployment that chose OpenSearch; PostgreSQL is the
+default facet engine, see [data-sources.md](data-sources.md).)
 
 Expose index staleness (an `indexed_at` watermark) rather than hiding it. Shopware communicates
 staleness to clients not at all.

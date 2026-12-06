@@ -36,9 +36,10 @@ Both are cases where the honest move is to publish the strong contract and let a
 what it can honour, rather than to weaken ours pre-emptively for an engine nobody is running.
 
 Also relevant: `ProductSource::matching()` already returns identifiers and names no Doctrine
-type (see [data-sources.md](data-sources.md)), and OpenSearch is on the roadmap for facets
-and full-text. The interesting queries are heading out of SQL anyway, so relational
-portability buys less than it appears to.
+type (see [data-sources.md](data-sources.md)). OpenSearch was meant to take the interesting
+queries out of SQL, which made relational portability look cheap. Since 2026-12-06 it is optional,
+and facet counts run in SQL on a default deployment, so the portable query surface grows: the
+default facet source has to stay portable, or join the list below.
 
 ## What a port actually has to supply
 

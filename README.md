@@ -71,8 +71,10 @@ Decided:
 - **PostgreSQL** as the primary datastore.
 - **FrankenPHP** as the runtime (worker mode; long-lived processes, not per-request boot).
 - **Valkey** for cache, sessions and queues — preferred over Redis for licensing.
-- **OpenSearch** for catalogue search and faceted filtering. Given the ingredient/skin-type
-  faceting above, search is a first-class subsystem, not a bolt-on over SQL `LIKE`. OpenSearch
+- **OpenSearch**, optional, for catalogue search and faceted filtering at scale. PostgreSQL alone
+  serves facets with live counts; a feature too heavy for SQL is offered only with OpenSearch, and
+  says so. The dev stack still starts it. Given the ingredient/skin-type faceting above, search is a
+  first-class subsystem either way, not a bolt-on over SQL `LIKE`. OpenSearch
   rather than Elasticsearch because it is Apache-2.0 throughout, where Elastic relicensed to
   SSPL/ELv2 in 2021 — for a core intended to be reused, and eventually deployed by other people, a
   licence restricting offering it as a service is a constraint we would inherit permanently.
@@ -117,7 +119,7 @@ templates and waits for every service to report healthy.
 | FrankenPHP    | `app`          | 19080             | the API                             |
 | PostgreSQL 18 | `postgres`     | 19432             | primary datastore                   |
 | Valkey 8      | `valkey`       | 19379             | cache, sessions, queues             |
-| OpenSearch    | `opensearch`   | 19200             | catalogue search and faceting       |
+| OpenSearch    | `opensearch`   | 19200             | optional: search and faceting       |
 | Mailpit       | `mailpit`      | 19025             | catches outgoing mail in dev        |
 
 Host ports live **only** in `compose.override.yaml`, which is gitignored and copied from

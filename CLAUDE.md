@@ -86,6 +86,7 @@ evidence, and the evidence is cited there.
 | A term is both category and facet; **one canonical result set** | [docs/core-code-study.md](docs/core-code-study.md) |
 | Facet value = canonical code **+ separate translatable label** | [docs/core-code-study.md](docs/core-code-study.md) |
 | Disjunctive facet counts are a **contract**, not an option | [docs/data-sources.md](docs/data-sources.md) |
+| Facets run on **PostgreSQL by default**; OpenSearch is optional, never a runtime fallback; a feature SQL cannot serve is **OpenSearch-only by declaration** | [docs/data-sources.md](docs/data-sources.md) |
 | No Doctrine types anywhere in the pipeline, including Build | [docs/data-sources.md](docs/data-sources.md) |
 | Listener and decorator order is relative (`after`/`before`), never numeric priority; a vendor listener is named by an **anchor** | [docs/listener-ordering.md](docs/listener-ordering.md) |
 | Compile the whole listener graph; gate activation at runtime | [docs/determinism-and-activation.md](docs/determinism-and-activation.md) |
