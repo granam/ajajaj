@@ -207,7 +207,7 @@ is the most elaborate arrangement surveyed and solves a problem we do not have. 
 `build.php` is the other end `[S4]`. The choice interacts with the "no JS/TS toolchain" rule and
 with CI running on a 4 GB box, and it should be made against a real build, not in the abstract.
 (Where it is served was settled on 2026-12-06:
-[every shop serves its own manual](#settled-2026-12-06-every-shop-serves-its-own-manual-at-manual).)
+[a shop serves its own manual](#settled-2026-12-06-a-shop-serves-its-own-manual-at-manual).)
 
 **Whether the reference quadrant is generated or written.** The 21 interfaces in `src/` already
 carry publishable docblocks (#67 says nineteen; counted 2026-09-01). Saleor generates its whole
@@ -228,40 +228,37 @@ Recorded here rather than by rewriting the sections above; the detail is in
   `make ci` for files and anchors, online once a week for external links.
 - **Anchors are checked on the Markdown for now**, because no HTML manual exists yet.
 
-### Settled 2026-12-06: every shop serves its own manual at `/manual`
+### Settled 2026-12-06: a shop serves its own manual at `/manual`
 
-- **The core serves the manual itself, at `GET /manual`, on every deployment.** No separate site
-  is needed to read a shop's own manual: someone running a shop on their own server gets it with
-  no subdomain, DNS record or second web server to set up. Simplicity for that reader decided it.
-- **Content negotiation picks the form**: a browser gets the HTML manual, an API client JSON. It is
-  the split [PR #132](https://github.com/granam/ajajaj/pull/132) gives `GET /`, Swagger UI or the
-  JSON entrypoint: once it merges, `/` is the API reference and `/manual` describes how the shop
-  behaves.
-- **A deployment serves the manual of the version it runs**, so what a reader sees matches the code
-  answering them.
-- **`/manual` is a root path kept from API resources**, by convention, as API Platform's own
-  `/errors` and `/validation_errors` are. Nothing enforces it yet.
+- **The core is to serve the manual itself, at `GET /manual`.** No separate site is needed to read
+  a shop's own manual: someone running a shop on their own server gets it with no subdomain, DNS
+  record or second web server to set up. Simplicity for that reader decided it.
+- **The manual is HTML, and content negotiation decides who answers.** A request that accepts HTML,
+  or names no media type, gets the manual. A request for JSON is not for the manual at all: it
+  reaches whatever API endpoint is at `/manual`, if one is, as on `GET /`, which
+  [PR #132](https://github.com/granam/ajajaj/pull/132) splits between Swagger UI and the JSON
+  entrypoint. So `/manual` stays free for an API resource.
+- **Each major has its own manual**, and a deployment serves the one of the major it runs, so what
+  a reader sees matches the code answering them.
+- **Public, but answered only in development or when configuration enables it.** Otherwise no
+  manual is served, while an API endpoint at `/manual` still answers JSON.
+- **Rendered per request from `documentation/`, and cached.** No build step and no generated files
+  in the image; the anchor check moves to the rendered pages.
 
 Not decided yet:
 
-- What the JSON holds: a table of contents with links, each page's Markdown with its metadata, or
-  both.
 - The picker of [Issue #67](https://github.com/granam/ajajaj/issues/67): one deployment holds only
-  its own major. Whether it links other majors to a public copy, or shows no picker.
-- The URL shape under `/manual`: whether a major appears in the path (`/manual/v2/…`), which the
-  picker's targets depend on.
+  its own major. Whether it links other majors to a public copy, or shows no picker, and so
+  whether a major appears in the path (`/manual/v2/…`).
 - Links from `documentation/` into `docs/`: `docs/` is not served, so such a link leads nowhere
   in the manual, although the offline check passes it as a file in the repository.
 - The stub page for a page missing in another major, and the build check listing such pages:
   one deployment knows only its own major's pages.
 - Where the unversioned migration guides are served:
   [Issue #67](https://github.com/granam/ajajaj/issues/67) puts them at `/migrations/` on `main`
-  only. A copy under `/manual/` in every image, a public site, or a root `/migrations` route that
-  would be reserved too.
-- How `/manual` meets the negotiation rules: versioned or an `UnversionedRoute`, which media type
-  the JSON is, and whether it is public, as catalogue reads are.
-- Whether the HTML is built with the image (static files) or rendered per request, and so where the
-  anchor check moves to.
+  only. A copy under `/manual/` in every image, a public site, or a root `/migrations` route.
+- How the HTML route meets the API version negotiation every other route goes through, probably
+  as an `UnversionedRoute`, and what a disabled manual answers to a browser.
 
 ## Sources
 
