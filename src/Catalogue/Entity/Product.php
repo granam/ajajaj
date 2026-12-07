@@ -63,6 +63,8 @@ class Product
         cascade: ['persist', 'remove'],
         orphanRemoval: true,
     )]
+    // SQL promises no row order, and getDefaultVariant() takes the first; the id breaks a tie.
+    #[ORM\OrderBy(['createdAt' => 'asc', 'id' => 'asc'])]
     #[Assert\Valid]
     private Collection $variants;
 

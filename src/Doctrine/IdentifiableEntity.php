@@ -33,8 +33,8 @@ use Symfony\Component\Uid\Uuid;
  *
  * **`created_at` is a column, never decoded from the id.** Deriving creation time from a
  * primary key couples every consumer to the key format, and would break silently if the
- * key strategy ever changed. The timestamp is the answer to "when"; v7's ordering is an
- * optimisation nothing depends on.
+ * key strategy ever changed. The timestamp is the answer to "when". The id only breaks a tie
+ * between rows stored in the same second, as a product's variants are ordered.
  *
  * **The instant is passed in, never read from the wall clock here.** Every entity using
  * this trait takes its `createdAt` as a required constructor argument, supplied by a caller

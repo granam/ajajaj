@@ -18,6 +18,9 @@ use Symfony\Component\Uid\Uuid;
  * Named for what it does rather than for the engine, because the engine is the part that
  * varies.
  *
+ * **Ids must increase in the order they are generated, across requests too**: `created_at`
+ * holds whole seconds, and rows stored in the same one are ordered by id (a product's variants).
+ *
  * **It receives no entity, so an id cannot depend on the row being persisted.** Doctrine's
  * own `generateId()` is handed the entity and this signature drops it, which forecloses
  * things like a code-derived or tenant-derived key. That is deliberate: an identifier that

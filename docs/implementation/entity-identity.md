@@ -29,9 +29,10 @@ the database for the id, so a non-null id does not mean the row has been written
 
 **`created_at` is a column, never decoded from the id.** Deriving creation time from a primary key
 couples every consumer to the key format and breaks silently if the key strategy ever changes. The
-timestamp answers "when"; v7's ordering is an optimisation nothing depends on. It is set in the
-constructor rather than by a column default, so an entity knows its own creation time before it is
-flushed and tests can build one without a database.
+timestamp answers "when". The id only breaks a tie between rows stored in the same second, as a
+product's variants are ordered, so ids must increase with time, across requests too. It is set in
+the constructor rather than by a column default, so an entity knows its own creation time before it
+is flushed and tests can build one without a database.
 
 **No `options: ['default' => …]` on either column.** Doctrine renders that as a string literal
 (`SET DEFAULT 'uuidv7()'`) and propagates it onto every foreign key referencing the column. The
