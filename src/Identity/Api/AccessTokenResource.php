@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Identity\Api;
 
+use Ajajaj\Api\RateLimit\RateLimited;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
@@ -24,6 +25,9 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             uriTemplate: '/auth/token',
             name: self::CREATE_OPERATION,
             status: 200,
+            // Anonymous, so the per-account write limit has nothing to count; a login limit keyed
+            // on the client and the e-mail is still missing (docs/implementation/rate-limit.md).
+            extraProperties: [RateLimited::KEY => false],
             // RFC 6749 §5.1: a response carrying a credential must never be stored by a cache.
             headers: ['Cache-Control' => 'no-store'],
             // Read by the processor, as the product writes are: API Platform's deserializer and
@@ -85,6 +89,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             uriTemplate: '/auth/token/refresh',
             name: self::REFRESH_OPERATION,
             status: 200,
+            extraProperties: [RateLimited::KEY => false],
             headers: ['Cache-Control' => 'no-store'],
             deserialize: false,
             validate: false,

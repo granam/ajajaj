@@ -7,6 +7,7 @@ namespace Ajajaj\Tests\Authorization;
 use Ajajaj\Api\ContentNegotiationListener;
 use Ajajaj\Authorization\PermissionListener;
 use Ajajaj\Ordering\ListenerAnchor;
+use Ajajaj\Tests\Ordering\KernelRequestPriority;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -68,23 +69,7 @@ class PermissionListenerRunsAfterTheFirewallTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $dispatcher = self::getContainer()->get('event_dispatcher');
-
-        foreach ($dispatcher->getListeners('kernel.request') as $listener) {
-            if (!\is_array($listener) || !\is_object($listener[0]) || !\is_string($listener[1])) {
-                continue;
-            }
-
-            if (!$listener[0] instanceof $listenerClass) {
-                continue;
-            }
-
-            $priority = $dispatcher->getListenerPriority('kernel.request', $listener);
-            \assert(\is_int($priority));
-
-            return $priority;
-        }
-
-        self::fail(\sprintf('%s is not registered on kernel.request at all.', $listenerClass));
+        return KernelRequestPriority::of(self::getContainer()->get('event_dispatcher'), $listenerClass)
+            ?? self::fail(\sprintf('%s is not registered on kernel.request at all.', $listenerClass));
     }
 }

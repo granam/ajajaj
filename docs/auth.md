@@ -232,15 +232,17 @@ of bootstrapping the one environment where the question is hard.
 
 It fails closed: until someone runs it, a fresh production database answers 401 to every write.
 
-### The rate limit is deferred, and this change does not foreclose it
+### The rate limit came after authorization, keyed on its identity
 
 The hole here is authorization, not volume. An unauthenticated `POST /products` is exploitable
 at one request per attacker; a limiter on an authenticated endpoint is abuse mitigation for a
 party who is already identified and revocable as a database row.
 
-A correct limiter also needs a **shared** store, which this project has not chosen — under
-several FrankenPHP containers a filesystem-backed one silently limits per container, n× the
-configured rate, invisibly. It will key on the viewer identity introduced here.
+A correct limiter also needs a **shared** store — under several FrankenPHP containers a
+filesystem-backed one silently limits per container, n× the configured rate, invisibly. It is
+the database by default and Valkey where it runs, chosen in
+[rate-limit.md](implementation/rate-limit.md), and the limit keys on the viewer identity
+introduced here.
 
 ### Tokens are opaque now, and JWT-shaped from the start
 

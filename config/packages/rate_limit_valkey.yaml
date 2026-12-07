@@ -1,0 +1,31 @@
+# The optional Valkey rate limiter; the database one in services.yaml is the default. Used in dev
+# (services_dev.yaml), only registered in test, so the HTTP tests run the default. A deployment
+# with Valkey adds `when@prod: *valkey_rate_limit` and repoints the alias. Why its own lazy
+# connection: docs/implementation/rate-limit.md.
+when@test: &valkey_rate_limit
+    parameters:
+        ajajaj.api.rate_limit.valkey_url_default: 'redis://valkey:6379'
+        ajajaj.api.rate_limit.valkey_url: '%env(default:ajajaj.api.rate_limit.valkey_url_default:VALKEY_URL)%'
+
+    services:
+        ajajaj.api.rate_limit_valkey:
+            class: Redis
+            lazy: true
+            public: true
+            factory: [ 'Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection' ]
+            arguments:
+                $dsn: '%ajajaj.api.rate_limit.valkey_url%'
+                # Every limited write waits on this connection, so the connect and each read of
+                # a Valkey that drops packets cost half a second, not the 30 s connect default.
+                $options: { timeout: 0.5, read_timeout: 0.5 }
+
+        ajajaj.api.valkey_rate_limiter:
+            class: Ajajaj\Api\RateLimit\ValkeyRateLimiter
+            arguments:
+                $connection: !service_locator
+                    ajajaj.api.rate_limit_valkey: '@ajajaj.api.rate_limit_valkey'
+                $clock: '@clock'
+                $requests: '%ajajaj.api.rate_limit.requests%'
+                $intervalSeconds: '%ajajaj.api.rate_limit.interval_seconds%'
+
+when@dev: *valkey_rate_limit

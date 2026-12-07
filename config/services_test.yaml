@@ -157,6 +157,11 @@ services:
         alias: ajajaj.api.operation_resolver
         public: true
 
+    # The real limiter against the real Valkey, for the reason the idempotency store above is.
+    test.ajajaj.api.rate_limit_valkey:
+        alias: ajajaj.api.rate_limit_valkey
+        public: true
+
     # The listener itself, so a test can hand its response half a 500 and ask what it does.
     # Provoking a real one through the endpoint is not available — this API is built not to
     # produce 5xx — and would test one route to the rule rather than the rule.

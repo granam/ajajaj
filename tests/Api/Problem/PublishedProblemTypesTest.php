@@ -45,6 +45,7 @@ class PublishedProblemTypesTest extends KernelTestCase
             'query-parameter-invalid' => 'Query parameter invalid',
             'query-parameter-repeated' => 'Query parameter repeated',
             'query-parameter-unknown' => 'Query parameter unknown',
+            'rate-limit-exceeded' => 'Rate limit exceeded',
             'request-already-in-flight' => 'Request already in flight',
             'request-body-unreadable' => 'Request body unreadable',
             'request-field-invalid' => 'Request field invalid',

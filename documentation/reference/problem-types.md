@@ -29,6 +29,7 @@ application's `/openapi.json`, generated from the same declarations this list is
 | `/errors/query-parameter-invalid` | Send a value that satisfies `metadata.expected`. |
 | `/errors/query-parameter-repeated` | Send the parameter once. |
 | `/errors/query-parameter-unknown` | Use one of the names in `metadata.expected.allowed`. |
+| `/errors/rate-limit-exceeded` | Wait the seconds in `Retry-After`, then retry; nothing was carried out. The budget is in `metadata.limit`. |
 | `/errors/request-already-in-flight` | Wait, then repeat with the same `Idempotency-Key` to get the stored answer. |
 | `/errors/request-body-unreadable` | Send a valid JSON body. |
 | `/errors/request-field-invalid` | Fix the member `metadata.given.pointer` points at. |

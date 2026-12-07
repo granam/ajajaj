@@ -460,6 +460,36 @@ services:
     Ajajaj\Authorization\PermissionListener:
         alias: ajajaj.authorization.permission_listener
 
+    # Rate limit (docs/implementation/rate-limit.md). The default counts in the database, so the
+    # limit needs nothing but PHP and SQL. Where Valkey runs, `ajajaj.api.rate_limiter` is
+    # repointed to the limiter config/packages/rate_limit_valkey.yaml registers (services_dev.yaml).
+    ajajaj.api.doctrine_rate_limiter:
+        class: Ajajaj\Api\RateLimit\DoctrineRateLimiter
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+            $requests: '%ajajaj.api.rate_limit.requests%'
+            $intervalSeconds: '%ajajaj.api.rate_limit.interval_seconds%'
+    ajajaj.api.rate_limiter:
+        alias: ajajaj.api.doctrine_rate_limiter
+    Ajajaj\Api\RateLimit\RateLimiter:
+        alias: ajajaj.api.rate_limiter
+
+    ajajaj.api.doctrine_rate_limit_schema_listener:
+        class: Ajajaj\Api\RateLimit\DoctrineRateLimitSchemaListener
+        tags:
+            - { name: doctrine.event_listener, event: postGenerateSchema }
+    Ajajaj\Api\RateLimit\DoctrineRateLimitSchemaListener:
+        alias: ajajaj.api.doctrine_rate_limit_schema_listener
+
+    ajajaj.api.rate_limit_listener:
+        class: Ajajaj\Api\RateLimit\RateLimitListener
+        tags:
+            # Between authorization (6) and idempotency (4), written by hand for their reason.
+            # Below idempotency a 429 would be stored as the answer to replay.
+            - { name: kernel.event_listener, event: kernel.request, priority: 5 }
+    Ajajaj\Api\RateLimit\RateLimitListener:
+        alias: ajajaj.api.rate_limit_listener
+
     # Idempotency: what makes `Idempotency-Key` mean something rather than being accepted and
     # ignored. Three parts, and the split is the design — a store remembers an outcome, a
     # listener decides what a repeat gets, and the operation declares that it takes a key at
@@ -526,10 +556,10 @@ services:
             # ContentNegotiationListener down with it, because OrderedListenerPass emits one
             # contiguous block per event bounded by the tightest anchor any member names.
             #
-            # 4, just below PermissionListener's 6: negotiation (30), firewall (8),
-            # authorization (6), then this. ListenerAnchor::Firewall is asserted against the
-            # real dispatcher, so the number those sit under is checked even though these two
-            # positions are written by hand.
+            # 4, two below PermissionListener's 6: negotiation (30), firewall (8),
+            # authorization (6), rate limit (5), then this. ListenerAnchor::Firewall is asserted
+            # against the real dispatcher, so the number those sit under is checked even though
+            # these positions are written by hand.
             - { name: kernel.event_listener, event: kernel.request, method: onKernelRequest, priority: 4 }
             # A negative priority, so this genuinely runs last and stores the response as it
             # will be sent. At the default 0 it would share a priority with Symfony's own
@@ -814,6 +844,11 @@ services:
         class: Ajajaj\Api\Problem\IdempotencyKeyUnusableDocumentation
     Ajajaj\Api\Problem\IdempotencyKeyUnusableDocumentation:
         alias: ajajaj.api.idempotency_key_unusable_documentation
+
+    ajajaj.api.rate_limit_exceeded_documentation:
+        class: Ajajaj\Api\Problem\RateLimitExceededDocumentation
+    Ajajaj\Api\Problem\RateLimitExceededDocumentation:
+        alias: ajajaj.api.rate_limit_exceeded_documentation
 
     ajajaj.authorization.permission_denied_documentation:
         class: Ajajaj\Authorization\Api\Problem\PermissionDeniedDocumentation

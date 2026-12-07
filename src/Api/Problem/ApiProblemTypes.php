@@ -13,6 +13,7 @@ use Ajajaj\Api\Idempotency\Exceptions\IdempotencyStoreUnavailable;
 use Ajajaj\Api\Idempotency\Exceptions\RequestAlreadyInFlight;
 use Ajajaj\Api\MergePatch\Exceptions\RequestBodyUnreadable;
 use Ajajaj\Api\MergePatch\Exceptions\RequestMediaTypeNotSupported;
+use Ajajaj\Api\RateLimit\Exceptions\RateLimitExceeded;
 use Ajajaj\Exceptions\RequestFieldInvalid;
 use Ajajaj\Exceptions\RequestHasSeveralProblems;
 
@@ -28,6 +29,7 @@ readonly class ApiProblemTypes implements DeclaresProblemTypes
             IdempotencyKeyReused::class => new ProblemType('idempotency-key-reused', 'Idempotency key reused'),
             IdempotencyKeyUnusable::class => new ProblemType('idempotency-key-unusable', 'Idempotency key unusable'),
             IdempotencyStoreUnavailable::class => new ProblemType('idempotency-store-unavailable', 'Idempotency store unavailable'),
+            RateLimitExceeded::class => new ProblemType('rate-limit-exceeded', 'Rate limit exceeded'),
             RequestAlreadyInFlight::class => new ProblemType('request-already-in-flight', 'Request already in flight'),
             RequestBodyUnreadable::class => new ProblemType('request-body-unreadable', 'Request body unreadable'),
             RequestFieldInvalid::class => new ProblemType('request-field-invalid', 'Request field invalid'),

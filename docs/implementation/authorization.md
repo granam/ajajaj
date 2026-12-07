@@ -209,8 +209,10 @@ issue.
 
 ### Known gaps
 
-- **Login is not rate-limited**, so the password endpoint can be guessed against. It belongs with
-  the write limiter in #72, which needs the same shared store.
+- **Login is not rate-limited**, so the password endpoint can be guessed against, and an
+  attempt spends a password hash even for an unknown e-mail. The write limiter counts accounts,
+  which a login has not got yet; a limit keyed on the client and the e-mail is still to be built
+  ([rate-limit.md](rate-limit.md)).
 - **Spent and expired refresh tokens are never deleted**; the table grows by one row per refresh.
   A periodic `DELETE … WHERE expires_at < :now` is the fix, and needs a scheduler this project
   does not have yet.
@@ -244,8 +246,8 @@ asking, and making that refusal wait for a credential would tell an anonymous cl
 authenticate before learning the request was never serveable. The 406 discloses nothing the
 client did not itself state.
 
-**`PermissionListener`'s priority is written by hand** (the idempotency listener's are too), and the
-exception is structural rather than an oversight. It must run *below* the firewall — the token
+**`PermissionListener`'s priority is written by hand** (the idempotency and rate-limit
+listeners' are too), and the exception is structural rather than an oversight. It must run *below* the firewall — the token
 storage is empty until the firewall has authenticated, so above it every authenticated request
 looks anonymous and every write is refused. But `OrderedListenerPass` emits **one contiguous
 block per event**, bounded by the tightest anchor any member names, so declaring

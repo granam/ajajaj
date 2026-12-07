@@ -18,6 +18,7 @@ use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -30,6 +31,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
 {
+    use ClockSensitiveTrait;
+
     private KernelBrowser $client;
 
     /** @var array<string, string> */
@@ -597,6 +600,32 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
         );
 
         self::assertSame(403, $this->client->getResponse()->getStatusCode());
+
+        $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
+    }
+
+    #[Test]
+    public function a_rate_limited_write_matches_the_published_problem_schema(): void
+    {
+        self::mockTime('2026-01-15 10:00:00');
+        // Issued after the clock moved, or the access token is not yet valid at the mocked time.
+        $credential = AuthenticatedClient::holding($this->client, ['catalogue.product:write'], 'limited@example.test');
+        $attempt = 0;
+
+        do {
+            ++$attempt;
+            $this->client->request(
+                'POST',
+                '/products',
+                server: ['CONTENT_TYPE' => 'application/json'] + $credential,
+                content: (string) \json_encode([
+                    'price' => 25000,
+                    'translations' => ['cs' => ['name' => "Limit {$attempt}", 'slug' => "limit-{$attempt}"]],
+                ]),
+            );
+        } while ($this->client->getResponse()->getStatusCode() === 201 && $attempt < 100);
+
+        self::assertSame(429, $this->client->getResponse()->getStatusCode());
 
         $this->validateResponseAgainstSpec('post', '/products', $this->client->getResponse());
     }

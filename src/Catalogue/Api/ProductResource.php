@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Idempotency\AcceptsIdempotencyKey;
+use Ajajaj\Api\RateLimit\RateLimited;
 use Ajajaj\Authorization\RequiresPermission;
 use Ajajaj\Identity\Api\AccessTokenSecuritySchemeOpenApiFactory;
 use ApiPlatform\Metadata\ApiProperty;
@@ -183,6 +184,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                 // itself rather than make the mechanism grow an opinion about which patches
                 // are safe.
                 AcceptsIdempotencyKey::KEY => true,
+                RateLimited::KEY => true,
             ],
             // Deserialization and validation are both off, and neither is an optimisation.
             //
@@ -243,6 +245,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     A key is only claimed once the request is authenticated and authorized, so
                     a `401`, `403` or `406` leaves it unused and the corrected request is a
                     first attempt rather than a replay of its own refusal.
+
+                    **Writes are rate limited per account**, and a replay or a `423` counts
+                    too. A `429` claims no key, so retrying after `Retry-After` with the same
+                    key is a first attempt.
                     MARKDOWN,
                 requestBody: new RequestBodyModel(
                     description: 'The product to create.',
@@ -308,6 +314,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                         description: 'A request carrying the same `Idempotency-Key` is still being '
                             . 'processed. Retry shortly: the answer will then be replayed.',
                     ),
+                    '429' => new ResponseModel(
+                        description: self::RATE_LIMIT_EXCEEDED,
+                        headers: new \ArrayObject(self::RETRY_AFTER_HEADER),
+                    ),
                     '503' => new ResponseModel(
                         description: 'The idempotency store could not be reached, so this request '
                             . 'could not be told apart from a retry of itself. Nothing was created; '
@@ -321,7 +331,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             uriTemplate: '/products/{code}',
             name: self::PATCH_OPERATION,
             uriVariables: ['code'],
-            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
+            extraProperties: [
+                RequiresPermission::KEY => 'catalogue.product:write',
+                RateLimited::KEY => true,
+            ],
             // The media type that carries the semantics. RFC 7386 registers it, and naming it
             // is what tells a client the omission rule without reading prose: a member left
             // out is preserved, not cleared. Accepting plain application/json here would let
@@ -407,6 +420,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'without `price`. Several failures arrive together in `errors`; a '
                             . 'single one is the problem itself.',
                     ),
+                    '429' => new ResponseModel(
+                        description: self::RATE_LIMIT_EXCEEDED,
+                        headers: new \ArrayObject(self::RETRY_AFTER_HEADER),
+                    ),
                 ],
             ),
             processor: 'ajajaj.catalogue.product_write_processor',
@@ -417,7 +434,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             uriTemplate: '/products/{code}',
             name: self::REPLACE_OPERATION,
             uriVariables: ['code'],
-            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
+            extraProperties: [
+                RequiresPermission::KEY => 'catalogue.product:write',
+                RateLimited::KEY => true,
+            ],
             // The same three switches as PATCH, for the same reasons: the processor loads the
             // entity itself, must see which members were sent, and renders its own 422s.
             read: false,
@@ -497,6 +517,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'differs from the one in the path. Several failures arrive together '
                             . 'in `errors`; a single one is the problem itself.',
                     ),
+                    '429' => new ResponseModel(
+                        description: self::RATE_LIMIT_EXCEEDED,
+                        headers: new \ArrayObject(self::RETRY_AFTER_HEADER),
+                    ),
                 ],
             ),
             processor: 'ajajaj.catalogue.product_write_processor',
@@ -515,6 +539,16 @@ readonly class ProductResource
     public const string CREATE_OPERATION = '_api_/products_post';
     public const string PATCH_OPERATION = '_api_/products/{code}_patch';
     public const string REPLACE_OPERATION = '_api_/products/{code}_put';
+
+    private const string RATE_LIMIT_EXCEEDED = 'This account made more writes than its budget allows. Nothing '
+        . 'was carried out; retry after `Retry-After`.';
+
+    private const array RETRY_AFTER_HEADER = [
+        'Retry-After' => [
+            'description' => 'Seconds to wait before the next write can succeed.',
+            'schema' => ['type' => 'integer', 'minimum' => 1],
+        ],
+    ];
 
     /**
      * The shape a write body may take, published for both POST and PATCH.

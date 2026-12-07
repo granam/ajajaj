@@ -1,0 +1,14 @@
+# How many limited requests one account may make per interval: a burst of all of them, then
+# a steady interval / requests apart (docs/implementation/rate-limit.md). Fallback parameters,
+# as in idempotency.yaml, so an unset variable is never a fatal.
+parameters:
+    ajajaj.api.rate_limit.requests_default: 120
+    ajajaj.api.rate_limit.requests: '%env(int:default:ajajaj.api.rate_limit.requests_default:AJAJAJ_RATE_LIMIT_REQUESTS)%'
+    ajajaj.api.rate_limit.interval_seconds_default: 60
+    ajajaj.api.rate_limit.interval_seconds: '%env(int:default:ajajaj.api.rate_limit.interval_seconds_default:AJAJAJ_RATE_LIMIT_INTERVAL_SECONDS)%'
+
+# Low enough that a test reaches the limit in a few requests; a test writing more often with
+# one account has to freeze the clock.
+when@test:
+    parameters:
+        ajajaj.api.rate_limit.requests_default: 5

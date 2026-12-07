@@ -95,6 +95,7 @@ evidence, and the evidence is cited there.
 | PATCH is JSON Merge Patch; PUT is full replacement, **off unless a deployment offers it**; no DELETE | [docs/write-api.md](docs/write-api.md) |
 | `Idempotency-Key` is honoured: replay a finished repeat, `423` an in-flight one, `409` a reused key | [docs/write-api.md](docs/write-api.md) |
 | The idempotency store is a **seam**; Valkey is the default, not the contract | [docs/write-api.md](docs/write-api.md) |
+| The rate limit counts in the **database by default**, in Valkey when a deployment opts in; on the injected clock; it fails open | [rate-limit.md](docs/implementation/rate-limit.md) |
 | A request body's failures are 422s addressed by JSON Pointer | [docs/write-api.md](docs/write-api.md) |
 | A problem's published type is written in its module's map, **never derived from a class name** | [errors.md](docs/implementation/errors.md) |
 | Stock is an **append-only ledger**, not a mutable quantity | [docs/priorities.md](docs/priorities.md) |
@@ -386,6 +387,33 @@ Full text: [writes.md](docs/implementation/writes.md), and [docs/write-api.md](d
   the real Valkey, with a fresh key per test, released in `tearDown()`.
 
 Full text: [idempotency.md](docs/implementation/idempotency.md)
+
+## Rate limit: per account, in the database or Valkey, between authorization and idempotency
+
+- Every write declares `RateLimited::KEY` in `extraProperties`, `true` or a deliberate `false`, and
+  a limited one requires a permission; `EveryWriteIsRateLimitedTest` fails otherwise. The key is
+  the viewer's user id. The anonymous `/auth/token*` operations say `false`: there is no account to
+  count. They still need a limit of their own (each login costs a password hash), not built yet.
+- **Our own GCRA, not `symfony/rate-limiter`**, which reads `microtime()`. The default,
+  `DoctrineRateLimiter`, needs only the database (portable SQL, a row lock per account); Valkey's
+  Lua script is opt-in: repoint `ajajaj.api.rate_limiter` to `ajajaj.api.valkey_rate_limiter`
+  (dev does, in `services_dev.yaml`). The instant comes from the clock as a parameter; only a
+  Valkey key's expiry is on Valkey's clock, and it outlives the state by a whole interval.
+- `kernel.request` priority 5, **above idempotency (4) by necessity**: below it a 429 would be
+  stored under the key and replayed for the retention window. A replay and a `423` therefore
+  count against the budget.
+- Valkey unreachable or refusing the script (or, in the database, a deadlock or lock timeout):
+  the write runs and an error with the cause is logged (fail open, unlike idempotency's 503);
+  Valkey's connect and each read give up after 0.5 s. The database limiter must run outside any
+  transaction, as at `kernel.request`. Of
+  Symfony's connection errors only a failed connect fails open: a `VALKEY_URL` it refuses to
+  parse, or a database index out of range, is thrown. A wrong host, password or sentinel master
+  name cannot be told from an outage, so it fails open.
+  `RateLimiter` is a seam with its own connection service.
+- The test environment allows 5 writes per 60 seconds; a test writing more with one account
+  freezes the clock with `mockTime()`.
+
+Full text: [rate-limit.md](docs/implementation/rate-limit.md)
 
 ## Permissions: a generated vocabulary, declared by the module that owns it
 

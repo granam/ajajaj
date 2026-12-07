@@ -1,0 +1,4 @@
+# The full stack: dev counts writes in Valkey, as a deployment running Valkey would.
+services:
+    ajajaj.api.rate_limiter:
+        alias: ajajaj.api.valkey_rate_limiter
