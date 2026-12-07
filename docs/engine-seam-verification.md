@@ -90,6 +90,11 @@ that both generators exist to guarantee, which is worse than slow.
 both generator seams properly; nextras drives it; and it is the engine a third party is most likely
 to arrive with. Everything needed to attempt it exists today.
 
+> **Corrected by the first run** ([mariadb-port-run.md](mariadb-port-run.md)). MariaDB has had
+> sequences since 10.3; "no" in the table above is about DBAL's platform. 11.4 has no `UUID_v7()`,
+> 11.8.10 has one. "Everything needed to attempt it exists" was not so: the harness could not
+> finish a run.
+
 **SQL Server is deferred, and its cost is now recorded rather than guessed.** The issue wanted it as
 a control case — testing whether `SequenceCodeGenerator` is genuinely PostgreSQL-specific or merely
 written that way, which is a real question and still worth answering. But the price is no longer
@@ -119,7 +124,8 @@ running continuously, and the alternative costs the PR check.
 ## What a run has to assert
 
 Naming these matters, because "run the tests against MariaDB" is the version that produces a green
-tick and no information. A run asserts, in order:
+tick and no information. A run asserts, in order, and each assertion runs regardless of what the
+ones before it found:
 
 - migrations from **that engine's own set** apply from nothing (`migrations:reset`);
 - `doctrine:schema:validate` passes afterwards — the check that catches mapping drift, and the one
@@ -137,6 +143,10 @@ load-bearing rather than a matter of reading order.
 The honest negative is a rule, not a caveat. A port that cannot do disjunctive facet counts is
 information about where the seam actually sits; papering over it converts the only useful output of
 this exercise into a green tick.
+
+> **The third assertion is weaker than it reads.** A port left on MariaDB's case-insensitive default
+> changes what the API answers, and the contract step stays green
+> ([mariadb-port-run.md](mariadb-port-run.md#a-collation-changes-the-published-contract-and-the-contract-step-stays-green)).
 
 ## Out of scope
 

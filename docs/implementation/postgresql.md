@@ -10,10 +10,20 @@ nobody revisited — see [docs/database-engine.md](../database-engine.md), which
 list a port works from. It is not re-litigated per deployment, and we do not test against
 another engine.
 
-**What is promised is that a port is tractable, not that it works.** Three things a port
-supplies, and nothing else: its own migration set, an `EntityIdGenerator`, and a
-`CodeGenerator`. `src/` was audited for this rather than assumed — it holds exactly three raw
-SQL statements, all inside those last two.
+**What is promised is that a port is tractable, not that it works.** A port supplies its own
+migration set, an `EntityIdGenerator` and a `CodeGenerator`, and re-points services in
+`config/overrides/`, which the kernel loads after every other container config file.
+
+**The first port needed two more things** ([the run](../mariadb-port-run.md)): a `uuid` column that
+takes the id's string form, and a case-sensitive, no-pad collation. Both are assumptions the core
+makes without saying so in code. `DoctrineProjectionWriter` binds ids as strings, and
+`TokenStorageViewerResolver` binds an entity into DQL with no type, which on a binary id column
+**silently** finds nothing. **A new query that passes an id or an entity without the `uuid` type
+(binding it as a string is also wrong) repeats that:** a read or a `DELETE` matches nothing. No test
+in the suite notices a case-insensitive collation.
+
+Engine-specific SQL in `src/` belongs only in the two generators. `DoctrineProjectionWriter` is the
+other raw SQL there, and its statements are portable to MySQL/MariaDB.
 
 **The reason we do not simply support several engines** is that a core supporting the weakest
 one can only publish the weakest contract. Both bindings are *reasoning*, not syntax:

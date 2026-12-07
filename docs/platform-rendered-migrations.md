@@ -97,6 +97,10 @@ objects the platform supports, and a port that replaces a generator drops the de
 it** — a migration serving both engines asks `supportsSequences()` first, and a port on MariaDB
 supplies a `CodeGenerator` needing no sequence and so has none to declare.
 
+> **What the first port did** ([mariadb-port-run.md](mariadb-port-run.md)): it does use a sequence,
+> because MariaDB has them; only DBAL's platform does not. So it creates the sequence in its own
+> `.sql` migration, which no rendered migration or schema check covers.
+
 ## Writing one: declare conditionally
 
 A migration receives the schema the database **currently has**, not an empty one, and DBAL
@@ -188,6 +192,9 @@ whoever writes the first real port.
 
 So the honest claim, and the one made everywhere else in this change: a *new structural
 migration is portable*, where before it was PostgreSQL. Not that a port is now free.
+
+> **The first port copies them** ([mariadb-port-run.md](mariadb-port-run.md)): both rendered
+> migrations applied to MariaDB unchanged through the runner. Inheriting them is still open.
 
 ## Out of scope
 

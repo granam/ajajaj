@@ -178,6 +178,10 @@ Full text: [migrations.md](docs/implementation/migrations.md)
   port is tractable, not that it works.
 - A port supplies its own migration set, an `EntityIdGenerator` and a `CodeGenerator`.
   **Engine-specific SQL in `src/` belongs only in those two generators.**
+- A port or a shop re-points service ids in `config/overrides/`, which loads last.
+- The core also assumes a `uuid` column takes an id's string form, and a case-sensitive collation
+  ([docs/mariadb-port-run.md](docs/mariadb-port-run.md)). **An id or entity bound into a query
+  without the `uuid` type** (as a string, or untyped) silently matches nothing on a binary column.
 - `AJAJAJ_MIGRATIONS_DIR` moves the migration set. `nextras_migrations.driver` must stay a literal
   (an env placeholder fails container compilation). Change the two together.
 - `IdentifiableEntity` names a **service id**, not a class, in `#[ORM\CustomIdGenerator]`. Drifting

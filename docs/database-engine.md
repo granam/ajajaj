@@ -28,7 +28,8 @@ another engine is perfectly reasonable; the *argument the decision rests on* is 
 **Codes.** `SequenceCodeGenerator` relies on `nextval` being transaction-safe and never
 returning a value twice, even when the surrounding transaction rolls back. MySQL has no
 sequences; the usual substitute is a counter table, which rolls back with its transaction —
-so two concurrent creates can be handed the same code. That is a change of *guarantee*, not
+so every create waits on the one counter row until the creating transaction ends, and a
+rolled-back create's code is handed out again. That is a change of *guarantee*, not
 of dialect.
 
 Both are cases where the honest move is to publish the strong contract and let a port decide
@@ -42,7 +43,8 @@ portability buys less than it appears to.
 ## What a port actually has to supply
 
 Three things — plus, on an engine the migration runner does not already drive, a fourth. This
-list is the promise.
+list is the promise. **It was too short for the first port:** see
+[what that port needed beyond it](#what-the-first-port-needed-beyond-this-list).
 
 **The first of them has since shrunk, and the change is
 [platform-rendered-migrations.md](platform-rendered-migrations.md).** A *structural* migration
@@ -81,10 +83,10 @@ immutable — it has already run on every database. They contain `UUID`,
 port hand-writes an initial set covering that history and gains rendering from there on.
 
 **Data migrations stay raw SQL and stay engine-bound.** `basic-data` inserts the `super-admin`
-role with `uuidv7()`, `now()` and `ON CONFLICT DO NOTHING`: the first is a function MariaDB
-does not have, the third has different semantics under its MySQL spelling, and there is no
-schema object for a row. A port supplies its own `basic-data`, which is a handful of inserts
-rather than a schema.
+role with `uuidv7()`, `now()` and `ON CONFLICT DO NOTHING`: the first is spelt `UUID_v7()` on
+MariaDB 11.7 and later and missing before, the third has different semantics under its MySQL
+spelling, and there is no schema object for a row. A port supplies its own `basic-data`, which
+is a handful of inserts rather than a schema.
 
 ```dotenv
 AJAJAJ_MIGRATIONS_DIR='/srv/my-mysql-port/migrations'
@@ -123,12 +125,20 @@ says nothing about a MySQL schema.
 
 ### 2. An identifier generator
 
-Implement `Ajajaj\Doctrine\EntityIdGenerator` and point one service at it:
+Implement `Ajajaj\Doctrine\EntityIdGenerator` and point one service at it, in `config/overrides/`:
 
 ```yaml
-ajajaj.doctrine.entity_id_generator:
-    class: My\Port\PhpUuidV7EntityIdGenerator
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    ajajaj.doctrine.entity_id_generator:
+        class: My\Port\PhpUuidV7EntityIdGenerator
 ```
+
+`_defaults` holds per file, and the generator gets its `doctrine.id_generator` tag only from
+autoconfiguration: without it, loading any `IdentifiableEntity`'s metadata throws `InvalidCustomGenerator`.
 
 No entity changes. `IdentifiableEntity` names the **service id**
 `ajajaj.doctrine.entity_id_generator` in its `#[ORM\CustomIdGenerator]` attribute rather than a class
@@ -140,7 +150,7 @@ no constructor arguments, no container, nothing substitutable.
 Most ways of breaking that arrangement fail loudly, and it is worth knowing which do: because
 the attribute holds a string that is not a class, anything that removes the service from the
 locator — dropping the `AbstractIdGenerator` base class, say — makes the ORM's fallback
-`new $definition['class']()` throw `InvalidCustomGenerator` on the first persist.
+`new $definition['class']()` throw `InvalidCustomGenerator` as soon as the metadata loads.
 
 **The one silent failure is the mapping drifting back to a class name.** The ORM then
 constructs it, which on PostgreSQL is the right generator anyway, so the ids stay correct
@@ -173,13 +183,18 @@ varies with the entity is a natural key, and an entity with one declares it inst
 `Ajajaj\Catalogue\Code\CodeGenerator` is already the seam, so this one is close to done:
 
 ```yaml
-ajajaj.catalogue.code_generator:
-    class: My\Port\CounterTableCodeGenerator
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    ajajaj.catalogue.code_generator:
+        class: My\Port\CounterTableCodeGenerator
 ```
 
-A port also drops `ajajaj.catalogue.code_sequence_schema_listener`, which exists only because
-the codes come from sequences: an engine without them has no orphan sequence for
-`doctrine:schema:validate` to object to, so there is nothing to describe.
+A port also drops `ajajaj.catalogue.code_sequence_schema_listener`. On an engine without
+sequences there is nothing to describe, and on MariaDB, which has them, DBAL cannot render the
+one the listener adds. A YAML file cannot delete a definition, so redefine the id without its tag.
 
 The interesting part is not the wiring but the guarantee, above — whatever replaces `nextval`
 has to say what it does about two concurrent creates.
@@ -210,6 +225,29 @@ already drives.
 Either is materially more work than the two generators above, which are one method each. What
 the seam changes is that it is *your* work rather than a fork of ours.
 
+### What the first port needed beyond this list
+
+**A port has now run, and the list above was not enough for it.** The evidence is in
+[mariadb-port-run.md](mariadb-port-run.md). Where this section and another sentence in this
+document disagree, this one is current.
+
+- **Where to re-point a service: `config/overrides/`.** The kernel loads it last, in every
+  environment. A definition in `config/packages/` is overwritten by `config/services.yaml`.
+- **A `uuid` column that takes the id's 36-character form.** The core binds ids that way. On
+  Doctrine's `BINARY(16)` the projection writer fails, and the viewer resolver **silently** finds no
+  roles. MariaDB's native `UUID` type, mapped by the port, satisfies both.
+- **A case-sensitive, no-pad collation**, if the published contract is to stay the same. MariaDB's
+  default changes which codes are duplicates, what a URL finds and how a listing sorts, **and the
+  contract tests do not notice**.
+- **Dropping `CodeSequenceSchemaListener` is required even with sequences.** MariaDB 10.3 has them
+  and its `NEXTVAL` keeps the code guarantee; it is DBAL's MariaDB platform that cannot render
+  them.
+- **Never create a sequence while generating a code.** On MariaDB `CREATE SEQUENCE IF NOT EXISTS`
+  commits the caller's transaction, even when the sequence exists.
+- **A newer MariaDB has a version-7 function.** 11.4.13 has no `UUID_v7()`; 11.8.10 does.
+- **One index must be built differently:** `idx_product_projection_text_value` needs a prefix length
+  there, and `doctrine:schema:validate` then reports it.
+
 ## Everything else is already clean, and was checked
 
 Audited rather than assumed. `src/` contains exactly **three** raw-SQL sites, all inside the
@@ -220,6 +258,10 @@ two generators named above:
 | `PostgresUuidV7EntityIdGenerator` | `SELECT uuidv7()` |
 | `SequenceCodeGenerator` | `CREATE SEQUENCE IF NOT EXISTS …` |
 | `SequenceCodeGenerator` | `SELECT nextval(…)` |
+
+**No longer the whole list.** `DoctrineProjectionWriter` has since added a `DELETE` and an `INSERT`.
+Their SQL is portable to MySQL/MariaDB, but they bind ids as strings, which is not
+([mariadb-port-run.md](mariadb-port-run.md#the-core-binds-ids-as-strings)).
 
 No `jsonb`, `ILIKE`, `::text`, `RETURNING`, `ON CONFLICT` or `DISTINCT ON` anywhere else, and
 entities use portable Doctrine types (`bigint`, `text`, `uuid`, `datetime_immutable`). The
