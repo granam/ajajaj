@@ -244,6 +244,11 @@ configured rate, invisibly. It will key on the viewer identity introduced here.
 
 ### Tokens are opaque now, and JWT-shaped from the start
 
+**Superseded**: access tokens are short-lived JWTs now, renewed by rotated refresh tokens, with no
+client-visible change to how a request carries its credential. What was decided and why is in
+[implementation/authorization.md](implementation/authorization.md#tokens-a-short-jwt-names-the-user-a-rotated-refresh-token-renews-it).
+The paragraphs below are kept as the reasoning the bearer shape was chosen by.
+
 `Authorization: Bearer <token>`, with only the SHA-256 stored. The bearer shape was chosen over
 HTTP Basic specifically so that replacing the implementation with Lexik changes no client, no
 test and no `vary` header.

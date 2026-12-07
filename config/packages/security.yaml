@@ -27,6 +27,12 @@ security:
             pattern: ^/health$
             security: false
 
+        # The token endpoints take their credentials in the body. A client refreshing usually
+        # still sends the access token that just expired, and that must not answer 401 here.
+        token:
+            pattern: ^/auth/token(/|$)
+            security: false
+
         api:
             pattern: ^/
             # Load-bearing, not decoration. Worker mode keeps the kernel resident, so a
@@ -44,7 +50,7 @@ security:
             provider: ajajaj.identity.users
             entry_point: ajajaj.identity.authentication_entry_point
             custom_authenticators:
-                - ajajaj.identity.api_token_authenticator
+                - ajajaj.identity.access_token_authenticator
 
     # Deliberately open, and this is not an oversight. Authorization is named per operation by
     # RequiresPermission — an endpoint names a permission, and which roles hold it is a

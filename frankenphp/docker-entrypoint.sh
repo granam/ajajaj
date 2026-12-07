@@ -13,6 +13,10 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 			exit 1
 		fi
 		composer install --prefer-dist --no-progress --no-interaction
+
+		# A development key pair in var/jwt/, made once. Production never gets here: its keys
+		# are injected (config/packages/lexik_jwt_authentication.yaml).
+		bin/generate-jwt-keys.sh
 	fi
 
 	# Migrations run only where a console exists to run them. Deliberately skipped

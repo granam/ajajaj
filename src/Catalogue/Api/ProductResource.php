@@ -282,7 +282,8 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'ASCII. Distinguish by `type`.',
                     ),
                     '401' => new ResponseModel(
-                        description: 'No usable credential. Send one as `Authorization: Bearer <token>`.',
+                        description: 'No usable credential. Send an access token from `POST /auth/token` as '
+                            . '`Authorization: Bearer <accessToken>`.',
                     ),
                     '403' => new ResponseModel(
                         description: 'The credential is valid but its holder lacks '
@@ -383,7 +384,8 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                         description: 'The body was empty, was not JSON, or was JSON that is not an object.',
                     ),
                     '401' => new ResponseModel(
-                        description: 'No usable credential. Send one as `Authorization: Bearer <token>`.',
+                        description: 'No usable credential. Send an access token from `POST /auth/token` as '
+                            . '`Authorization: Bearer <accessToken>`.',
                     ),
                     '403' => new ResponseModel(
                         description: 'The credential is valid but its holder lacks '

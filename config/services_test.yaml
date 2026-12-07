@@ -93,10 +93,22 @@ services:
         alias: ajajaj.authorization.permission_registry
         public: true
 
-    # The token issuer, so a test can mint a credential the authenticator will accept rather
-    # than reaching into how tokens are hashed — which would be a second copy of that rule.
-    test.ajajaj.identity.api_tokens:
-        alias: ajajaj.identity.api_tokens
+    # The token issuers, so a test can mint a credential the authenticator will accept rather
+    # than reaching into how tokens are signed or hashed — which would be a second copy of that rule.
+    test.ajajaj.identity.access_tokens:
+        alias: ajajaj.identity.access_tokens
+        public: true
+    test.ajajaj.identity.refresh_tokens:
+        alias: ajajaj.identity.refresh_tokens
+        public: true
+    test.ajajaj.identity.opaque_tokens:
+        alias: ajajaj.identity.opaque_tokens
+        public: true
+    test.security.user_password_hasher:
+        alias: security.user_password_hasher
+        public: true
+    test.lexik_jwt_authentication.key_loader:
+        alias: lexik_jwt_authentication.key_loader
         public: true
 
     test.doctrine.orm.default_entity_manager:

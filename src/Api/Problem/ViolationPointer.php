@@ -40,6 +40,14 @@ readonly class ViolationPointer
     }
 
     /**
+     * A top-level member of the body, named as the client spelt it.
+     */
+    public static function fromMemberName(string $member): string
+    {
+        return '/' . self::escape($member);
+    }
+
+    /**
      * RFC 6901 §3: `~` becomes `~0` and `/` becomes `~1`, in that order — reversing them
      * would turn a literal `~1` into a `/`.
      *

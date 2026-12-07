@@ -13,6 +13,8 @@
         "api-platform/symfony": "^4",
         "doctrine/doctrine-bundle": "^3.3",
         "doctrine/orm": "^3.6",
+        "lcobucci/jwt": "^5.5",
+        "lexik/jwt-authentication-bundle": "^3.2",
         "nextras/migrations": "^3.4",
         "phpdocumentor/type-resolver": "^2.0",
         "phpstan/phpdoc-parser": "^2.3",

@@ -375,7 +375,7 @@ proposal to argue with, not a settled scope.
 
 **Pre-1.0: no release yet, and nothing promised to stay.** The catalogue API exists: products are read
 with their variants, prices, availability and translations, filtered and paged by keyset, and
-created and changed through `POST` and `PATCH`. So do authentication by API token, permissions,
+created and changed through `POST` and `PATCH`. So do login with short-lived access tokens and refresh tokens, permissions,
 idempotent writes and RFC 9457 errors. It
 runs on Symfony 7.4 LTS, in FrankenPHP worker mode.
 

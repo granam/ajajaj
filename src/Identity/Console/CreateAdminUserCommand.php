@@ -78,7 +78,7 @@ class CreateAdminUserCommand extends Command
         $password = $this->password($style, $input);
 
         try {
-            $created = $this->adminUsers->create($email, $password, $displayName, $role);
+            $this->adminUsers->create($email, $password, $displayName, $role);
         } catch (RoleNotFound $missing) {
             $style->error($missing->getMessage());
 
@@ -88,13 +88,10 @@ class CreateAdminUserCommand extends Command
         $this->entityManager->flush();
 
         $style->success(\sprintf('Created %s with the role "%s".', $email, $role));
-
-        // Shown once, because only its hash is stored and nothing can recover it afterwards.
-        $style->writeln('Its API token, which is not recoverable and is shown only now:');
-        $style->writeln('');
-        $style->writeln('  ' . $created['token']);
-        $style->writeln('');
-        $style->writeln('Send it as: <comment>Authorization: Bearer ' . $created['token'] . '</comment>');
+        $style->writeln(
+            'Log in with <comment>POST /auth/token</comment> and <comment>{"email": …, "password": …}</comment>, '
+            . 'then send the accessToken as <comment>Authorization: Bearer …</comment>.',
+        );
 
         return Command::SUCCESS;
     }

@@ -25,3 +25,11 @@ passthru($console . ' doctrine:database:create --if-not-exists');
 // migrations:reset drops the schema and replays every migration onto it, so the two
 // steps Doctrine needed are one command here.
 passthru($console . ' ajajaj:migrations:reset --no-interaction');
+// The keys access tokens are signed with; CI starts from a checkout that has none.
+passthru(\escapeshellarg(dirname(__DIR__) . '/bin/generate-jwt-keys.sh'), $keysGenerated);
+
+if ($keysGenerated !== 0) {
+    \fwrite(\STDERR, 'No signing keys for access tokens: bin/generate-jwt-keys.sh failed.' . \PHP_EOL);
+
+    exit(1);
+}

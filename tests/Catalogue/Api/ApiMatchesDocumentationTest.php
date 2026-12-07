@@ -243,6 +243,56 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
         }
     }
 
+    #[Test]
+    public function a_token_pair_matches_its_published_schema(): void
+    {
+        AuthenticatedClient::account($this->client, ['catalogue.product:write'], 'documented@example.test');
+
+        $this->client->request(
+            'POST',
+            '/auth/token',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: (string) \json_encode(['email' => 'documented@example.test', 'password' => AuthenticatedClient::PASSWORD]),
+        );
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $refreshToken = ResponseBody::json($this->client->getResponse())['refreshToken'];
+        $this->validateResponseAgainstSpec('post', '/auth/token', $this->client->getResponse());
+
+        $this->client->request(
+            'POST',
+            '/auth/token/refresh',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: (string) \json_encode(['refreshToken' => $refreshToken]),
+        );
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $this->validateResponseAgainstSpec('post', '/auth/token/refresh', $this->client->getResponse());
+    }
+
+    #[Test]
+    public function every_kind_of_token_error_matches_the_published_problem_schema(): void
+    {
+        foreach ([
+            '/auth/token' => [
+                '{"email": "nobody@example.test", "password": "wrong"}' => 'refused credentials',
+                '{"email": "nobody@example.test"}' => 'a missing member',
+                '{"email": 1, "password": 2, "extra": 3}' => 'several bad members',
+                'not json at all' => 'an unreadable body',
+            ],
+            '/auth/token/refresh' => [
+                '{"refreshToken": "ajajaj_unknown"}' => 'an unknown refresh token',
+                '{}' => 'a missing member',
+            ],
+        ] as $path => $bodies) {
+            foreach ($bodies as $body => $kind) {
+                $this->client->request('POST', $path, server: ['CONTENT_TYPE' => 'application/json'], content: $body);
+
+                self::assertGreaterThanOrEqual(400, $this->client->getResponse()->getStatusCode(), $kind);
+
+                $this->validateResponseAgainstSpec('post', $path, $this->client->getResponse());
+            }
+        }
+    }
+
     /**
      * `next` and `total` are both conditionally present, so a page that has neither and a
      * page that has both are genuinely different shapes — a schema can describe one and be

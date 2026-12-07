@@ -1,0 +1,29 @@
+# The signing keys of the access tokens, and nothing else of the bundle.
+#
+# Lexik is installed for its key handling: a key given as a path or as the PEM text itself, an
+# optional passphrase, and `additional_public_keys` (file paths only) for rotation. Not its
+# `lexik:jwt:generate-keypair`, which makes ES256 keys on the wrong curve: bin/generate-jwt-keys.sh.
+# Its authenticator, token manager and encoder stay unused, for the reasons in
+# docs/implementation/authorization.md: they answer a failure with a body of their own rather
+# than a problem, write `roles` into every token, and judge expiry by `time()`, which the
+# application clock cannot reach. Ajajaj\Identity\Token\JwtAccessTokens signs and verifies.
+#
+# Keys are generated outside the image and injected: a deployment sets AJAJAJ_JWT_SECRET_KEY
+# and AJAJAJ_JWT_PUBLIC_KEY. The defaults point into var/, which .dockerignore keeps out of
+# every image and where development and tests generate a pair when there is none. Production
+# generates nothing, so a deployment that forgot its keys answers 500 to the first token request
+# instead of signing with a key nobody chose.
+parameters:
+    ajajaj.identity.jwt.secret_key_default: '%kernel.project_dir%/var/jwt/private.pem'
+    ajajaj.identity.jwt.public_key_default: '%kernel.project_dir%/var/jwt/public.pem'
+    ajajaj.identity.jwt.passphrase_default: ''
+
+lexik_jwt_authentication:
+    secret_key: '%env(default:ajajaj.identity.jwt.secret_key_default:AJAJAJ_JWT_SECRET_KEY)%'
+    public_key: '%env(default:ajajaj.identity.jwt.public_key_default:AJAJAJ_JWT_PUBLIC_KEY)%'
+    pass_phrase: '%env(default:ajajaj.identity.jwt.passphrase_default:AJAJAJ_JWT_PASSPHRASE)%'
+    encoder:
+        # ECDSA rather than Lexik's default RS256: a P-256 key fits an environment variable on
+        # one screen, and its signature is 64 bytes where RSA-2048's is 256, paid again in the
+        # Authorization header of every request.
+        signature_algorithm: ES256

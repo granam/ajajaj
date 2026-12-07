@@ -7,6 +7,8 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    ajajaj.identity.access_token.lifetime_seconds: 600
+    ajajaj.identity.refresh_token.lifetime_seconds: 604800
 
 services:
     # default configuration for services in *this* file
@@ -523,15 +525,40 @@ services:
 
     # Issuing and lookup live in one service so they cannot hash differently — a pair that
     # disagreed would mint tokens nothing could ever authenticate.
-    ajajaj.identity.api_tokens:
-        class: Ajajaj\Identity\Security\RandomApiTokens
-    Ajajaj\Identity\Security\ApiTokens:
-        alias: ajajaj.identity.api_tokens
+    ajajaj.identity.opaque_tokens:
+        class: Ajajaj\Identity\Token\RandomOpaqueTokens
+    Ajajaj\Identity\Token\OpaqueTokens:
+        alias: ajajaj.identity.opaque_tokens
 
-    ajajaj.identity.api_token_authenticator:
-        class: Ajajaj\Identity\Security\ApiTokenAuthenticator
-    Ajajaj\Identity\Security\ApiTokenAuthenticator:
-        alias: ajajaj.identity.api_token_authenticator
+    # Lifetimes from the two surveyed cores that publish theirs: Shopware's access token is
+    # PT10M, Saleor's 5 minutes; Shopware's refresh token is P1W, Saleor's 30 days.
+    ajajaj.identity.access_tokens:
+        class: Ajajaj\Identity\Token\JwtAccessTokens
+        arguments:
+            $keys: '@lexik_jwt_authentication.key_loader'
+            $signatureAlgorithm: '%lexik_jwt_authentication.encoder.signature_algorithm%'
+            $lifetimeSeconds: '%ajajaj.identity.access_token.lifetime_seconds%'
+            $clockSkewSeconds: '%lexik_jwt_authentication.clock_skew%'
+    Ajajaj\Identity\Token\AccessTokens:
+        alias: ajajaj.identity.access_tokens
+
+    ajajaj.identity.refresh_tokens:
+        class: Ajajaj\Identity\Token\DoctrineRefreshTokens
+        arguments:
+            $lifetimeSeconds: '%ajajaj.identity.refresh_token.lifetime_seconds%'
+    Ajajaj\Identity\Token\RefreshTokens:
+        alias: ajajaj.identity.refresh_tokens
+
+    ajajaj.identity.access_token_authenticator:
+        class: Ajajaj\Identity\Security\AccessTokenAuthenticator
+    Ajajaj\Identity\Security\AccessTokenAuthenticator:
+        alias: ajajaj.identity.access_token_authenticator
+
+    ajajaj.identity.access_token_processor:
+        class: Ajajaj\Identity\Api\AccessTokenProcessor
+        tags: [ 'api_platform.state_processor' ]
+    Ajajaj\Identity\Api\AccessTokenProcessor:
+        alias: ajajaj.identity.access_token_processor
 
     ajajaj.identity.authentication_entry_point:
         class: Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint
@@ -796,3 +823,8 @@ services:
         class: Ajajaj\Identity\Api\Problem\AuthenticationRequiredDocumentation
     Ajajaj\Identity\Api\Problem\AuthenticationRequiredDocumentation:
         alias: ajajaj.identity.authentication_required_documentation
+
+    ajajaj.identity.credentials_rejected_documentation:
+        class: Ajajaj\Identity\Api\Problem\CredentialsRejectedDocumentation
+    Ajajaj\Identity\Api\Problem\CredentialsRejectedDocumentation:
+        alias: ajajaj.identity.credentials_rejected_documentation

@@ -15,14 +15,15 @@ application's `/openapi.json`, generated from the same declarations this list is
 | `/errors/api-format-not-supported` | Ask in `Accept` for a media type this API serves, listed in `metadata.expected.allowed` when it is known. |
 | `/errors/api-version-not-available` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`: this endpoint cannot produce the version asked for, though other endpoints may. |
 | `/errors/api-version-not-supported` | Ask in `Accept` for one of the versioned media types in `metadata.expected.allowed`. |
-| `/errors/authentication-required` | Send a valid bearer token in `Authorization`. |
+| `/errors/authentication-required` | Send a valid access token as `Authorization: Bearer …`; get one, or a fresh one, from `POST /auth/token` or `POST /auth/token/refresh`. |
+| `/errors/credentials-rejected` | Log in again with the e-mail and password: the credentials sent to `/auth/token` were refused, or the refresh token is no longer usable. |
 | `/errors/currency-not-priced` | Ask in a currency the shop prices in. |
 | `/errors/cursor-unreadable` | Start the listing again from its first page; a cursor is opaque. |
 | `/errors/filter-field-unknown` | Nothing on the client side: server code filtered on a field that does not exist. Report it. |
 | `/errors/idempotency-key-reused` | Use a new `Idempotency-Key`: this one belongs to a different request. |
 | `/errors/idempotency-key-unusable` | Send a key of at most 255 printable ASCII characters. |
 | `/errors/idempotency-store-unavailable` | Retry later. A request without `Idempotency-Key` is not affected. |
-| `/errors/permission-denied` | The token is valid but lacks the permission in `metadata.expected.permission`. |
+| `/errors/permission-denied` | The token is valid but its holder lacks the permission in `metadata.expected.permission`. |
 | `/errors/product-not-found` | Check the product code in the path. |
 | `/errors/query-parameter-has-wrong-shape` | Send the parameter under the spelling the endpoint accepts: `name[]` for a list, `name` for one value. |
 | `/errors/query-parameter-invalid` | Send a value that satisfies `metadata.expected`. |

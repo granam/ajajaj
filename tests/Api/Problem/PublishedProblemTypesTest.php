@@ -32,6 +32,7 @@ class PublishedProblemTypesTest extends KernelTestCase
             'api-version-not-available' => 'API version not available',
             'api-version-not-supported' => 'API version not supported',
             'authentication-required' => 'Authentication required',
+            'credentials-rejected' => 'Credentials rejected',
             'currency-not-priced' => 'Currency not priced',
             'cursor-unreadable' => 'Cursor unreadable',
             'filter-field-unknown' => 'Filter field unknown',

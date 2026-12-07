@@ -121,6 +121,7 @@ evidence, and the evidence is cited there.
 | Catalogue reads are public; writes name a permission, never a role | [authorization.md](docs/implementation/authorization.md) |
 | The pipeline carries the **viewer**, and a cache key folds it in | [pipeline-cache-key.md](docs/implementation/pipeline-cache-key.md) |
 | The first admin is a console command; the `super-admin` role is a migration | [authorization.md](docs/implementation/authorization.md) |
+| A short JWT names the user and nothing more; a rotated refresh token renews it | [authorization.md](docs/implementation/authorization.md) |
 | Negotiation answers before authorization; the firewall sits between them | [authorization.md](docs/implementation/authorization.md) |
 | A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
 | PostgreSQL is the committed engine; every place it binds is a seam | [docs/database-engine.md](docs/database-engine.md) |
@@ -396,8 +397,9 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
 
 ## Authorization: an endpoint names a permission, and the answer is a row
 
-- Both product writes require `catalogue.product:write`. Catalogue reads, `/`, `/openapi.json` and
-  `/health` are public **by decision**.
+- Both product writes require `catalogue.product:write`. Catalogue reads, `/`, `/openapi.json`,
+  `/health` and the token endpoints `/auth/token` and `/auth/token/refresh` are public **by
+  decision**.
 - The requirement travels on the operation as `RequiresPermission::KEY` in `extraProperties`. **Do
   not use API Platform's `security:`**, and never name a role.
 - `PermissionListener` resolves the operation from `_api_resource_class` and `_api_operation_name`.
@@ -405,10 +407,17 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
   nothing.**
 - 401 (`authentication-required`) and 403 (`permission-denied`) are different answers.
 - The firewall must stay `lazy: true` (otherwise the public catalogue answers 401), and `/health`
-  stays `security: false`, not `PUBLIC_ACCESS`. `ApiTokenAuthenticator::supports()` returns `false`,
+  and `/auth/token*` stay `security: false`, not `PUBLIC_ACCESS` (a refresh sends the expired
+  access token along). `AccessTokenAuthenticator::supports()` returns `false`,
   **never `null`**.
-- Tokens are opaque `ajajaj_…` bearer tokens, and only their SHA-256 is stored (deliberately not a
-  password hash).
+- An access token is an ES256 JWT naming only the user (`sub`, `iat`, `nbf`, `exp`), 10 minutes,
+  from `POST /auth/token`. **Never put roles or permissions in it**: they are read per request, so a
+  revocation works before expiry. Lexik holds the keys; `JwtAccessTokens` signs with lcobucci/jwt
+  and the application clock (Lexik's released encoder judges expiry by `time()`). Keys come from
+  `bin/generate-jwt-keys.sh`, **never `lexik:jwt:generate-keypair`**: its ES256 key is secp256k1.
+- A refresh token is opaque (`ajajaj_…`, only its SHA-256 stored), 7 days, spent by each refresh;
+  a spent one presented again revokes its whole chain. Every refused token request is one
+  `credentials-rejected`, and nothing sent to `/auth/token*` is echoed into a problem.
 - The first admin is `ajajaj:admin:create`; the `super-admin` role is a `basic-data` migration.
   Never put a credential in a migration.
 - The flattened permission set is not cached; on a resident service it would be the next request's

@@ -51,21 +51,135 @@ authenticator still runs, so a probe sending a malformed `Authorization` header 
 refused and the container marked unhealthy. A test asserts exactly that case, because nothing
 else distinguishes the two configurations.
 
-**`ApiTokenAuthenticator::supports()` returns `false`, never `null`.** Symfony reads `null` as
+**`AccessTokenAuthenticator::supports()` returns `false`, never `null`.** Symfony reads `null` as
 *lazy* — "authenticate when someone asks who the user is" — not as "no opinion", so returning
 it runs the authenticator on every anonymous read and 401s the catalogue. Verified against
 `AuthenticatorManager::supports()`, which folds `null` into a `$lazy` flag rather than skipping
 the authenticator.
 
-**Tokens are opaque bearer tokens, and only their SHA-256 is stored.** The table must not be a
-list of working credentials — a dump or a read-only replica would otherwise hand over every
-account. Not a password hash, deliberately: the token is 32 bytes from the CSPRNG, so there is
-nothing to guess and a work factor would only slow every authenticated request, while a
-per-token salt would turn an index lookup into a table scan. The `ajajaj_` prefix is what makes
-a leaked token recognisable to a secret scanner.
+## Tokens: a short JWT names the user, a rotated refresh token renews it
 
-The shape is `Authorization: Bearer …` precisely so JWTs can replace the implementation without
-a client, a test or a `vary` header changing.
+**A request carries an access token: an ES256-signed JWT whose claims are `sub` (the user's id),
+`iat`, `nbf` and `exp`, and nothing else.** No roles, no permissions, no e-mail. What the holder
+may do is still read from the database on every request (`TokenStorageViewerResolver`), and the
+user is loaded on every request too, so a revoked role answers 403 and a deactivated account 401
+on the next request, while the token itself is still valid. That is the property Medusa gives up
+by reading roles from its JWT, and the reason this design exists (docs/auth.md). Tests pin both.
+
+**`POST /auth/token` exchanges an e-mail and password for an access token and a refresh token;
+`POST /auth/token/refresh` exchanges a refresh token for a new pair.** Both are API Platform
+operations with a processor, not plain controllers: they are negotiated, documented and
+error-rendered like every other endpoint, and needed no OpenAPI decorator. The issue planned a
+plain controller and a global decorator; the operation is the simpler of the two and leaves the
+two existing decorators' `decoration_priority` alone. Both answer `Cache-Control: no-store`
+(RFC 6749 §5.1).
+
+**Lifetimes: access 10 minutes, refresh 7 days**, the parameters
+`ajajaj.identity.access_token.lifetime_seconds` and `…refresh_token.lifetime_seconds`. Taken from
+the two surveyed cores that publish theirs: Shopware's `PT10M` access and `P1W` refresh, Saleor's
+5 minutes and 30 days. The shorter refresh lifetime of the two, because a refresh renews itself
+(each one issues a successor good for another 7 days), so an active client is never logged out by
+it, and an abandoned session dies within a week.
+
+**A refresh token is opaque, `ajajaj_` plus 32 CSPRNG bytes, stored only as its SHA-256**
+(`RandomOpaqueTokens`, the generator the old API tokens used). The table must not be a list of
+working credentials. Not a password hash, deliberately: there is nothing to guess, and a per-token
+salt would turn an index lookup into a table scan. The prefix lets a secret scanner recognise one.
+
+**Every refresh spends the token it is given, and a spent token presented again revokes its
+whole chain.** Each login starts a `family`; every successor inherits it. Spending is one
+conditional `UPDATE … WHERE used_at IS NULL`, so two refreshes racing on one token cannot both
+win, and the successor is written in the same transaction: the loser waits on the spent row's
+lock, so its `DELETE` of the family sees the winner's successor and takes it too (a probe racing
+two refreshes 40 times left 39 successors alive before that). The `DELETE` repeats until it
+removes nothing, because one that waited on a row cannot see a successor committed meanwhile. A
+replay is recognised before the token's expiry or the account's state is looked at, so a
+deactivated account's chain is revoked too; and a refresh a deactivated account is refused
+still spends its token, so presenting it again after a reactivation revokes the chain. The access
+token is signed inside the same transaction, so a refresh that fails to sign spends nothing and
+the client's retry is not taken for a replay. A second use means the token was
+copied, and the server cannot tell the copy from the original, so every refresh token of that
+family is deleted and the owner logs in again. Access tokens already issued in it are not
+revoked: they run out within 10 minutes, the price of not looking each one up. This is the refresh
+token rotation with reuse detection that the OAuth 2.0 Security BCP (RFC 9700) recommends for
+clients that cannot hold a secret. Another login of the same account is
+another family and keeps working. The cost: a client that retries a refresh after losing the
+response is logged out. Documented on the operation.
+
+**Every refused token request is one answer, `401 credentials-rejected`, with empty `metadata`:**
+an unknown e-mail, a wrong password, a deactivated account, a refresh token unknown, expired or
+spent. An unknown e-mail still pays for a password hash, and a deactivated account is checked
+after the hash, so timing does not tell them apart either. **Nothing sent to these endpoints is
+echoed into a problem**, not even a misspelt member's value: `{"pasword": "…"}` carries a
+password, and problem bodies get logged. A 422 names the member and the value's type only.
+
+**The token endpoints sit outside the firewall** (`security: false` on `^/auth/token(/|$)`).
+A client refreshing usually still sends the access token that just expired, and the bearer
+authenticator would answer that with 401 before the refresh could run.
+
+**A login re-hashes the password when `password_hashers: auto` would choose differently now**
+(`needsRehash()`), which is what `security.yaml` promised and nothing did before a login existed.
+
+### Lexik holds the keys; lcobucci/jwt signs
+
+`LexikJWTAuthenticationBundle` is installed and configured, and only its key handling is used:
+`secret_key`, `public_key`, `pass_phrase` and `additional_public_keys` through its key loader.
+`JwtAccessTokens` signs and verifies with `lcobucci/jwt`, which
+Lexik itself uses and which is now a direct requirement. Lexik's own authenticator, token manager
+and encoder are deliberately not used:
+
+- **They judge expiry by `time()`** in v3.2.0, the latest release (December 2025):
+  `LoadedJWS::checkExpiration()` compares `exp` with the wall clock, so no `MockClock` reaches it
+  and the clock rule (`clock.md`) would have an exception. Lexik's `3.x` branch reads
+  `Clock::get()` instead since its PR #1204 (February 2026), unreleased as of December 2026; once
+  released, this reason is gone and the two below remain.
+- **Their failures answer in a body of their own** (`JWTAuthenticationFailureResponse`, `{code,
+  message}`), a second error shape beside RFC 9457, and through events rather than an exception
+  the one renderer sees.
+- **Their token manager writes `roles` and the username into every token**, the opposite of the
+  rule above.
+
+Only asymmetric algorithms are accepted (`ES*`, `RS*`): Lexik's HMAC mode signs with the private
+key's text as the secret. ES256 is configured: a P-256 key fits an environment variable, and its
+signature is 64 bytes against RSA-2048's 256, paid in the `Authorization` header of every request.
+
+**Not `lexik:jwt:generate-keypair`**: for ES256 it makes a key on `secp256k1`, where RFC 7518
+§3.4 requires P-256, so every standard verifier refuses the signatures (lcobucci checks only the
+key's size, so this application would not notice). `bin/generate-jwt-keys.sh` makes a P-256 pair,
+and `JwtAccessTokens` refuses to sign with an ECDSA key on any curve but its algorithm's.
+
+### Keys are generated outside the image and injected
+
+`AJAJAJ_JWT_SECRET_KEY` and `AJAJAJ_JWT_PUBLIC_KEY` hold a path to a mounted secret or the PEM
+text itself; `AJAJAJ_JWT_PASSPHRASE` is optional. They default to `var/jwt/private.pem` and
+`public.pem`, which `.dockerignore` keeps out of every image. The development entrypoint and
+`tests/bootstrap.php` run `bin/generate-jwt-keys.sh`, so a checkout gets a pair on first boot.
+Production generates nothing: a deployment without keys answers 500 to its first token request,
+and a log line naming the key, rather than signing with a key it never chose. Rotating a key:
+deploy the new pair and list the old public key in
+`lexik_jwt_authentication.additional_public_keys` until its tokens have expired (10 minutes).
+**Those entries must be file paths**: Lexik refuses PEM text there, on every bearer request. A
+retired key of another type or size (after a change of algorithm) is skipped; one that cannot be
+read fails the request, so a broken one is noticed rather than quietly refusing its tokens.
+
+### What was removed
+
+The opaque API tokens (`user_api_token`) are gone, with every token issued so far; their holders
+log in at `/auth/token`. `ajajaj:admin:create` no longer prints a token. A long-lived machine
+credential, which the `label` column hinted at, is not offered: a machine logs in and refreshes
+like anyone else. If an integration needs one, it is a separate credential type with its own
+issue.
+
+### Known gaps
+
+- **Login is not rate-limited**, so the password endpoint can be guessed against. It belongs with
+  the write limiter in #72, which needs the same shared store.
+- **Spent and expired refresh tokens are never deleted**; the table grows by one row per refresh.
+  A periodic `DELETE … WHERE expires_at < :now` is the fix, and needs a scheduler this project
+  does not have yet.
+- **E-mail matching is exact**, so `Admin@example.test` does not log in as `admin@example.test`.
+  `User` stores the address as given (RFC 5321 makes the local part case-sensitive); folding
+  belongs with registration, which does not exist yet.
 
 **The first administrator is `ajajaj:admin:create`; the `super-admin` role is a `basic-data`
 migration.** That split is the code/data line applied to bootstrapping: a role is data every

@@ -28,7 +28,7 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  */
 class AuthenticationRequired extends UnauthorizedHttpException implements ProvidesApiProblem
 {
-    private const string CHALLENGE = 'Bearer realm="ajajaj"';
+    public const string CHALLENGE = 'Bearer realm="ajajaj"';
 
     public function __construct(string $message = 'This operation needs a credential.', ?\Throwable $previous = null)
     {

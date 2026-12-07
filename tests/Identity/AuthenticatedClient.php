@@ -7,9 +7,10 @@ namespace Ajajaj\Tests\Identity;
 use Ajajaj\Authorization\Permission\Permission;
 use Ajajaj\Identity\Entity\Role;
 use Ajajaj\Identity\Entity\User;
-use Ajajaj\Identity\Entity\UserApiToken;
+use Ajajaj\Identity\Token\JwtAccessTokens;
 use Ajajaj\Tests\FixedClock;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * Builds an account holding exactly the permissions a test names, and the header that
@@ -22,6 +23,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
  */
 readonly class AuthenticatedClient
 {
+    public const string PASSWORD = 'correct horse battery staple';
+
     /**
      * @param list<string> $permissionNames
      *
@@ -31,16 +34,27 @@ readonly class AuthenticatedClient
         KernelBrowser $client,
         array $permissionNames,
         string $email = 'admin@example.test',
-        ?\DateTimeImmutable $tokenExpiresAt = null,
         bool $active = true,
     ): array {
-        $container = $client->getContainer();
+        $user = self::account($client, $permissionNames, $email, $active);
 
-        // Fetched by the test-only public aliases rather than by class name: the real
-        // services are private, and phpstan-symfony resolves both ids to their classes, so
-        // no narrowing assert is needed — one would be a claim the analyser has already proved.
+        return self::bearer($client->getContainer()->get('test.ajajaj.identity.access_tokens')->issue($user)->token);
+    }
+
+    /**
+     * An account whose password is {@see PASSWORD}, for a test that logs in itself.
+     *
+     * @param list<string> $permissionNames
+     */
+    public static function account(
+        KernelBrowser $client,
+        array $permissionNames,
+        string $email = 'admin@example.test',
+        bool $active = true,
+    ): User {
+        $container = $client->getContainer();
         $entityManager = $container->get('test.doctrine.orm.default_entity_manager');
-        $tokens = $container->get('test.ajajaj.identity.api_tokens');
+        $hasher = $container->get('test.security.user_password_hasher');
 
         $now = FixedClock::instant();
 
@@ -51,16 +65,42 @@ readonly class AuthenticatedClient
         );
         $entityManager->persist($role);
 
-        $user = new User($email, 'not-used-by-token-authentication', $now, $active);
+        $user = new User($email, '', $now, $active);
+        $user->setPassword($hasher->hashPassword($user, self::PASSWORD));
         $entityManager->persist($user);
         $entityManager->persist($user->assign($role, $now));
 
-        $issued = $tokens->issue();
-        $entityManager->persist(new UserApiToken($user, $issued['hash'], 'test', $now, $tokenExpiresAt));
-
         $entityManager->flush();
 
-        return ['HTTP_AUTHORIZATION' => 'Bearer ' . $issued['token']];
+        return $user;
+    }
+
+    /**
+     * An access token signed with the application's keys and lifetime, as if issued at
+     * `$issuedAt`, so a test can hold one that has already expired.
+     *
+     * @return array{HTTP_AUTHORIZATION: string}
+     */
+    public static function issuedAt(KernelBrowser $client, User $user, \DateTimeImmutable $issuedAt): array
+    {
+        $container = $client->getContainer();
+        $accessTokens = new JwtAccessTokens(
+            $container->get('test.lexik_jwt_authentication.key_loader'),
+            $container->getParameter('lexik_jwt_authentication.encoder.signature_algorithm'),
+            new MockClock($issuedAt),
+            $container->getParameter('ajajaj.identity.access_token.lifetime_seconds'),
+            0,
+        );
+
+        return self::bearer($accessTokens->issue($user)->token);
+    }
+
+    /**
+     * @return array{HTTP_AUTHORIZATION: string}
+     */
+    public static function bearer(string $accessToken): array
+    {
+        return ['HTTP_AUTHORIZATION' => 'Bearer ' . $accessToken];
     }
 
     /**
@@ -88,6 +128,23 @@ readonly class AuthenticatedClient
         \assert($user instanceof User);
 
         $user->deactivate();
+        $entityManager->flush();
+    }
+
+    /**
+     * Takes every role away from an account, leaving the account itself active.
+     */
+    public static function revokeRoles(KernelBrowser $client, string $email): void
+    {
+        $entityManager = $client->getContainer()->get('test.doctrine.orm.default_entity_manager');
+
+        $user = $entityManager->getRepository(User::class)->findOneBy(['email' => $email]);
+        \assert($user instanceof User);
+
+        foreach ($user->getRoleAssignments()->toArray() as $assignment) {
+            $user->getRoleAssignments()->removeElement($assignment);
+        }
+
         $entityManager->flush();
     }
 }
