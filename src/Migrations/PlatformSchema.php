@@ -56,13 +56,9 @@ readonly class PlatformSchema
     }
 
     /**
-     * Whether this platform has sequences at all.
-     *
-     * Asked rather than assumed, because the answer decides whether a migration may declare
-     * one: PostgreSQL and Oracle have them, MySQL and MariaDB do not. A port on a
-     * sequence-less engine replaces {@see \Ajajaj\Catalogue\Code\CodeGenerator} with something
-     * that needs none, so it has none to declare — the guarantee `nextval` gave is not
-     * inherited.
+     * Whether DBAL's platform can render sequences. That is not whether the engine has them:
+     * it says yes for PostgreSQL, Oracle and SQL Server and no for MySQL, which has none, and for
+     * MariaDB, which has them. A port there cannot declare one in a rendered migration.
      *
      * A migration serving both engines branches on this; one declaring a sequence
      * unconditionally is refused by {@see createSequence()} rather than silently ignored.

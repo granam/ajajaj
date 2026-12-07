@@ -25,10 +25,9 @@ use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
  * Named after the prefix rather than the entity because the generator is prefix-keyed:
  * products and variants do not share numbering, and a shop may add a prefix of its own.
  *
- * This listener exists only because the codes come from sequences. A port whose engine has
- * none — MySQL and MariaDB — implements {@see CodeGenerator} with something else and has
- * no orphan sequence to describe, so it drops this service rather than reimplementing it.
- * See docs/database-engine.md.
+ * This listener exists only because the codes come from sequences. A MySQL or MariaDB port
+ * drops this service rather than reimplementing it: MySQL has no sequence to describe, and
+ * MariaDB has them but DBAL cannot render the one this adds. See docs/database-engine.md.
  */
 readonly class CodeSequenceSchemaListener
 {

@@ -221,9 +221,8 @@ class SchemaMigrationRenderingTest extends TestCase
     }
 
     /**
-     * So a migration asks before declaring one, which is how a port on a sequence-less engine
-     * runs the same file: it replaces the code generator with something needing no sequence,
-     * and therefore has none to declare.
+     * So a migration asks before declaring one, which is how a port runs the same file where
+     * DBAL renders no sequences. Whatever its code generator needs there, it builds itself.
      */
     #[Test]
     public function a_migration_can_ask_whether_the_platform_has_sequences(): void
@@ -244,7 +243,7 @@ class SchemaMigrationRenderingTest extends TestCase
         self::assertSame(
             '',
             self::render($migration, new MariaDBPlatform()),
-            'Nothing to do on an engine with no sequences, rather than a statement that throws.',
+            'Nothing to do where DBAL renders no sequences, rather than a statement that throws.',
         );
     }
 

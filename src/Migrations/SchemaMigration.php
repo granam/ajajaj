@@ -21,9 +21,9 @@ use Doctrine\DBAL\Schema\Schema;
  *
  * **Structural only, and that boundary is the design rather than a limitation.** A row is not
  * a schema object: the `super-admin` role is inserted with `uuidv7()`, `now()` and
- * `ON CONFLICT DO NOTHING`, none of which is a dialect difference — the first is a function
- * MariaDB does not have, and the third has different semantics under its MySQL spelling. Data
- * migrations therefore stay raw SQL and stay engine-bound, in the same way
+ * `ON CONFLICT DO NOTHING`: the first is spelt `UUID_v7()` on MariaDB 11.7 and later and missing
+ * before, and the third has different semantics under its MySQL spelling. Data migrations
+ * therefore stay raw SQL and stay engine-bound, in the same way
  * {@see \Ajajaj\Catalogue\Code\CodeGenerator} is.
  */
 interface SchemaMigration

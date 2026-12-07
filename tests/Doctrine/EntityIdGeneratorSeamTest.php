@@ -20,7 +20,7 @@ use Symfony\Component\Uid\UuidV7;
 /**
  * PostgreSQL is the committed engine, but every point where that choice binds has to be a
  * seam a port can implement rather than a weld it has to fork. Identity is the sharpest of
- * those points: `uuidv7()` is native to PostgreSQL 18 and exists on no other engine.
+ * those points: `uuidv7()` is PostgreSQL 18's, and other engines lack it or spell it otherwise.
  *
  * The seam works by naming a **service id** in `#[ORM\CustomIdGenerator]` rather than a
  * class. DoctrineBundle autoconfigures the `doctrine.id_generator` tag onto every

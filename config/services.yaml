@@ -271,8 +271,8 @@ services:
     Ajajaj\Catalogue\Translation\RequestedLocale:
         alias: ajajaj.catalogue.requested_locale
 
-    # The identifier generator, and the sharpest of the PostgreSQL seams: uuidv7() is native
-    # to Postgres 18 and exists on no other engine, so a port replaces this one line (see
+    # The identifier generator, and the sharpest of the PostgreSQL seams: it selects
+    # Postgres 18's uuidv7(), so a port re-points this id in config/overrides/ (see
     # docs/database-engine.md).
     #
     # What makes that a one-line change is the `doctrine.id_generator` tag, which

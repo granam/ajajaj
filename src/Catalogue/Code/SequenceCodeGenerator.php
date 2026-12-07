@@ -15,12 +15,13 @@ use Doctrine\DBAL\Connection;
  * and under FrankenPHP worker mode there are many concurrent requests by construction.
  *
  * That property, not the syntax, is what a port to another engine has to replace. MySQL
- * and MariaDB have no sequences at all, and the usual substitute — a counter table, or
- * `AUTO_INCREMENT` on one — rolls back with its transaction, so two concurrent creates can
- * be handed the same code. A port implements {@see CodeGenerator} with whatever its engine
- * can guarantee and decides what to do about that difference; it is a change of guarantee
- * rather than of dialect, which is why this sits behind an interface rather than being
- * rewritten in place. See docs/database-engine.md.
+ * has no sequences, and the usual substitute, a counter table, rolls back with its
+ * transaction: every create waits on one row, and a rolled-back code is reused. A port implements
+ * {@see CodeGenerator} with whatever its engine can guarantee and decides what to do about
+ * that difference; it is a change of guarantee rather than of dialect, which is why this
+ * sits behind an interface rather than being rewritten in place.
+ * MariaDB has sequences and keeps the property, but a port there must not create one while
+ * generating: that commits the open transaction. See docs/database-engine.md.
  *
  * The visible consequence of that safety is gaps — a rolled-back create burns its number.
  * That is correct: a code is an identifier, not a count of products.

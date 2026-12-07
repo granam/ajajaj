@@ -9,9 +9,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * The seam a port to another SQL engine implements. PostgreSQL generates ours natively
- * with `uuidv7()`, which no other engine has: MySQL and MariaDB have `UUID()` (v1) and no
- * v7 at all, and SQL Server has `NEWSEQUENTIALID()`, whose ordering is a different
- * guarantee again. A port therefore supplies its own — most plausibly PHP-side, since
+ * with `uuidv7()`, which other engines lack or spell differently: MariaDB 11.4 has no
+ * `UUID_v7()` while 11.8 does, and SQL Server's `NEWSEQUENTIALID()` orders by a different
+ * guarantee. A port therefore supplies its own — possibly PHP-side, since
  * `Symfony\Component\Uid\Uuid::v7()` exists and the clock-skew argument that rules it out
  * here is an argument about *our* deployment, not a universal one.
  *

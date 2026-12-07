@@ -23,9 +23,9 @@ use Symfony\Component\Uid\Uuid;
  *
  * This is the PostgreSQL implementation of {@see EntityIdGenerator} and the only one this
  * project ships. It is also the sharpest reason the engine seam is a seam rather than a
- * promise of portability: no other engine has `uuidv7()`, so a port supplies its own
- * generator — and in doing so gives up the single-clock argument above, which is a change
- * of guarantee rather than of dialect.
+ * promise of portability: the SQL is PostgreSQL's, so a port supplies its own generator,
+ * and on an engine with no version-7 function gives up the single-clock argument above,
+ * which is a change of guarantee rather than of dialect.
  *
  * It extends `AbstractIdGenerator` as well as implementing the interface, and both halves
  * are load-bearing. The base class is what DoctrineBundle autoconfigures the
