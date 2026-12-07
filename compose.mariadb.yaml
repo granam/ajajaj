@@ -48,10 +48,9 @@ services:
             replicas: 0
 
     mariadb:
-        # 11.4 is the current LTS line, which is what a third party would most plausibly
-        # arrive with. MariaDB rather than MySQL because it is the engine with neither
-        # sequences nor UUIDv7 and a nextras driver that already exists — the one target
-        # where both generator seams are genuinely exercised and nothing else is missing.
+        # 11.4 is an LTS line, which is what a third party would most plausibly arrive with.
+        # MariaDB because nextras already ships its driver and neither core generator works
+        # on it, so a port has to replace both.
         image: mariadb:11.4
         # Same trade as the Postgres service: this database is disposable harness state,
         # so durability is given up for speed.
@@ -85,7 +84,18 @@ services:
         mem_limit: 256m
         volumes:
             - mariadb-data:/var/lib/mysql
+        configs:
+            - source: mariadb-test-database-grant
+              target: /docker-entrypoint-initdb.d/test-database-grant.sql
 
+
+configs:
+    # The image grants its user one database, while the test environment works in that name
+    # plus `_test` (and a ParaTest token). `_` is a wildcard in a GRANT, hence the backslash.
+    # Applied only when the data volume is created.
+    mariadb-test-database-grant:
+        content: |
+            GRANT ALL PRIVILEGES ON `${MARIADB_DB:-ajajaj}\_test%`.* TO '${MARIADB_USER:-ajajaj}'@'%';
 
 volumes:
     mariadb-data: ~

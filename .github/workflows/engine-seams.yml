@@ -8,9 +8,13 @@
 # an unowned red build gets ignored. Triggering by hand keeps a run attached to whoever
 # wanted the answer.
 #
-# This runs a *port*, which lives outside this repository — the core ships the harness and
+# This runs a *port*, which lives outside the core's history — the core ships the harness and
 # no implementation of its own seams, because an in-tree implementation could reach past
 # them and would prove nothing. Point `port-repository` at one.
+#
+# A port's code runs on the runner with the whole workspace mounted writable, so it can rewrite
+# the host-side bin/ wrappers and .git/, which later steps and jobs execute. Dispatch only a
+# port you would merge.
 name: Engine seams
 
 on:
@@ -21,19 +25,22 @@ on:
                 type: choice
                 default: mariadb
                 options:
-                    # Only MariaDB today, and the list is short on purpose. It has neither
-                    # sequences nor UUIDv7, so it exercises both generator seams properly,
+                    # Only MariaDB today, and the list is short on purpose. Neither core
+                    # generator works on it, so a port exercises both generator seams,
                     # and nextras already ships the migration-runner driver it needs.
                     # SQL Server and SQLite have no such driver, so a port there implements
                     # IDriver before a single migration runs; SQLite is out entirely (no
                     # concurrent writers, which is the premise both generators rest on).
                     - mariadb
             port-repository:
-                description: 'Repository supplying the port (owner/name), e.g. granam/ajajaj-mariadb-port'
+                description: 'Repository supplying the port (owner/name); the first one is granam/ajajaj at ref mariadb-port'
                 required: true
             port-ref:
-                description: Branch, tag or SHA of the port to check out
-                default: main
+                description: Branch, tag or SHA of the port to check out; the default suits only granam/ajajaj
+                default: mariadb-port
+
+permissions:
+    contents: read
 
 concurrency:
     # Shares one group with every engine, not one per engine: the objection is the runner's
@@ -64,7 +71,10 @@ jobs:
             # already mounted, so nothing new has to be wired to reach them.
             AJAJAJ_MIGRATIONS_DIR: /app/var/port/migrations
         steps:
+            # The port's code runs with this workspace mounted, .git included.
             - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
 
             - name: Check out the port
               uses: actions/checkout@v6
@@ -72,6 +82,10 @@ jobs:
                   repository: ${{ inputs.port-repository }}
                   ref: ${{ inputs.port-ref }}
                   path: var/port
+                  # The job's own token cannot read a second private repository. Not persisted,
+                  # because the port's code runs while the job does.
+                  token: ${{ secrets.ENGINE_SEAMS_PORT_TOKEN || github.token }}
+                  persist-credentials: false
 
             - name: Resolve build user
               run: |
@@ -117,20 +131,33 @@ jobs:
             # bookkeeping table before reaching a migration. The two must move together.
             - name: Apply the port's configuration
               run: |
-                  if [ ! -d var/port/config ]; then
-                      echo "::error::The port must supply config/ overriding at least nextras_migrations.driver."
+                  if [ ! -d var/port/config ] || [ ! -f var/port/composer.json ]; then
+                      echo "::error::The port must supply composer.json, and config/ overriding at least nextras_migrations.driver."
                       exit 1
                   fi
                   cp -r var/port/config/. config/
 
+            # A Composer path package, so the port's own composer.json says how its classes load.
+            # Nothing unpinned gets in: with Packagist off a requirement the lock file lacks
+            # cannot resolve, and with plugins off Flex cannot fetch and apply recipes.
+            - name: Install the port
+              id: port
+              run: |
+                  PORT_PACKAGE="$(./bin/php -r 'echo json_decode(file_get_contents("var/port/composer.json"), flags: JSON_THROW_ON_ERROR)->name;')"
+                  ./bin/composer config repositories.packagist.org false
+                  ./bin/composer config repositories.port path var/port
+                  ./bin/composer require "$PORT_PACKAGE:@dev" --no-interaction --no-progress --no-audit --no-plugins --no-scripts
+
             # Each step below is one of the assertions docs/engine-seam-verification.md
             # names. They are separate steps rather than one `make` target so a failure
             # says which assertion failed — the point of the exercise is which seam gave
-            # way, not a red tick.
+            # way, not a red tick. Each runs regardless of what the ones before it found,
+            # or the first known gap would hide every later answer.
             - name: Migrations apply from nothing
               run: ./bin/sf --env=test doctrine:database:create --if-not-exists && ./bin/sf --env=test ajajaj:migrations:reset --no-interaction
 
             - name: Mapping matches the schema
+              if: ${{ !cancelled() && steps.port.outcome == 'success' }}
               run: ./bin/sf --env=test doctrine:schema:validate
 
             # The published contract must not vary by engine — the single most important
@@ -144,6 +171,7 @@ jobs:
             # differently, so naming only tests/Api would miss the assertion this step is
             # named for.
             - name: The published contract is unchanged
+              if: ${{ !cancelled() && steps.port.outcome == 'success' }}
               run: ./bin/php vendor/bin/phpunit tests/Api tests/Catalogue/Api
 
             # Recorded rather than fixed. A port that cannot do something is information
@@ -151,6 +179,7 @@ jobs:
             # output of this exercise into a green tick. So the full suite runs for its
             # report and does not decide the job.
             - name: Everything else, recorded not enforced
+              if: ${{ !cancelled() && steps.port.outcome == 'success' }}
               continue-on-error: true
               run: ./bin/php vendor/bin/phpunit
 
@@ -161,14 +190,23 @@ jobs:
             # last PHPUnit invocation is what makes the loaded rows survive to be the result.
             #
             # This is the step that exercises both generators for real: every product gets an
-            # id from EntityIdGenerator and a code from CodeGenerator, which on an engine with
-            # neither uuidv7() nor sequences is precisely the pair a port had to replace.
+            # id from EntityIdGenerator and a code from CodeGenerator, precisely the pair a
+            # port had to replace.
             - name: Fixtures load, exercising both generators
+              if: ${{ !cancelled() && steps.port.outcome == 'success' }}
               run: ./bin/sf --env=test doctrine:fixtures:load --no-interaction
 
             - name: Tear down
               if: always()
               run: docker compose down --volumes --remove-orphans
+
+            # A port may be private, and this runner keeps its workspace between jobs. A step
+            # of its own, so that no other cleanup failing can leave the source behind.
+            - name: Remove the port
+              if: always()
+              run: |
+                  rm -rf var/port
+                  if [ -d vendor ]; then find vendor -maxdepth 2 -xtype l -delete; fi
 
             # config/ is tracked, and "Apply the port's configuration" copied the port's
             # overrides into it. Restoring it here rather than relying on the next job's
@@ -183,5 +221,5 @@ jobs:
             - name: Restore the tracked configuration
               if: always()
               run: |
-                  git checkout -- config/
+                  git checkout -- config/ composer.json composer.lock
                   git clean -fd config/

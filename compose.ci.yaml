@@ -31,8 +31,8 @@ services:
         # Measured at 46 MB idle. PHPStan has come closest to the cap so far: see
         # phpstan.dist.neon before lowering this or adding workers.
         mem_limit: 640m
-        # No ports and no bind mount of the source: the runner checks the repo out into
-        # its own _work directory, and the image is built from it each run.
+        # No ports. compose.yaml's bind mount of the source stays, writable: it is the
+        # runner's own checkout under _work.
         ports: !reset []
 
     postgres:
