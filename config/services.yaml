@@ -431,6 +431,13 @@ services:
     Ajajaj\Authorization\Viewer\ViewerResolver:
         alias: ajajaj.authorization.viewer_resolver
 
+    # Every kernel.request listener that reads what an operation declared asks this, so the
+    # `_api_operation` trap is avoided in one place.
+    ajajaj.api.operation_resolver:
+        class: Ajajaj\Api\ResourceMetadataOperationResolver
+    Ajajaj\Api\OperationResolver:
+        alias: ajajaj.api.operation_resolver
+
     # Enforces what an operation declared. A kernel.request listener rather than a check
     # inside each processor, so an endpoint added tomorrow inherits it without its author
     # knowing this class exists — the same argument ContentNegotiationListener makes.

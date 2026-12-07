@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Ajajaj\Authorization;
 
+use Ajajaj\Api\OperationResolver;
 use Ajajaj\Authorization\Exceptions\PermissionDenied;
 use Ajajaj\Authorization\Permission\PermissionRegistry;
 use Ajajaj\Authorization\Viewer\ViewerResolver;
 use Ajajaj\Exceptions\AuthenticationRequired;
-use ApiPlatform\Metadata\HttpOperation;
-use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 
 /**
@@ -38,7 +36,7 @@ readonly class PermissionListener
     public function __construct(
         private ViewerResolver $viewerResolver,
         private PermissionRegistry $registry,
-        private ResourceMetadataCollectionFactoryInterface $resourceMetadata,
+        private OperationResolver $operationResolver,
     ) {}
 
     public function __invoke(RequestEvent $event): void
@@ -47,7 +45,9 @@ readonly class PermissionListener
             return;
         }
 
-        $operation = $this->operationOf($event->getRequest());
+        // Before the controller, so a refused request never has its body read: otherwise an
+        // unauthenticated caller learns which fields exist from a 422 instead of a 401.
+        $operation = $this->operationResolver->resolve($event->getRequest());
 
         if ($operation === null) {
             return;
@@ -85,34 +85,5 @@ readonly class PermissionListener
         throw $viewer->isAuthenticated()
             ? new PermissionDenied($required)
             : new AuthenticationRequired();
-    }
-
-    /**
-     * The operation this request routes to, built from the route's own defaults.
-     *
-     * **Not read from the `_api_operation` request attribute**, which is the obvious way and
-     * is empty here: API Platform resolves that attribute inside its controller, long after
-     * kernel.request, so a listener reading it sees null on every request and silently
-     * authorizes nothing. That failure is invisible from the outside — every endpoint answers
-     * exactly as it did before the listener existed — which is why this reads the two
-     * attributes the router *does* set (`_api_resource_class`, `_api_operation_name`) and
-     * resolves the operation itself, the same way ApiPlatform's own IriConverter does.
-     *
-     * Authorizing before the controller is the point: a request that will be refused must not
-     * first have its body deserialized, its fields validated or its product fetched. Otherwise
-     * an unauthenticated caller learns which fields exist from the 422 it gets instead of a 401.
-     */
-    private function operationOf(Request $request): ?HttpOperation
-    {
-        $resourceClass = $request->attributes->get('_api_resource_class');
-        $operationName = $request->attributes->get('_api_operation_name');
-
-        if (!\is_string($resourceClass) || !\is_string($operationName)) {
-            return null;
-        }
-
-        $operation = $this->resourceMetadata->create($resourceClass)->getOperation($operationName);
-
-        return $operation instanceof HttpOperation ? $operation : null;
     }
 }

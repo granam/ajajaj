@@ -7,8 +7,7 @@ namespace Ajajaj\Api\Idempotency;
 use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyReused;
 use Ajajaj\Api\Idempotency\Exceptions\IdempotencyKeyUnusable;
 use Ajajaj\Api\Idempotency\Exceptions\RequestAlreadyInFlight;
-use ApiPlatform\Metadata\HttpOperation;
-use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
+use Ajajaj\Api\OperationResolver;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -89,7 +88,7 @@ readonly class IdempotencyListener
 
     public function __construct(
         private IdempotencyStore $store,
-        private ResourceMetadataCollectionFactoryInterface $resourceMetadata,
+        private OperationResolver $operationResolver,
         private ?LoggerInterface $logger = null,
     ) {}
 
@@ -282,7 +281,7 @@ readonly class IdempotencyListener
             return null;
         }
 
-        $operation = $this->operationOf($request);
+        $operation = $this->operationResolver->resolve($request);
 
         if ($operation === null) {
             return null;
@@ -337,19 +336,5 @@ readonly class IdempotencyListener
             (string) $request->headers->get('Content-Type'),
             $request->getContent(),
         ]));
-    }
-
-    private function operationOf(Request $request): ?HttpOperation
-    {
-        $resourceClass = $request->attributes->get('_api_resource_class');
-        $operationName = $request->attributes->get('_api_operation_name');
-
-        if (!\is_string($resourceClass) || !\is_string($operationName)) {
-            return null;
-        }
-
-        $operation = $this->resourceMetadata->create($resourceClass)->getOperation($operationName);
-
-        return $operation instanceof HttpOperation ? $operation : null;
     }
 }

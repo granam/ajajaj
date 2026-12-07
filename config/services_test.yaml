@@ -153,6 +153,9 @@ services:
     test.ajajaj.api.idempotency_valkey:
         alias: ajajaj.api.idempotency_valkey
         public: true
+    test.ajajaj.api.operation_resolver:
+        alias: ajajaj.api.operation_resolver
+        public: true
 
     # The listener itself, so a test can hand its response half a 500 and ask what it does.
     # Provoking a real one through the endpoint is not available — this API is built not to

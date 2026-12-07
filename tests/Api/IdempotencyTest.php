@@ -487,7 +487,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
                 public function forget(string $key): void {}
             },
-            self::getContainer()->get('test.api_platform.metadata.resource.metadata_collection_factory'),
+            self::getContainer()->get('test.ajajaj.api.operation_resolver'),
         );
 
         $request = Request::create('/products', 'POST', content: '{}');
@@ -572,7 +572,7 @@ class IdempotencyTest extends WorkerModeWebTestCase
 
         $listener = new IdempotencyListener(
             $inMemory,
-            self::getContainer()->get('test.api_platform.metadata.resource.metadata_collection_factory'),
+            self::getContainer()->get('test.ajajaj.api.operation_resolver'),
         );
 
         // First request: the key is free, so nothing is replayed and the answer is recorded.
