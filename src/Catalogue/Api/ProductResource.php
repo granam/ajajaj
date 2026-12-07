@@ -6,6 +6,7 @@ namespace Ajajaj\Catalogue\Api;
 
 use Ajajaj\Api\Idempotency\AcceptsIdempotencyKey;
 use Ajajaj\Authorization\RequiresPermission;
+use Ajajaj\Identity\Api\AccessTokenSecuritySchemeOpenApiFactory;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
@@ -198,6 +199,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             validate: false,
             openapi: new OperationModel(
                 summary: 'Create a product.',
+                security: [[AccessTokenSecuritySchemeOpenApiFactory::NAME => []]],
                 description: <<<'MARKDOWN'
                     **`price` is required**, in minor units, and is the only required member:
                     a product cannot exist without one and no default would be right. `code`
@@ -266,12 +268,13 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     new ParameterModel(
                         name: 'Idempotency-Key',
                         in: 'header',
-                        description: 'Unique per request — a UUID is the usual choice. A repeat '
+                        // No `example:`: Swagger UI pre-fills it, and a key must be unique per request.
+                        description: 'Unique per request — a UUID such as '
+                            . '`3f1a9c2e-7b4d-4e51-9a2f-8c6d0e1b5a37` is the usual choice. A repeat '
                             . 'carrying the same key replays the first response instead of creating '
                             . 'again. Remembered for 24 hours.',
                         required: false,
                         schema: ['type' => 'string'],
-                        example: '3f1a9c2e-7b4d-4e51-9a2f-8c6d0e1b5a37',
                     ),
                 ],
                 responses: [
@@ -331,6 +334,7 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             validate: false,
             openapi: new OperationModel(
                 summary: 'Change a product, leaving out what should stay as it is.',
+                security: [[AccessTokenSecuritySchemeOpenApiFactory::NAME => []]],
                 description: <<<'MARKDOWN'
                     **JSON Merge Patch (RFC 7386), sent as
                     `application/merge-patch+json`.** Three states, and the difference between

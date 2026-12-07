@@ -69,10 +69,9 @@ by reading roles from its JWT, and the reason this design exists (docs/auth.md).
 **`POST /auth/token` exchanges an e-mail and password for an access token and a refresh token;
 `POST /auth/token/refresh` exchanges a refresh token for a new pair.** Both are API Platform
 operations with a processor, not plain controllers: they are negotiated, documented and
-error-rendered like every other endpoint, and needed no OpenAPI decorator. The issue planned a
-plain controller and a global decorator; the operation is the simpler of the two and leaves the
-two existing decorators' `decoration_priority` alone. Both answer `Cache-Control: no-store`
-(RFC 6749 §5.1).
+error-rendered like every other endpoint, and needed no OpenAPI decorator of their own. The issue
+planned a plain controller and a global decorator; the operation is the simpler of the two. Both
+answer `Cache-Control: no-store` (RFC 6749 §5.1).
 
 **Lifetimes: access 10 minutes, refresh 7 days**, the parameters
 `ajajaj.identity.access_token.lifetime_seconds` and `…refresh_token.lifetime_seconds`. Taken from
@@ -161,6 +160,43 @@ deploy the new pair and list the old public key in
 **Those entries must be file paths**: Lexik refuses PEM text there, on every bearer request. A
 retired key of another type or size (after a change of algorithm) is skipped; one that cannot be
 read fails the request, so a broken one is noticed rather than quietly refusing its tokens.
+
+### The documentation is a test client
+
+`/openapi.json` publishes a security scheme named `jwt` (`http`, `bearer`, `bearerFormat: JWT`),
+which gives Swagger UI's **Authorize** dialog a field to paste the access token into, and it says
+"JWT" because that is the word a developer searches for. The token is still documented as opaque:
+its claims are not part of the contract.
+
+- **The scheme is a decorator** (`AccessTokenSecuritySchemeOpenApiFactory`), because it belongs to
+  the document. It only adds a component, so its ordering tag names no position. API Platform's
+  `swagger.http_auth` would also add a *global* requirement, marking the public catalogue as
+  needing a credential.
+- **Each operation that requires a permission names the scheme in its own `openapi:`**
+  (`security: [[AccessTokenSecuritySchemeOpenApiFactory::NAME => []]]`), which draws its padlock.
+  `AccessTokenSecuritySchemeTest` compares the two both ways, so a new write operation cannot ship
+  without one and a public one cannot gain one.
+- **The dialog's field takes the token with or without `Bearer `** (any case, stray spaces), and
+  an e-mail and password beside it log in through `POST /auth/token` and authorize at once.
+  `public/swagger-ui/access-token-login.js` replaces Swagger UI's bearer form for this scheme
+  only. API Platform's init script takes no plugin, so the page
+  (`templates/bundles/ApiPlatformBundle/SwaggerUi/`) loads the script after Swagger UI's bundle,
+  and the script wraps `SwaggerUIBundle` to add itself. The page hands it the scheme name and the
+  login path, so renaming the route fails the render instead of breaking the button.
+  `SwaggerUiLoginTest` checks the page loads it; what it does was checked in a browser.
+- The field keeps the **bare** token: Swagger UI writes `Bearer ` itself.
+- `swagger.persist_authorization` keeps the token across a reload, in the browser's
+  `localStorage`, production included. Accepted because only the access token goes there, and it
+  expires within 10 minutes. The e-mail and password stay in the login form's own state, never
+  in the dialog's (which is what gets persisted), and the refresh token the login returns is
+  dropped.
+- **What is only on this page stays out of the spec**: the scheme's description says nothing of
+  the prefix or the login form, because ReDoc and code generators read it too.
+- **The algorithm is not documented**, because it is configuration
+  (`lexik_jwt_authentication.signature_algorithm`) and clients must not depend on the claims.
+- **A documented `example:` is pre-filled by Swagger UI.** The `Idempotency-Key` header had one, so
+  every "Try it out" after the first reused the key on a different body and answered `409`. Its
+  sample now sits in the description; put no `example:` on a value that must be unique per request.
 
 ### What was removed
 

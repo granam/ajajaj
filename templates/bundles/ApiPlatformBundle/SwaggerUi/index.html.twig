@@ -1,0 +1,8 @@
+{% extends '@!ApiPlatform/SwaggerUi/index.html.twig' %}
+
+{% block javascript %}
+    {{ parent() }}
+    <script src="{{ asset('swagger-ui/access-token-login.js') }}"
+            data-scheme="{{ constant('Ajajaj\\Identity\\Api\\AccessTokenSecuritySchemeOpenApiFactory::NAME') }}"
+            data-login-url="{{ path(constant('Ajajaj\\Identity\\Api\\AccessTokenResource::CREATE_OPERATION')) }}"></script>
+{% endblock %}

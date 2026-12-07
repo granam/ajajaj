@@ -73,10 +73,10 @@ keeps adding the first custom rule from breaking the container.
 
 ### JavaScript and TypeScript: none, and that is the decision
 
-**No JS/TS toolchain is installed, because there is no JS/TS.** There is no `package.json`,
-no `assets/`, and no file of the project's own in any of those languages — the only `.js`
-in the tree is API Platform's published Swagger/ReDoc bundle under `public/bundles/`, a
-vendored artefact `assets:install` copies.
+**No JS/TS toolchain is installed, because there is next to no JS/TS.** There is no
+`package.json` and no `assets/`. Apart from the one script described below, the only `.js` in
+the tree is API Platform's published Swagger/ReDoc bundle under `public/bundles/`, a vendored
+artefact `assets:install` copies.
 
 This core is API-only and stays that way: it publishes a contract, and a storefront or
 admin UI is a *consumer* of it, built and linted in its own repository. So there is no
@@ -86,6 +86,12 @@ about does not arise, because the frontend never lands in this tree.
 If that ever changes, pick the toolchain *before* the first file: **Biome** (formatter and
 linter in one, minimal config) rather than the ESLint + Prettier pair, unless a framework
 choice forces otherwise.
+
+**One script of our own exists:** `public/swagger-ui/access-token-login.js` adds a login form
+and prefix trimming to Swagger UI's Authorize dialog (see authorization.md). It is plain
+JavaScript, served as is, with no build and no package. It is the first file the paragraph above
+anticipated, and the owner decided it gets no Biome (2026-12-07). A second script of our own, or
+JavaScript that needs a build or a package, reopens the question.
 
 **Also deliberately absent:** `hadolint` for the Dockerfile and `markdownlint` for `docs/`.
 Both were considered and left out — each adds a binary to install in the image for a file

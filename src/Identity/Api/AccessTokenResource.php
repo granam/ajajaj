@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ajajaj\Identity\Api;
 
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
@@ -32,10 +33,10 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
             openapi: new OperationModel(
                 summary: 'Log in: exchange an e-mail and password for an access token.',
                 description: <<<'MARKDOWN'
-                    Send the **`accessToken`** as `Authorization: Bearer <accessToken>` on every
-                    request that needs a credential. It is short-lived: `expiresIn` says for how
-                    many seconds, and a request after that answers `401`
-                    `authentication-required`.
+                    The **`accessToken`** is a JWT. Send it as `Authorization: Bearer <accessToken>`
+                    on every request that needs a credential; here, paste it into **Authorize**.
+                    It is short-lived: `expiresIn` says for how many seconds, and a request after
+                    that answers `401` `authentication-required`.
 
                     Before then, exchange the **`refreshToken`** at `POST /auth/token/refresh`
                     for a new pair. A refresh token works once; keep the one each refresh
@@ -144,11 +145,19 @@ readonly class AccessTokenResource
     public const string REFRESH_OPERATION = '_api_/auth/token/refresh_post';
 
     public function __construct(
+        #[ApiProperty(openapiContext: [
+            'description' => 'A JWT (RFC 7519), sent as `Authorization: Bearer '
+                . '<accessToken>`. Treat it as opaque: its claims are not part of the contract.',
+        ])]
         public string $accessToken,
         /** Always `Bearer`: the scheme to send the access token under. */
         public string $tokenType,
         /** Seconds until the access token stops working. */
         public int $expiresIn,
+        #[ApiProperty(openapiContext: [
+            'description' => 'An opaque string, not a JWT. Send it to `POST /auth/token/refresh`; '
+                . 'it works once.',
+        ])]
         public string $refreshToken,
         /** Seconds until the refresh token stops working, if it is not used before. */
         public int $refreshTokenExpiresIn,

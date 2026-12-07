@@ -560,6 +560,14 @@ services:
     Ajajaj\Identity\Api\AccessTokenProcessor:
         alias: ajajaj.identity.access_token_processor
 
+    ajajaj.identity.access_token_security_scheme_open_api_factory:
+        class: Ajajaj\Identity\Api\AccessTokenSecuritySchemeOpenApiFactory
+        decorates: api_platform.openapi.factory
+        tags:
+            - { name: ajajaj.ordering.decorator, decorator: access_token_security_scheme }
+        arguments:
+            $decorated: '@.inner'
+
     ajajaj.identity.authentication_entry_point:
         class: Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint
     Ajajaj\Identity\Security\ProblemAuthenticationEntryPoint:

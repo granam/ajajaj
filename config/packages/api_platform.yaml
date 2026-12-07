@@ -33,6 +33,9 @@ api_platform:
     enable_swagger_ui: true
     enable_re_doc: false
     enable_scalar: false
+    swagger:
+        # Swagger UI is meant to work as a test client; without this a reload drops the token.
+        persist_authorization: true
 
     # The media type that carries partial-update semantics, and a key of its own rather than
     # another mime type under `json`. A format key is what API Platform matches a request's

@@ -415,6 +415,11 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
   revocation works before expiry. Lexik holds the keys; `JwtAccessTokens` signs with lcobucci/jwt
   and the application clock (Lexik's released encoder judges expiry by `time()`). Keys come from
   `bin/generate-jwt-keys.sh`, **never `lexik:jwt:generate-keypair`**: its ES256 key is secp256k1.
+- `/openapi.json` publishes the `jwt` bearer scheme, so Swagger UI can authorize. An operation that
+  requires a permission names it in its `openapi:` `security`; a test fails when the two disagree.
+  **No `example:` on a value that must be unique per request**: Swagger UI pre-fills it. The
+  dialog's own form (`public/swagger-ui/access-token-login.js`) never passes the e-mail or password
+  to the dialog's state, which `persist_authorization` stores.
 - A refresh token is opaque (`ajajaj_…`, only its SHA-256 stored), 7 days, spent by each refresh;
   a spent one presented again revokes its whole chain. Every refused token request is one
   `credentials-rejected`, and nothing sent to `/auth/token*` is echoed into a problem.
@@ -526,7 +531,10 @@ make preview-rector  # what `make fix` would change, without changing it
   entry without reading why. Among them, `!== null` must not be rewritten into `instanceof`.
 - `src/Rector/` stays excluded from service discovery.
 - There is **no JS/TS toolchain, by decision** (the core is API-only). If that changes, pick Biome
-  before the first file, unless a framework choice forces otherwise.
+  before the first file, unless a framework choice forces otherwise. The one script of our own,
+  `public/swagger-ui/access-token-login.js`, extends Swagger UI's Authorize dialog and needs no
+  build. The owner decided it gets **no Biome** (2026-12-07). A second script of our own, or
+  JavaScript that needs a build or a package, reopens the question.
 
 Full text: [static-analysis.md](docs/implementation/static-analysis.md)
 
