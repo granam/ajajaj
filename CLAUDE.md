@@ -125,8 +125,9 @@ evidence, and the evidence is cited there.
 | A short JWT names the user and nothing more; a rotated refresh token renews it | [authorization.md](docs/implementation/authorization.md) |
 | Negotiation answers before authorization; the firewall sits between them | [authorization.md](docs/implementation/authorization.md) |
 | A build resolves no unpinned remote package; a pin alone is not enough | [docs/reproducible-image-builds.md](docs/reproducible-image-builds.md) |
-| PostgreSQL is the committed engine; every place it binds is a seam | [docs/database-engine.md](docs/database-engine.md) |
-| Seams are verified on MariaDB only, out of tree, and never on the PR check | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
+| PostgreSQL is the committed engine; every place it binds is a seam (being overturned by [#140](https://github.com/granam/ajajaj/issues/140): MySQL/MariaDB too; holds until that lands) | [docs/database-engine.md](docs/database-engine.md) |
+| Seams are verified on MariaDB only, out of tree, and never on the PR check (being overturned by [#140](https://github.com/granam/ajajaj/issues/140): both engines on every PR) | [docs/engine-seam-verification.md](docs/engine-seam-verification.md) |
+| The Docker stack is the main target; **cheap shared hosting is a supported floor**: PHP and MySQL/MariaDB, FTP upload, migrations by webhook (target of [#140](https://github.com/granam/ajajaj/issues/140); not built yet) | [docs/cheap-hosting.md](docs/cheap-hosting.md) |
 | Published docs are versioned per major, on the code branch | [docs/public-documentation.md](docs/public-documentation.md) |
 | Doc snippets are **extracted** from tested fixtures, never executed as markdown | [docs/public-documentation.md](docs/public-documentation.md) |
 | A shop serves its **HTML manual at `/manual`**, per request, in dev or when enabled; a JSON request there is the API's | [docs/public-documentation.md](docs/public-documentation.md) |
@@ -615,7 +616,8 @@ Full text: [documentation.md](docs/implementation/documentation.md)
 
 ## Worker mode is not optional context
 
-- Production runs FrankenPHP in worker mode: **the kernel boots once and stays resident**.
+- The Docker stack runs FrankenPHP in worker mode: **the kernel boots once and stays resident**
+  (the shared-hosting floor of `docs/cheap-hosting.md` does not, and the rules hold for both).
   Per-request state in a static or a long-lived service leaks into **another customer's** request.
   Listeners and services are stateless; state travels in the objects passed through them.
 - Avoiding `static` is not enough. A shared service that memoises anything read from the
