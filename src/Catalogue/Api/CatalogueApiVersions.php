@@ -18,6 +18,9 @@ readonly class CatalogueApiVersions implements DeclaresApiVersions
             new ProducibleVersions(ProductResource::ITEM_OPERATION, [ApiVersion::V1]),
             new ProducibleVersions(ProductResource::CREATE_OPERATION, [ApiVersion::V1]),
             new ProducibleVersions(ProductResource::PATCH_OPERATION, [ApiVersion::V1]),
+            // REPLACE_OPERATION stays undeclared, so it claims every version, V2 included once one
+            // exists: it has a route only where PUT is offered, a declaration naming no route fails
+            // the cache warmup, and a declaration is built with `new` so it cannot read the switch.
         ];
     }
 }

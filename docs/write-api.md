@@ -23,10 +23,15 @@ the same merchant PUTting the same partial object gets another.
 The failure is invisible at the call site. Both requests succeed, both return 200, and the
 difference only shows up as fields that quietly emptied.
 
-## Decision: PATCH via JSON Merge Patch. No PUT.
+That collision was first settled by refusing PUT outright, and later reopened
+([Issue #81](https://github.com/granam/ajajaj/issues/81)): the two verbs are told apart by their
+media types, and PUT is off unless a deployment turns it on. Both halves follow.
 
-**`PATCH /products/{code}` with `Content-Type: application/merge-patch+json`** (RFC 7386), and
-**no PUT on any resource**.
+## Decision: PATCH via JSON Merge Patch; PUT replaces, and only where offered
+
+**`PATCH /products/{code}` with `Content-Type: application/merge-patch+json`** (RFC 7386) is
+the way to change part of a product. **`PUT /products/{code}` is RFC 9110 full replacement**,
+and exists only on a deployment that sets `ajajaj.api.offers_put` (off by default).
 
 RFC 7386 defines exactly our three states, and defines them the way we had already decided:
 
@@ -41,23 +46,67 @@ specification to point clients at. Inventing a convention that means the same th
 strictly worse: the same semantics with none of the recognisability, and a client library that
 already speaks merge-patch would have to be told not to.
 
-**PUT is refused rather than merely unimplemented**, and a request to it answers `405` with
-`Allow: GET, PATCH, DELETE`. An absent verb reads as "not built yet"; a refused one says the
-API has an opinion. Whoever asks for PUT later can read this document and find the reason.
+### PUT: true replacement, off unless a deployment asks for it
 
-### Why not PUT with documented, deliberately different semantics
+**Where it is offered, PUT stores what `POST` would create from the same body, at this code.**
+An omitted `description` is cleared, an omitted locale is removed, an omitted `currency` is the
+shop's and an omitted `available` is `true`. What a new product cannot do without (`price`, the
+shop locale's translation, a name and slug per locale) is refused with `422`, never written as
+nothing. A `code` in the body must be the one in the path: replacement reads the body as the
+resource, so a different code would read as a request to move it, which PATCH refuses too. A
+code no product carries is `404`; PUT does not create. A locale sent as `null` is refused: in a
+whole product a locale is listed or left out, and `null` is merge-patch's spelling of a removal.
 
-The option the issue lists, and the one that looks most accommodating: keep PUT for full
-replacement, keep PATCH for partial, document that they differ.
+**The media type is what tells a client which verb it holds.** PATCH accepts only
+`application/merge-patch+json` and answers `415` to anything else; PUT accepts the plain JSON
+types and answers `415` to a merge patch. A client cannot send one believing it is the other
+without its request being refused, which is the signal the first version of this document
+said HTTP lacked.
 
-They *do* differ, correctly, and that is the problem. The two verbs would be right in isolation
-and wrong together, because nothing at the HTTP layer makes a client notice which one it is
-holding. The distinction lives in prose, is load-bearing for data integrity, and fails silently
-— the three properties that together define the class of bug this project keeps refusing.
+**Off by default, globally.** `ajajaj.api.offers_put` is one switch for the whole API, never
+per resource: a PUT that replaces on one resource and answers `405` on another is the
+inconsistency the switch exists to avoid. It is a compile-time parameter rather than an env
+variable, because routes and API metadata are built from it.
 
-An import that preserves omitted fields and a PUT that clears them cannot both be the obvious
-way to "update a product". One of them will be reached for by someone who read the other's
-documentation.
+**Off means absent, not hidden.** `OptInPutResourceMetadataCollectionFactory` removes every
+operation whose method is `PUT` from API Platform's metadata, however it was declared, and that
+metadata is what both the routes and the OpenAPI document are built from, so the verb vanishes from both together. Hiding only the
+documentation would leave a destructive verb live on a deployment that never opted in.
+With PUT absent, Symfony's router answers `405` with `Allow: GET, PATCH`, built from the
+routes that exist.
+
+#### Why the flat refusal did not survive
+
+It rested on one argument: PUT and PATCH would disagree about omission, and nothing at the
+HTTP layer would make a client notice which semantics it was getting. Both halves were weak.
+
+**The confusion it guarded against does not happen in this ecosystem.** Every core in
+`reference/` was read for it, mostly in its routing and update handlers; where a row rests on
+something else, the row says what:
+
+| core | PUT routed? | PATCH? | PUT semantics |
+|---|---|---|---|
+| Sylius | yes | no | **partial merge**: `standard_put: false` in `ApiBundle/Resources/config/app/config.yaml`, a deliberate opt-out of API Platform's RFC behaviour |
+| WooCommerce | yes, via `WP_REST_Server::EDITABLE` (a WordPress core constant, `POST, PUT, PATCH`; WordPress is not in `reference/`) | yes, same callback | **partial merge**: every field `isset`-guarded in `prepare_object_for_database()` |
+| Spree | yes, Rails alias | yes, same `update` action | **partial merge**: its API spec (`spree/api/spec/integration/spree/api/v3/admin/products_spec.rb`) says "Updates a product. Only provided fields are updated." |
+| Shopware | **no**: `405 Allow: GET, PATCH, DELETE` | yes | n/a |
+| Medusa | **no**: update is POST | no | n/a |
+| Vendure, Saleor | GraphQL only | n/a | n/a (`patchEntity`: absent preserved, explicit null clears) |
+| Broadleaf, Shopizer | **no**: no PUT or PATCH mapping in the cloned sources | no | n/a |
+| bitbag-elasticsearch | read only | n/a | n/a |
+
+Nobody implements full replacement. The three that route PUT all merge, and two of them route
+it only incidentally (`EDITABLE` is literally `POST, PUT, PATCH` to one callback; Rails
+`resources` sends PUT and PATCH to the same action). So no client expects PUT to clear what it
+leaves out, and that is exactly why replacement must be opt-in: offered unasked, honest PUT
+would surprise every integrator who learnt the verb elsewhere.
+
+**And the claim about the HTTP layer was untrue of this API**, since the media types above
+already told the verbs apart. The real worry was client carelessness, which the `415` on both
+sides answers.
+
+The earlier text also said the `405` carried `Allow: GET, PATCH, DELETE`. It never did: Symfony
+builds the header from the routes that exist, and DELETE is deliberately not built (below).
 
 ### Why not JSON Patch (RFC 6902)
 
@@ -235,6 +284,7 @@ is explicit before someone writes the obvious wrong thing.
 | Resource | Verb | Why |
 |---|---|---|
 | Product | `POST /products`, `PATCH /products/{code}` | The atom. `ProductFactory` already generates a code when none is supplied |
+| Product | `PUT /products/{code}` | Full replacement, only where `ajajaj.api.offers_put` is set — see above |
 | Product | `DELETE /products/{code}` | Deliberately **not** built — see below |
 | Variant price | `PATCH /variants/{sku}` | Price lives on the variant, never the product (`docs/core-code-study.md`) |
 | Variant stock | **`POST /variants/{sku}/stock-entries`** | Stock is an append-only ledger, not a mutable quantity |
@@ -403,7 +453,8 @@ submission from a genuine one while reading logs.
 
 ## Auth: these endpoints now require a permission
 
-**Closed.** Both write endpoints require `catalogue.product:write`; the reads stayed public.
+**Closed.** Every write endpoint, PUT included where offered, requires `catalogue.product:write`;
+the reads stayed public.
 The model is `docs/auth.md` and what enforces it is described in
 [implementation/authorization.md](implementation/authorization.md) under
 "Authorization: an endpoint names a permission, and the answer is a row".

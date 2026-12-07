@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\Put;
 use ApiPlatform\OpenApi\Model\Operation as OperationModel;
 use ApiPlatform\OpenApi\Model\Parameter as ParameterModel;
 use ApiPlatform\OpenApi\Model\RequestBody as RequestBodyModel;
@@ -211,8 +212,9 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     by BCP 47 locale, each holding `name`, `slug` and an optional
                     `description`.
 
-                    **Validation failures answer 422** with one problem per failing field in
-                    `errors`, each addressing its field by JSON Pointer in `given.pointer`.
+                    **Validation failures answer 422** with one problem per failing field,
+                    each addressing its field by JSON Pointer in `metadata.given.pointer`;
+                    several arrive together in `errors`, a single one is the problem itself.
                     Every field is reported, so a client corrects a whole body in one round
                     trip rather than one field per attempt.
 
@@ -298,8 +300,9 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                             . 'Retrying unchanged will not help; send a key not used before.',
                     ),
                     '422' => new ResponseModel(
-                        description: 'The body parsed but a field broke a rule. One problem per '
-                            . 'field in `errors`, each addressed by `given.pointer`.',
+                        description: 'The body parsed but a field broke a rule or is unknown, '
+                            . 'addressed by `metadata.given.pointer`. Several failures arrive '
+                            . 'together in `errors`; a single one is the problem itself.',
                     ),
                     '423' => new ResponseModel(
                         description: 'A request carrying the same `Idempotency-Key` is still being '
@@ -350,10 +353,9 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     present-but-empty column clears — so the same product cannot be changed
                     two ways with contradictory results.
 
-                    **There is no PUT.** Full replacement would mean an omitted field unsets
-                    the value, the opposite of the rule above, and nothing at the HTTP layer
-                    would make a client notice which semantics it was getting. `PUT` answers
-                    405.
+                    **The media type is the contract.** A body sent as plain JSON is refused
+                    with `415`, so a client cannot have its omissions read any other way than
+                    as "leave this alone".
 
                     `translations` is patched per locale: naming `cs` leaves `pl` untouched,
                     and `"pl": null` removes that locale's translation entirely. Removing a
@@ -402,7 +404,98 @@ use ApiPlatform\OpenApi\Model\Response as ResponseModel;
                     ),
                     '422' => new ResponseModel(
                         description: 'A field broke a rule, `code` was sent, or `currency` was sent '
-                            . 'without `price`. One problem per failure in `errors`.',
+                            . 'without `price`. Several failures arrive together in `errors`; a '
+                            . 'single one is the problem itself.',
+                    ),
+                ],
+            ),
+            processor: 'ajajaj.catalogue.product_write_processor',
+        ),
+        // Present only where the deployment offers PUT (config/packages/put.yaml); elsewhere
+        // OptInPutResourceMetadataCollectionFactory removes it, route and documentation alike.
+        new Put(
+            uriTemplate: '/products/{code}',
+            name: self::REPLACE_OPERATION,
+            uriVariables: ['code'],
+            extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
+            // The same three switches as PATCH, for the same reasons: the processor loads the
+            // entity itself, must see which members were sent, and renders its own 422s.
+            read: false,
+            deserialize: false,
+            validate: false,
+            openapi: new OperationModel(
+                summary: 'Replace a product: what the body leaves out is gone afterwards.',
+                security: [[AccessTokenSecuritySchemeOpenApiFactory::NAME => []]],
+                description: <<<'MARKDOWN'
+                    **Full replacement (RFC 9110).** The body is the whole product, and the
+                    product afterwards is what `POST` would have created from the same body, at
+                    this code:
+
+                    | Left out of the body | Afterwards |
+                    |---|---|
+                    | `description` of a locale | cleared |
+                    | a whole locale | that translation removed |
+                    | `currency` | the shop currency |
+                    | `available` | `true` |
+                    | `price`, or the shop locale's translation | refused with `422`; nothing is stored |
+
+                    To change some members and keep the rest, send `PATCH` as
+                    `application/merge-patch+json`. That media type is refused here with
+                    `415`, so a patch cannot reach this operation and clear what it left out.
+
+                    **`code` may be sent only unchanged.** It is the address this product
+                    answers at; a different one is refused with `422` rather than moving it.
+                    A code no product carries is `404`: PUT does not create.
+
+                    A locale sent as `null` is refused: in a whole product a locale is listed
+                    or left out, and `null` is merge-patch's way of removing one.
+
+                    Variants are not part of the write shape yet: like `PATCH`, this writes the
+                    product's default variant only, and any other variant is left as it is.
+                    MARKDOWN,
+                requestBody: new RequestBodyModel(
+                    description: 'The whole product.',
+                    content: new \ArrayObject([
+                        'application/json' => [
+                            'schema' => self::REPLACE_SCHEMA,
+                            'example' => [
+                                'price' => 52000,
+                                'currency' => 'CZK',
+                                'available' => true,
+                                'translations' => [
+                                    'cs' => [
+                                        'name' => 'Kolagen Premium',
+                                        'slug' => 'kolagen-premium',
+                                        'description' => 'Mořský kolagen s vitamínem C.',
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ]),
+                    required: true,
+                ),
+                responses: [
+                    '200' => new ResponseModel(description: 'The product as it now stands.'),
+                    '400' => new ResponseModel(
+                        description: 'The body was empty, was not JSON, or was JSON that is not an object.',
+                    ),
+                    '401' => new ResponseModel(
+                        description: 'No usable credential. Send an access token from `POST /auth/token` as '
+                            . '`Authorization: Bearer <accessToken>`.',
+                    ),
+                    '403' => new ResponseModel(
+                        description: 'The credential is valid but its holder lacks '
+                            . '`catalogue.product:write`. Retrying with the same credential will '
+                            . 'not help.',
+                    ),
+                    '404' => new ResponseModel(description: 'No product carries this code.'),
+                    '415' => new ResponseModel(
+                        description: 'The body was not sent as JSON; a merge patch belongs to `PATCH`.',
+                    ),
+                    '422' => new ResponseModel(
+                        description: 'A field broke a rule, a required member was left out, or `code` '
+                            . 'differs from the one in the path. Several failures arrive together '
+                            . 'in `errors`; a single one is the problem itself.',
                     ),
                 ],
             ),
@@ -421,6 +514,7 @@ readonly class ProductResource
     public const string ITEM_OPERATION = '_api_/products/{code}_get';
     public const string CREATE_OPERATION = '_api_/products_post';
     public const string PATCH_OPERATION = '_api_/products/{code}_patch';
+    public const string REPLACE_OPERATION = '_api_/products/{code}_put';
 
     /**
      * The shape a write body may take, published for both POST and PATCH.
@@ -492,6 +586,27 @@ readonly class ProductResource
             ],
         ],
     ];
+
+    /**
+     * The write shape with what replacement cannot do without marked `required` and a locale
+     * that may not be null, neither of which the schema shared by POST and PATCH may say.
+     */
+    private const array REPLACE_SCHEMA = [
+        'required' => ['price', 'translations'],
+        'properties' => [
+            'code' => [
+                'description' => 'May be left out; when sent, it must be the code in the path.',
+            ] + self::WRITE_SCHEMA['properties']['code'],
+            'translations' => [
+                'description' => 'Keyed by BCP 47 locale, and must include the shop locale. A locale '
+                    . 'left out is removed; null is refused, as merge-patch spells a removal that way.',
+                'additionalProperties' => [
+                    'type' => 'object',
+                    'required' => ['name', 'slug'],
+                ] + self::WRITE_SCHEMA['properties']['translations']['additionalProperties'],
+            ] + self::WRITE_SCHEMA['properties']['translations'],
+        ] + self::WRITE_SCHEMA['properties'],
+    ] + self::WRITE_SCHEMA;
 
     public function __construct(
         /** The merchant-facing identifier, not the internal UUID. */

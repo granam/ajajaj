@@ -92,7 +92,7 @@ evidence, and the evidence is cited there.
 | Pipeline hooks (mutable, P0) ≠ notification events (fire-and-forget, P2) | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | A Render hook reshapes each resource; it may never change the page's **membership** — enforced in dev/test, opt-in in prod | [docs/pipeline-hooks.md](docs/pipeline-hooks.md) |
 | Writes distinguish `absent` ≠ `empty` ≠ `explicit clear` | [docs/priorities.md](docs/priorities.md) |
-| PATCH is JSON Merge Patch; there is **no PUT**, and no DELETE | [docs/write-api.md](docs/write-api.md) |
+| PATCH is JSON Merge Patch; PUT is full replacement, **off unless a deployment offers it**; no DELETE | [docs/write-api.md](docs/write-api.md) |
 | `Idempotency-Key` is honoured: replay a finished repeat, `423` an in-flight one, `409` a reused key | [docs/write-api.md](docs/write-api.md) |
 | The idempotency store is a **seam**; Valkey is the default, not the contract | [docs/write-api.md](docs/write-api.md) |
 | A request body's failures are 422s addressed by JSON Pointer | [docs/write-api.md](docs/write-api.md) |
@@ -338,10 +338,16 @@ Full text: [clock.md](docs/implementation/clock.md)
 
 Full text: [filtering.md](docs/implementation/filtering.md)
 
-## Writes: merge-patch, and why there is no PUT
+## Writes: merge-patch, and PUT only where offered
 
 - `POST /products` creates and `PATCH /products/{code}` changes, as JSON Merge Patch: an omitted
-  member preserves, `null` clears, `""` is a value. **PUT answers 405, and there is no DELETE.**
+  member preserves, `null` clears, `""` is a value. There is no DELETE.
+- **PUT is RFC 9110 replacement, off unless `ajajaj.api.offers_put` is set** (one global,
+  compile-time switch). Off, `OptInPutResourceMetadataCollectionFactory`, wrapping the metadata
+  cache, drops every operation whose method is `PUT`, so route and OpenAPI vanish together and
+  the router answers 405. On, the product becomes what POST would create from the body; a
+  differing `code` or a missing required member is 422. Each verb refuses the other's media type
+  with 415. Tell writes apart by operation name.
 - Every write operation sets **`deserialize: false`** (otherwise absent and `null` silently merge)
   and reads through `MergePatchDocument`: ask `names()` / `clears()` before `value()`.
 - `deserialize: false` also skips API Platform's 415, so `JsonMergePatchReader` checks the media
@@ -397,9 +403,9 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
 
 ## Authorization: an endpoint names a permission, and the answer is a row
 
-- Both product writes require `catalogue.product:write`. Catalogue reads, `/`, `/openapi.json`,
-  `/health` and the token endpoints `/auth/token` and `/auth/token/refresh` are public **by
-  decision**.
+- Every product write (POST, PATCH, and PUT where offered) requires `catalogue.product:write`.
+  Catalogue reads, `/`, `/openapi.json`, `/health` and the token endpoints `/auth/token` and
+  `/auth/token/refresh` are public **by decision**.
 - The requirement travels on the operation as `RequiresPermission::KEY` in `extraProperties`. **Do
   not use API Platform's `security:`**, and never name a role.
 - `PermissionListener` resolves the operation from `_api_resource_class` and `_api_operation_name`.

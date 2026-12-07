@@ -734,22 +734,6 @@ class ProductWriteEndpointTest extends WorkerModeWebTestCase
     }
 
     #[Test]
-    public function put_is_refused_because_this_api_has_no_full_replacement(): void
-    {
-        $this->client->request(
-            'PUT',
-            '/products/1560',
-            server: ['CONTENT_TYPE' => 'application/json'] + $this->credential,
-            content: '{"price": 100}',
-        );
-
-        // An absent verb reads as "not built yet"; a refused one says the API has an opinion.
-        // PUT's omission semantics are the opposite of the import's, and nothing at the HTTP
-        // layer would make a client notice which it was getting (docs/write-api.md).
-        self::assertSame(405, $this->client->getResponse()->getStatusCode());
-    }
-
-    #[Test]
     public function a_patch_must_arrive_as_merge_patch(): void
     {
         $this->client->request(

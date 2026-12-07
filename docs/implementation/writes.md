@@ -3,11 +3,11 @@
 Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these rules.
 **Read this before changing a write operation or request body handling.**
 
-## Writes: merge-patch, and why there is no PUT
+## Writes: merge-patch, and PUT only where offered
 
-**`POST /products` creates, `PATCH /products/{code}` changes, and nothing replaces.** The
-reasoning is [docs/write-api.md](../write-api.md); what follows is what bites while writing
-code.
+**`POST /products` creates, `PATCH /products/{code}` changes, and `PUT /products/{code}`
+replaces where a deployment offers it.** The reasoning is [docs/write-api.md](../write-api.md);
+what follows is what bites while writing code.
 
 **PATCH is JSON Merge Patch (RFC 7386), sent as `application/merge-patch+json`.** Its three
 states are the ones `docs/priorities.md` had already committed to for imports — an omitted
@@ -15,12 +15,33 @@ member preserves, `null` clears, `""` is an ordinary value — so the standard w
 rather than a convention invented that would mean the same thing with none of the
 recognisability.
 
-**PUT is refused, not merely unbuilt**, and answers 405. Full replacement means an omitted
-field unsets the value, which is the *opposite* of the import rule; offering both gives one
-product two write paths whose omission semantics disagree, with nothing at the HTTP layer to
-make a client notice which it holds. That is the silent-data-loss class the priorities
-document convicts WooCommerce of. DELETE is absent for a different reason: what a merchant
-means by it is a visibility flag, which does not exist yet, so neither half is offered.
+**PUT is off unless `ajajaj.api.offers_put` is set** (`config/packages/put.yaml`), and then
+it is full replacement: the product becomes what `create()` would build from the same body,
+at its existing code. Like PATCH it writes the default variant only, since variants are not in
+the write shape yet; any other variant is left as it is. Things that bite:
+
+- **Off means removed from the metadata, not hidden.** `OptInPutResourceMetadataCollectionFactory`
+  wraps API Platform's metadata cache, which every source of operations API Platform ships sits
+  inside (attributes, the YAML, XML and PHP extractors, mutators; checked against its DI config),
+  and removes any operation whose method is `PUT`, whatever its letter case, so the route and the
+  OpenAPI entry vanish together. Decorating the attribute reader instead would let a PUT declared
+  any other way through, and a decorator a shop adds outside the cache can still add one. The
+  `405` is then Symfony's router answering for a route that does not exist; nothing in `src/`
+  produces it. `PutNotOfferedTest` pins that state, and
+  `PutOfferingKernel` (own cache and build directories) runs the tests of the other one.
+- **The processor tells writes apart by operation name**, never by whether the path carries a
+  code: PATCH and PUT both do, and routing a PUT to `apply()` would merge what the client asked
+  to replace.
+- **Each verb refuses the other's media type with 415.** That is what lets a client notice
+  which semantics it is getting, the argument the earlier flat refusal of PUT rested on.
+- **The PUT route is not in `CatalogueApiVersions`:** it exists only where PUT is offered, and
+  a declaration naming no route fails the cache warmup.
+- **Replacement never draws from the code sequence**, because it never calls the factory, and
+  it shares `create()`'s reading so a required member cannot be required on one and not the
+  other.
+
+DELETE is absent for a different reason: what a merchant means by it is a visibility flag,
+which does not exist yet, so neither half is offered.
 
 **`deserialize: false` on every write operation, and it is load-bearing.** API Platform would
 decode the body into `ProductResource`, whose properties are typed and non-nullable — so
@@ -36,8 +57,8 @@ Two consequences that are easy to miss, both found by a failing test rather than
   has no setters and is not what gets persisted.
 - **The 415 moved with the body.** `DeserializeListener` is where API Platform raises it, and
   `deserialize: false` skips that listener — so plain JSON was accepted on PATCH, which is
-  exactly the ambiguity refusing PUT exists to prevent. `JsonMergePatchReader` now takes the
-  accepted media types per operation and refuses the rest.
+  exactly the ambiguity between PATCH and PUT that the media types exist to prevent.
+  `JsonMergePatchReader` now takes the accepted media types per operation and refuses the rest.
 
 **`{}` and `[]` decode to the same empty PHP array**, so every "is this a JSON object?"
 check has to allow `$decoded === []` explicitly or it refuses an empty patch — which is what

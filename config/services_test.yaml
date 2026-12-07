@@ -127,6 +127,10 @@ services:
     test.api_platform.metadata.resource.metadata_collection_factory:
         alias: api_platform.metadata.resource.metadata_collection_factory
         public: true
+    # What the cache's id resolves to, so a test can see which decorator wraps the cache.
+    test.api_platform.metadata.resource.metadata_collection_factory.cached:
+        alias: api_platform.metadata.resource.metadata_collection_factory.cached
+        public: true
 
     # The application clock, so a test asserting on a validity window compares against the same
     # instant the code does rather than one it constructed itself.

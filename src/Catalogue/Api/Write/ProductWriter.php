@@ -33,4 +33,13 @@ interface ProductWriter
      * @throws \Throwable&\Ajajaj\Api\Problem\ProvidesApiProblem
      */
     public function apply(ProductWrite $write, Product $product): Product;
+
+    /**
+     * Makes the product what create() would build from the same body, at its existing code: an
+     * omitted member takes the value a new product gets, and what has none is refused. Only the
+     * default variant is written; any other is left as it is.
+     *
+     * @throws \Throwable&\Ajajaj\Api\Problem\ProvidesApiProblem
+     */
+    public function replace(ProductWrite $write, Product $product): Product;
 }

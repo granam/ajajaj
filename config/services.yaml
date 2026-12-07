@@ -108,6 +108,17 @@ services:
             $decorated: '@.inner'
             $encoder: !service_closure '@serializer'
 
+    # Wraps the cache, which every source of operations API Platform ships sits inside (attributes,
+    # the YAML, XML and PHP extractors, mutators), so a PUT from any of them is removed; its
+    # decorators outside the cache only adjust what they are handed. No alias: nothing should
+    # autowire it.
+    ajajaj.api.opt_in_put_resource_metadata_collection_factory:
+        class: Ajajaj\Api\OptInPutResourceMetadataCollectionFactory
+        decorates: api_platform.metadata.resource.metadata_collection_factory.cached
+        arguments:
+            $decorated: '@.inner'
+            $offersPut: '%ajajaj.api.offers_put%'
+
     ajajaj.api.format_negotiator:
         class: Ajajaj\Api\ApiFormatNegotiator
     Ajajaj\Api\ApiFormatNegotiator:

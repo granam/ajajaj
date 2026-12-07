@@ -5,16 +5,16 @@ Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these r
 
 ## Authorization: an endpoint names a permission, and the answer is a row
 
-**`POST /products` and `PATCH /products/{code}` require `catalogue.product:write`.** Reads —
-`GET /products`, `GET /products/{code}`, `/`, `/openapi.json`, `/health` — require nothing, and that
-absence is the decision rather than an oversight: a storefront's listing is anonymous by
-definition, so requiring a credential there would mean shipping one into a browser. It is also
-the trap the availability filter already refuses by defaulting to no filter — a default that
-hides rows from whoever did not authenticate is invisible to every export and integration that
-never thinks to ask.
+**`POST /products`, `PATCH /products/{code}` and, where offered, `PUT /products/{code}` require
+`catalogue.product:write`.** Reads — `GET /products`, `GET /products/{code}`, `/`, `/openapi.json`,
+`/health` — require nothing, and that absence is the decision rather than an oversight: a
+storefront's listing is anonymous by definition, so requiring a credential there would mean shipping
+one into a browser. It is also the trap the availability filter already refuses by defaulting to no
+filter — a default that hides rows from whoever did not authenticate is invisible to every export
+and integration that never thinks to ask.
 
 **The requirement travels on the operation, in `extraProperties`.** `#[ApiResource]` takes
-`Post`/`Patch` instances in `operations:`, so there is nowhere to attach another attribute;
+`Post`/`Patch`/`Put` instances in `operations:`, so there is nowhere to attach another attribute;
 `RequiresPermission::KEY` is the key, the same shape as `UnversionedRoute::DEFAULT` and for the
 same reason — the claim sits on the thing it describes and cannot outlive a rename.
 
@@ -175,7 +175,8 @@ its claims are not part of the contract.
 - **Each operation that requires a permission names the scheme in its own `openapi:`**
   (`security: [[AccessTokenSecuritySchemeOpenApiFactory::NAME => []]]`), which draws its padlock.
   `AccessTokenSecuritySchemeTest` compares the two both ways, so a new write operation cannot ship
-  without one and a public one cannot gain one.
+  without one and a public one cannot gain one. It runs again with PUT offered
+  (`AccessTokenSecuritySchemeWithPutOfferedTest`): the default kernel has no PUT to compare.
 - **The dialog's field takes the token with or without `Bearer `** (any case, stray spaces), and
   an e-mail and password beside it log in through `POST /auth/token` and authorize at once.
   `public/swagger-ui/access-token-login.js` replaces Swagger UI's bearer form for this scheme

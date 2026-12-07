@@ -12,6 +12,7 @@ use Ajajaj\Catalogue\Code\ProductFactory;
 use Ajajaj\Catalogue\Entity\Exceptions\CurrencyInvalid;
 use Ajajaj\Catalogue\Entity\Money;
 use Ajajaj\Catalogue\Entity\Product;
+use Ajajaj\Catalogue\Entity\ProductVariant;
 use Ajajaj\Exceptions\RequestFieldInvalid;
 use Ajajaj\Exceptions\RequestHasSeveralProblems;
 use Psr\Clock\ClockInterface;
@@ -19,6 +20,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * RFC 7386 semantics over a product: omitted preserves, `null` clears, anything else sets.
+ * Creating and replacing read the body as a whole product instead, through one reader.
  */
 readonly class MergePatchProductWriter implements ProductWriter
 {
@@ -55,76 +57,37 @@ readonly class MergePatchProductWriter implements ProductWriter
 
     public function create(ProductWrite $write): Product
     {
-        $values = new PatchedValues('');
-        $problems = $this->unknownMembers($write);
+        // Read whole before the factory is asked for a product, because that draws from a
+        // PostgreSQL sequence: nextval() is deliberately not rolled back, so a client retrying a
+        // refused create would burn a code on every attempt and leave permanent gaps in the series.
+        $whole = $this->wholeProduct($write, null);
 
-        // Required on create, and only on create: a patch of an existing product may leave
-        // the price alone, but a product cannot come into existence without one. Reported as
-        // a missing field rather than defaulted, because no number here would be right.
-        if (!$write->namesPrice()) {
-            $problems[] = new RequestFieldInvalid('/price', null, 'price is required when creating a product.');
+        $product = $this->productFactory->create(new Money($whole['amount'], $whole['currency']), $whole['code']);
+
+        if ($whole['available'] !== null) {
+            $product->getDefaultVariant()->setAvailable($whole['available']);
         }
 
-        $amount = $write->namesPrice() ? $values->unsignedInteger('price', $write->price()) : null;
-        $currency = $this->currencyFrom($write, $values);
-        $code = $write->namesCode() ? $values->string('code', $write->code()) : null;
-        $available = $write->namesAvailable() ? $values->boolean('available', $write->available()) : null;
+        $this->translateAll($product, $whole['translations']);
 
-        // Every readable value is checked before a product exists, and the translations with
-        // them, so one bad body reports everything wrong with it at once. Throwing here and
-        // then collecting again afterwards would report the price, and only after the client
-        // fixed it and retried would it hear about the translation — one field per round
-        // trip, which is exactly what PatchedValues exists to stop.
-        //
-        // It also has to happen before the factory is asked for a product, because that draws
-        // from a PostgreSQL sequence: nextval() is deliberately not rolled back, so a client
-        // retrying a refused create would burn a code on every attempt and leave permanent
-        // gaps in the generated series.
-        $translations = $this->readTranslations($write, $values);
+        return $this->validated($product);
+    }
 
-        // The shop's own locale is required, because the read path treats its absence as
-        // unrecoverable: LocaleChainTranslationResolver walks requested -> parent -> default
-        // and throws when none answers. A product created without it persisted and then 500'd
-        // while rendering the very response confirming it, and every later GET of it 500'd
-        // too - a write that permanently breaks the read endpoint, and one this API offers no
-        // way to repair, since the product could not be fetched to be patched.
-        if (!isset($translations[$this->defaultLocale])) {
-            $values->refuseMember(
-                'translations',
-                null,
-                \sprintf(
-                    'A product needs a translation in "%s", the shop locale; without it the '
-                    . 'product cannot be displayed in any locale.',
-                    $this->defaultLocale,
-                ),
-            );
+    public function replace(ProductWrite $write, Product $product): Product
+    {
+        $whole = $this->wholeProduct($write, $product);
+        $variant = $product->getDefaultVariant();
+
+        $variant->setPrice(new Money($whole['amount'], $whole['currency']));
+        $variant->setAvailable($whole['available'] ?? ProductVariant::AVAILABLE_BY_DEFAULT);
+
+        foreach ($product->getTranslations()->getKeys() as $locale) {
+            if (!isset($whole['translations'][$locale])) {
+                $this->removeTranslation($product, (string) $locale);
+            }
         }
 
-        $problems = [...$problems, ...$values->problems()];
-
-        if ($problems !== []) {
-            throw $this->asOneProblem($problems);
-        }
-
-        if ($amount === null || $currency === null) {
-            throw new \LogicException('A value that failed to read must have been reported as a problem.');
-        }
-
-        $product = $this->productFactory->create(new Money($amount, $currency), $code);
-
-        if ($available !== null) {
-            $product->getDefaultVariant()->setAvailable($available);
-        }
-
-        foreach ($translations as $locale => $translation) {
-            $product->translate(
-                $locale,
-                $translation['name'],
-                $translation['slug'],
-                $translation['description'],
-                $this->clock->now(),
-            );
-        }
+        $this->translateAll($product, $whole['translations']);
 
         return $this->validated($product);
     }
@@ -164,6 +127,101 @@ readonly class MergePatchProductWriter implements ProductWriter
         }
 
         return $this->validated($product);
+    }
+
+    /**
+     * A body that is the whole product, read for create() or, given the product, replace().
+     *
+     * Everything is checked before anything is thrown, so one bad body reports all that is
+     * wrong with it in one round trip rather than one field per retry.
+     *
+     * @return array{
+     *     amount: int,
+     *     currency: string,
+     *     code: string|null,
+     *     available: bool|null,
+     *     translations: array<string, array{name: string, slug: string, description: string|null}>,
+     * }
+     *
+     * @throws \Throwable&ProvidesApiProblem
+     */
+    private function wholeProduct(ProductWrite $write, ?Product $replaced): array
+    {
+        $values = new PatchedValues('');
+        $problems = $this->unknownMembers($write);
+
+        // No number would be right as a default, so it is reported missing rather than invented.
+        if (!$write->namesPrice()) {
+            $problems[] = new RequestFieldInvalid(
+                '/price',
+                null,
+                $replaced === null ? 'price is required when creating a product.' : 'price is required when replacing a product.',
+            );
+        }
+
+        $amount = $write->namesPrice() ? $values->unsignedInteger('price', $write->price()) : null;
+        $currency = $this->currencyFrom($write, $values);
+        $code = $write->namesCode() ? $values->string('code', $write->code()) : null;
+        $available = $write->namesAvailable() ? $values->boolean('available', $write->available()) : null;
+
+        // The code is the address this product answers at; a body naming another would move it.
+        if ($replaced !== null && $code !== null && $code !== $replaced->getCode()) {
+            $values->refuseMember(
+                'code',
+                $code,
+                \sprintf('A product code cannot be changed; this product is addressed by "%s".', $replaced->getCode()),
+            );
+        }
+
+        $translations = $this->readTranslations($write, $values, $replaced !== null);
+
+        // The read path walks requested -> parent -> default and throws when none answers, so a
+        // product without the shop's own locale 500s every GET of it, and the whole listing.
+        if (!isset($translations[$this->defaultLocale])) {
+            $values->refuseMember(
+                'translations',
+                null,
+                \sprintf(
+                    'A product needs a translation in "%s", the shop locale; without it the '
+                    . 'product cannot be displayed in any locale.',
+                    $this->defaultLocale,
+                ),
+            );
+        }
+
+        $problems = [...$problems, ...$values->problems()];
+
+        if ($problems !== []) {
+            throw $this->asOneProblem($problems);
+        }
+
+        if ($amount === null || $currency === null) {
+            throw new \LogicException('A value that failed to read must have been reported as a problem.');
+        }
+
+        return [
+            'amount' => $amount,
+            'currency' => $currency,
+            'code' => $code,
+            'available' => $available,
+            'translations' => $translations,
+        ];
+    }
+
+    /**
+     * @param array<string, array{name: string, slug: string, description: string|null}> $translations
+     */
+    private function translateAll(Product $product, array $translations): void
+    {
+        foreach ($translations as $locale => $translation) {
+            $product->translate(
+                $locale,
+                $translation['name'],
+                $translation['slug'],
+                $translation['description'],
+                $this->clock->now(),
+            );
+        }
     }
 
     /**
@@ -219,22 +277,22 @@ readonly class MergePatchProductWriter implements ProductWriter
     }
 
     /**
-     * A create's translations, read and checked while no product exists yet.
+     * A whole product's translations, read and checked without touching any product.
      *
-     * Separate from applyTranslations() because a create has nothing to merge into: every
-     * value comes from the body, so reading them needs no entity — which is what lets the
-     * whole body be validated before the factory draws a code from the sequence.
+     * Separate from applyTranslations() because a whole product has nothing to merge into:
+     * every value comes from the body, so reading them needs no entity — which is what lets
+     * the whole body be validated before the factory draws a code from the sequence.
      *
-     * A locale sent as `null` is refused rather than treated as a removal: there is nothing
-     * to remove from a product being created, and silently accepting it would answer 201 for
-     * a locale the client believes it supplied.
+     * A locale sent as `null` is refused rather than treated as a removal: a created product
+     * has nothing to remove, a replaced one loses every locale the body leaves out, and either
+     * way accepting it would answer success for a locale the client believes it supplied.
      *
      * @return array<string, array{name: string, slug: string, description: string|null}>
      */
-    private function readTranslations(ProductWrite $write, PatchedValues $values): array
+    private function readTranslations(ProductWrite $write, PatchedValues $values, bool $replacing): array
     {
         if ($write->namesTranslations() && !$write->namesTranslationObject()) {
-            $this->refuseTranslationsShape($write, $values);
+            $this->refuseTranslationsShape($write, $values, $replacing);
 
             return [];
         }
@@ -254,14 +312,16 @@ readonly class MergePatchProductWriter implements ProductWriter
                 $values->refuseMember(
                     'translations/' . $locale,
                     null,
-                    \sprintf('There is no translation for "%s" to remove on a product being created.', $locale),
+                    $replacing
+                        ? \sprintf('A replacement lists the translations to keep; leave "%s" out to remove it.', $locale)
+                        : \sprintf('There is no translation for "%s" to remove on a product being created.', $locale),
                 );
 
                 continue;
             }
 
             if (!$write->namesTranslationObjectFor($locale)) {
-                $this->refuseTranslationShape($write, $locale, $values);
+                $this->refuseTranslationShape($write, $locale, $values, $replacing);
 
                 continue;
             }
@@ -424,13 +484,15 @@ readonly class MergePatchProductWriter implements ProductWriter
      * 200 that kept every translation would be worse than refusing it. Locales are removed one
      * at a time, `{"translations": {"pl": null}}`.
      */
-    private function refuseTranslationsShape(ProductWrite $write, PatchedValues $values): void
+    private function refuseTranslationsShape(ProductWrite $write, PatchedValues $values, bool $replacing = false): void
     {
         $values->refuseMember(
             'translations',
             $write->translations(),
-            'translations must be an object keyed by locale; remove a single locale with '
-            . '{"translations": {"<locale>": null}}.',
+            $replacing
+                ? 'translations must be an object keyed by locale, holding every translation the product keeps.'
+                : 'translations must be an object keyed by locale; remove a single locale with '
+                    . '{"translations": {"<locale>": null}}.',
         );
     }
 
@@ -438,14 +500,21 @@ readonly class MergePatchProductWriter implements ProductWriter
      * The same silence one level down: a locale holding a string or a list names no members,
      * so reading it would apply nothing and report success.
      */
-    private function refuseTranslationShape(ProductWrite $write, string $locale, PatchedValues $values): void
-    {
+    private function refuseTranslationShape(
+        ProductWrite $write,
+        string $locale,
+        PatchedValues $values,
+        bool $replacing = false,
+    ): void {
         $values->refuseMember(
             'translations/' . $locale,
             $write->translationValue($locale),
             \sprintf(
-                'The translation for "%s" must be an object of name, slug and description, '
-                . 'or null to remove it.',
+                $replacing
+                    ? 'The translation for "%s" must be an object of name, slug and description; '
+                        . 'leave the locale out to remove it.'
+                    : 'The translation for "%s" must be an object of name, slug and description, '
+                        . 'or null to remove it.',
                 $locale,
             ),
         );

@@ -1,0 +1,6 @@
+# Whether PUT is offered, as RFC 9110 full replacement. Off by default: every surveyed core that
+# routes PUT merges instead (docs/write-api.md), so replacing unasked would surprise integrators.
+# One switch for the whole API, and a compile-time parameter rather than an env variable: routes
+# and API metadata are built from it, so a runtime value could make them disagree.
+parameters:
+    ajajaj.api.offers_put: false

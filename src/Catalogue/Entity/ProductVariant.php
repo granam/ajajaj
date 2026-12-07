@@ -34,6 +34,9 @@ class ProductVariant
 {
     use IdentifiableEntity;
 
+    /** Also what a replaced product gets when its body leaves `available` out. */
+    public const bool AVAILABLE_BY_DEFAULT = true;
+
     #[ORM\ManyToOne(targetEntity: Product::class, inversedBy: 'variants')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Product $product;
@@ -65,7 +68,7 @@ class ProductVariant
         string $sku,
         Money $price,
         \DateTimeImmutable $createdAt,
-        bool $available = true,
+        bool $available = self::AVAILABLE_BY_DEFAULT,
     ) {
         $this->product = $product;
         $this->sku = $sku;

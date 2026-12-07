@@ -12,13 +12,11 @@ use Ajajaj\Catalogue\Entity\Product;
 use Ajajaj\Stock\Availability\Availability;
 use Ajajaj\Tests\FixedClock;
 use Ajajaj\Tests\Identity\AuthenticatedClient;
+use Ajajaj\Tests\PublishedSpecification;
 use Ajajaj\Tests\ResponseBody;
 use Ajajaj\Tests\WorkerModeWebTestCase;
 use Doctrine\ORM\EntityManagerInterface;
-use League\OpenAPIValidation\PSR7\OperationAddress;
-use League\OpenAPIValidation\PSR7\ValidatorBuilder;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -68,40 +66,7 @@ class ApiMatchesDocumentationTest extends WorkerModeWebTestCase
 
     private function validateResponseAgainstSpec(string $method, string $path, Response $response): void
     {
-        // The response is converted to PSR-7 *before* the spec is fetched: fetching it
-        // issues another request through the same client, which replaces the client's
-        // current response — so doing it the other way round silently validates the
-        // OpenAPI document against the Product schema and fails for the wrong reason.
-        $psrResponse = new PsrHttpFactory()->createResponse($response);
-
-        $validator = new ValidatorBuilder()
-            ->fromJson($this->publishedSpecification())
-            ->getResponseValidator();
-
-        // The library reports "body does not match schema" and puts the useful part —
-        // which field, and how — in the cause chain. Unwrapping it here is the difference
-        // between a failure someone can fix and one they have to debug.
-        try {
-            $validator->validate(new OperationAddress($path, $method), $psrResponse);
-        } catch (\Throwable $mismatch) {
-            $reasons = [];
-
-            for ($cause = $mismatch; $cause !== null; $cause = $cause->getPrevious()) {
-                $reasons[] = $cause->getMessage();
-            }
-
-            self::fail(\sprintf(
-                "%s %s does not match its published schema:\n  %s\n\nResponse body:\n%s",
-                \strtoupper($method),
-                $path,
-                \implode("\n  ", $reasons),
-                ResponseBody::of($response),
-            ));
-        }
-
-        // The validator reports a mismatch by throwing, so reaching this line is the pass.
-        // Counted explicitly, because a test that asserts nothing is reported as risky.
-        self::addToAssertionCount(1);
+        PublishedSpecification::assertResponseMatches($this, $this->client, $method, $path, $response);
     }
 
     #[Test]

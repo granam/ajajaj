@@ -40,6 +40,6 @@ application's `/openapi.json`, generated from the same declarations this list is
 
 A failure that no module declares a type for gets one made from its HTTP status, such as
 `/errors/not-found` for a path no route serves, `/errors/method-not-allowed` for a method an
-endpoint does not take (`PUT` and `DELETE` on a product, for one) and
+endpoint does not take (`DELETE` on a product, for one, and `PUT` unless the shop offers it) and
 `/errors/internal-server-error`. These follow the status text, so branch on `status` for them
 rather than on the type.
