@@ -192,7 +192,7 @@ interface ImageStorage
 Per the interface-first rule in [CLAUDE.md](../CLAUDE.md), nothing type-hints the implementation.
 
 **Why not S3 immediately:** production has no object storage configured, and the deployment currently
-runs on a 4 GB LXC container (`deploy/README.md`). Building for a bucket that does not exist means
+ran on a 4 GB LXC container (retired since). Building for a bucket that does not exist means
 testing against a mock and discovering the real behaviour later anyway.
 
 **Why not Flysystem in the contract:** it is a good library and may well end up *behind*

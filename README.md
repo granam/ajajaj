@@ -100,8 +100,6 @@ Two to open first:
 - **<http://localhost:19080/>** — in a browser, the API documentation; to a JSON client, the entrypoint.
 - **<http://localhost:19080/health>** — liveness.
 
-Both are also deployed: **<https://ajajaj.drdplus.info/>** — see [deploy/README.md](deploy/README.md).
-
 ```json
 {"api":"ajajaj","version":"1","mediaType":"application/vnd.ajajaj.v1+json",
  "supportedVersions":["application/vnd.ajajaj.v1+json"],"resources":{}}

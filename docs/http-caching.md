@@ -402,8 +402,9 @@ a Varnish container, not the host Caddy, and not Valkey.**
 The deployment decides this more than the technology does, and there are **two** Caddies in the
 path — a distinction that turns out to settle the question:
 
-- **The host Caddy** (`deploy/Caddyfile.ajajaj.drdplus.info`) owns 80/443 on the server and
-  proxies to the app on loopback. It is **Caddy v1**, and its own comment says so: *"v1 is long
+- **The host Caddy** (`deploy/Caddyfile.ajajaj.drdplus.info`, removed with the stage server on
+  2026-12-08) owned 80/443 on the server and
+  proxied to the app on loopback. It was **Caddy v1**, and its own comment said so: *"v1 is long
   EOL, but upgrading it means rewriting every existing site — a separate, deliberate project."*
   Souin is a Caddy **v2** module, so it cannot go there at all. That Caddy is also shared with
   the other sites on the box, which makes it the wrong home for this application's cache anyway.
