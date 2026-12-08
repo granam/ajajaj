@@ -1,34 +1,34 @@
 name: CI
 
-# Pull requests only. Pushes to main are already built by the Deploy workflow, and
-# running both would build the same commit twice on one 4 GB server.
 on:
     pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
 
 concurrency:
-    # One CI run per branch; a new push cancels the run it superseded. This is load
-    # management, not tidiness — the runner has one Docker daemon and one set of
-    # container names, so two concurrent runs of this job would fight over both.
-    group: ci-${{ github.ref }}
+    # A new push to a pull request cancels the run it superseded. On main each commit
+    # gets a group of its own, so every merge gets a result.
+    group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
     cancel-in-progress: true
 
 jobs:
     ci:
         name: make ci
-        # Self-hosted on drdplus.info, which also runs this project's deployed stack — a
-        # stage deployment; there is no real production yet, so the constraint is the
-        # box's 4 GB rather than live traffic. The runner's own .env sets
-        # COMPOSE_PROJECT_NAME=ajajaj-ci and pins COMPOSE_FILE to
-        # compose.yaml:compose.ci.yaml, so this job cannot address the deployed
-        # containers even if a step forgets to.
-        runs-on: [self-hosted, linux, docker]
+        # GitHub-hosted, never self-hosted: a pull request from a fork runs its own copy of
+        # this file, so a runner this job could name is a machine any stranger can use.
+        runs-on: ubuntu-latest
         timeout-minutes: 30
         env:
-            # No step debugger in CI, which has no use for one. Its layer caches across
-            # commits now that the dev stage branches before the source copy, so this
-            # only saves the ~22s compile when the cache misses anyway — a runner that
-            # lost its layers, or a change to a layer below it.
+            # No step debugger in CI, which has no use for one; a hosted runner starts with
+            # no layers, so this saves its ~22s compile on every run.
             WITH_XDEBUG: 0
+            COMPOSE_FILE: compose.yaml:compose.ci.yaml
+            # The Makefile defaults to the legacy builder, which shares no cache with the
+            # BuildKit that compose uses.
+            DOCKER_BUILDKIT: 1
         steps:
             # Whole history with tags: `make check-doc-badges` asks which releases are merged.
             - uses: actions/checkout@v6
@@ -56,13 +56,10 @@ jobs:
             - name: Prepare var/
               run: mkdir -p var/cache var/log var/tmp
 
-            # A runner is persistent, unlike a GitHub-hosted VM: containers and volumes
-            # from a previous run survive, and `up` would reuse them. That is not just
-            # slow — a run interrupted midway leaves a half-migrated database that the
-            # next run inherits and reports as a failure of whatever it is testing.
-            # Starting from nothing is the same principle as `make ci`'s clean-cache.
-            - name: Discard any previous run's stack
-              run: docker compose down --volumes --remove-orphans
+            # Built once here, before `up` would build it; `make ci`'s own `build` is then a
+            # cache hit.
+            - name: Build the image
+              run: make build
 
             # Bring the stack up once. Without this the bin/ wrappers fall back to
             # `docker compose run --rm` and each of the four console commands in
@@ -75,10 +72,8 @@ jobs:
             - name: make ci
               run: make ci
 
-            # Always, so a failed run does not leave five containers holding ~2 GB on a
-            # server with no swap. Volumes go too: they hold only a test database that
-            # the next run rebuilds from migrations anyway, and leaving them behind is
-            # what makes one run's failure visible in the next.
-            - name: Tear down
-              if: always()
-              run: docker compose down --volumes --remove-orphans
+            # Nothing else builds the production stage, so a break in it (the --no-dev
+            # install, a dev-only class reached from prod config) would go unnoticed.
+            - name: Build the production image
+              if: ${{ !cancelled() }}
+              run: make build-prod

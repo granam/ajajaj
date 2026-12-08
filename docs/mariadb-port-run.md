@@ -136,7 +136,10 @@ It had never run. These are fixed in this change:
   only as trustworthy as the port.
 
 **One risk is unchanged.** The workspace is mounted writable into the container, so a port's code can
-reach the runner host, which also hosts the stage stack. Dispatch only a port you would merge.
+reach the runner host. Dispatch only a port you would merge.
+
+Since 2026-12-08 every workflow runs on a GitHub-hosted VM that is discarded after the job, so the
+self-hosted runner, its stage stack and the final restore step are gone.
 
 ## The core tests a port cannot pass
 

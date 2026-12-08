@@ -6,19 +6,18 @@
 # sufficient. The generators, the migration set and the fixtures come from outside.
 #
 # Composed on top of compose.yaml and compose.ci.yaml, in that order, so it inherits the
-# memory caps that keep this runner's OOM killer deterministic. It replaces the database
-# rather than adding one: two engines up at once would not fit the budget those caps are
-# sized against, and nothing here needs both.
+# CI memory caps. It replaces the database rather than adding one: two engines up at once
+# would not fit the budget those caps are sized against, and nothing here needs both.
 services:
     app:
         # Its own tag rather than the shared ajajaj-app:dev. Docker namespaces containers,
-        # networks and volumes by compose project but not images, so reusing that tag would
-        # let this harness overwrite the image a concurrently running PR check is pinned to.
+        # networks and volumes by compose project but not images, so on a machine running
+        # other stacks too, reusing that tag would overwrite the image they are pinned to.
         image: ajajaj-app:seams
         environment:
             # serverVersion pins the platform DBAL selects. Without it DBAL asks the
             # server and picks a MariaDB platform by reported version, which makes the
-            # generated schema depend on whichever image tag the runner last pulled —
+            # generated schema depend on whichever image tag was last pulled —
             # the kind of drift this harness exists to expose rather than to suffer.
             DATABASE_URL: mysql://${MARIADB_USER:-ajajaj}:${MARIADB_PASSWORD:-ajajaj}@mariadb:3306/${MARIADB_DB:-ajajaj}?serverVersion=${MARIADB_VERSION:-11.4.0-MariaDB}&charset=utf8mb4
 
@@ -80,8 +79,9 @@ services:
             timeout: 5s
             retries: 10
         # Matches the Postgres cap in compose.ci.yaml. Re-measure with `docker stats`
-        # before changing it — the caps in that file total close to what this box has.
+        # before changing it.
         mem_limit: 256m
+        memswap_limit: 256m
         volumes:
             - mariadb-data:/var/lib/mysql
         configs:

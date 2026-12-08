@@ -7,6 +7,9 @@ on:
         - cron: '17 5 * * 1'
     workflow_dispatch:
 
+permissions:
+    contents: read
+
 concurrency:
     group: external-links
     cancel-in-progress: true
@@ -14,8 +17,7 @@ concurrency:
 jobs:
     links:
         name: make check-external-links
-        # Self-hosted like CI. lychee is one small container, nothing beside the stack's memory.
-        runs-on: [self-hosted, linux, docker]
+        runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
             - uses: actions/checkout@v6

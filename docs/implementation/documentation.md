@@ -66,7 +66,7 @@ toolchain for the work of one small class. `DocumentationSnippets` does the same
 suite already runs in, and is tested like the rest of it.
 
 The lychee image below is a remote pull too, but of the kind that document accepts for the base
-image: pinned by digest, so content-addressed, and cached by the runner after the first pull. An
+image: pinned by digest, so content-addressed; each hosted run pulls it afresh. An
 outage can stop a run that lacks it, never change what runs; `go install` re-resolves every time.
 
 ## Reference pages are checked both ways

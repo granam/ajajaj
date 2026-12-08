@@ -104,15 +104,17 @@ whoever picks it up starts from the real number.
 
 ### 4. What triggers a run: `workflow_dispatch`, and never the PR check
 
-Manually triggered, on the same self-hosted runner, and explicitly outside the pull-request path.
+Manually triggered, on a GitHub-hosted runner like every workflow here, and explicitly outside the
+pull-request path.
 
-The constraint is real and is the reason: CI is a self-hosted runner on a 4 GB vpsFree LXC guest
-that also runs this project's deployed stage stack, with one Docker daemon and one set of container
-names. `ci.yml` already avoids a double build and sets `concurrency.cancel-in-progress` for exactly
-this reason. A matrix across engines on every pull request is not on the table, and nothing here may
-slow down or destabilise the check that guards `main`.
+The reason was first a constraint: CI ran on a self-hosted runner on a 4 GB vpsFree LXC guest that
+also ran this project's deployed stage stack, with one Docker daemon and one set of container names,
+so a matrix across engines on every pull request was not on the table. That runner was retired on
+2026-12-08 (no self-hosted runner can serve a public repository safely), and the constraint went
+with it. What still keeps this off the pull request is that a run checks a port, chosen when it is
+dispatched, rather than the pull request's own code.
 
-A schedule was rejected over `workflow_dispatch`: a periodic run on a strained shared box produces
+A schedule was rejected over `workflow_dispatch`: a periodic run produces
 failures nobody asked for at times nobody is watching, and the first thing that happens to a red
 scheduled job nobody owns is that it gets ignored. Manual triggering keeps a run attached to a
 person who wanted the answer.
