@@ -24,6 +24,10 @@ services:
             # unless it is named here, so documenting the variable is not enough to make
             # it reachable — which is the whole point of an escape hatch.
             AJAJAJ_GUARD_PAGE_MEMBERSHIP: ${AJAJAJ_GUARD_PAGE_MEMBERSHIP:-0}
+            # The port below is published on loopback only, and a connection to it reaches
+            # the app from the Docker network's gateway, a private address. Left empty in
+            # .env, as .env.dist leaves it, this still trusts private ranges.
+            SYMFONY_TRUSTED_PROXIES: ${SYMFONY_TRUSTED_PROXIES:-private_ranges}
         ports:
             # 127.0.0.1 only — not reachable from outside except through the reverse proxy.
             - "127.0.0.1:${DEPLOY_HOST_MAPPING_PORT:-19080}:80"

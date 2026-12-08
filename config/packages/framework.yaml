@@ -5,11 +5,10 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
-    # In production the app sits behind Caddy on the same host and is reachable only
-    # via loopback, so the proxy is whatever connects — REMOTE_ADDR. Without this,
-    # Symfony ignores X-Forwarded-* and generates http://localhost:19080/... URLs and
-    # logs the proxy's IP as every client's.
-    trusted_proxies: '127.0.0.1,::1,REMOTE_ADDR'
+    # Nobody is trusted unless the deployment names its proxy: a trusted X-Forwarded-For
+    # is the client IP a per-IP limit keys on. Never REMOTE_ADDR: it is read once, when
+    # the worker boots, so it trusts whoever sent that worker's first request.
+    trusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%'
     trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
 
     #esi: true
