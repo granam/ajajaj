@@ -145,7 +145,8 @@ keeps whatever is supplied when someone does.
 The two cases are genuinely different shops. A small shop should not have to invent identifiers
 before it can sell anything — asking it to is friction with no payoff. A shop with an ERP, a supplier
 feed or an existing Shoptet catalogue **already has** codes, and those are printed on invoices,
-quoted in supplier email and shown to customers (the audit found the product code, `Kód: …`, on every product tile).
+quoted in supplier email and shown to customers (the audit found the product code, `Kód: …`, on
+every product tile).
 Inventing a competing number there would be actively harmful.
 
 So the code is **always present, sometimes chosen**.

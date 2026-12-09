@@ -69,8 +69,8 @@ resets the test database from the migration history, asks for a migration, and f
 generated file is non-empty — an entity change nobody wrote a migration for.
 Borrowed from a script that guards several of the author's other projects.
 
-The trap it introduces, learned in those projects: schema an SQL migration adds but the mapping does not
-declare — an index, most often — is proposed for dropping on the next diff and fails the check.
+The trap it introduces, learned in those projects: schema an SQL migration adds but the mapping
+does not declare — an index, most often — is proposed for dropping on the next diff and fails the check.
 Declare it on the entity too.
 
 ### Code sequences are declared, so the schema tooling can be believed

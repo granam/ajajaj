@@ -6,8 +6,8 @@ used, so that "how Shoptet and Sylius do it" is not mistaken for "how it is done
 This is a **first pass from documentation only**. Nothing here has been verified by running the
 software, and where the docs were silent that is recorded as silent rather than guessed. It feeds
 the *should-have* / *nice-to-have* tiers and the extension-point design. It does **not** decide
-migration blockers — the audit of the shop on Shoptet does that ([shoptet-audit.md](shoptet-audit.md), whose
-admin half is still missing), and it is still the gating task.
+migration blockers — the audit of the shop on Shoptet does that
+([shoptet-audit.md](shoptet-audit.md), whose admin half is still missing), and it is still the gating task.
 
 Every load-bearing claim is sourced in [Sources](#sources) at the end, tagged `[S1]`…`[S8]`.
 Two strengths of evidence are distinguished, and the difference matters when acting on any of it:
