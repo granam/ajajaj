@@ -399,6 +399,7 @@ Full text: [idempotency.md](docs/implementation/idempotency.md)
   Lua script is opt-in: repoint `ajajaj.api.rate_limiter` to `ajajaj.api.valkey_rate_limiter`
   (dev does, in `services_dev.yaml`). The instant comes from the clock as a parameter; only a
   Valkey key's expiry is on Valkey's clock, and it outlives the state by a whole interval.
+  Off is wiring as well: repoint the alias to `ajajaj.api.unlimited_rate_limiter`, never an env switch.
 - `kernel.request` priority 5, **above idempotency (4) by necessity**: below it a 429 would be
   stored under the key and replayed for the retention window. A replay and a `423` therefore
   count against the budget.

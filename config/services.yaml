@@ -473,6 +473,9 @@ services:
         alias: ajajaj.api.doctrine_rate_limiter
     Ajajaj\Api\RateLimit\RateLimiter:
         alias: ajajaj.api.rate_limiter
+    # A deployment that wants no limit points `ajajaj.api.rate_limiter` here.
+    ajajaj.api.unlimited_rate_limiter:
+        class: Ajajaj\Api\RateLimit\UnlimitedRateLimiter
 
     ajajaj.api.doctrine_rate_limit_schema_listener:
         class: Ajajaj\Api\RateLimit\DoctrineRateLimitSchemaListener

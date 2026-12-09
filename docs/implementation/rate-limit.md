@@ -35,8 +35,17 @@ still needs Valkey for the `Idempotency-Key` store until it has a database defau
 counts in is wiring, fixed when the container is built. Valkey's connection is its own, not the
 idempotency store's, so a deployment that replaces one of the two stores keeps the other.
 
-Both run the same `RateLimiterContractTestCase` against their real store, and share the
-arithmetic through `RateLimitPolicy`. The HTTP tests run the default; dev runs Valkey.
+**Turning the limit off is wiring too:** point `ajajaj.api.rate_limiter` at
+`ajajaj.api.unlimited_rate_limiter` (`UnlimitedRateLimiter`), which allows every request and
+stores nothing. The listener still runs: it resolves the viewer (the indexed query below), and a
+limited operation that lets anonymous callers through still throws. The two variables then have
+no effect, and `/openapi.json` still documents a `429` the deployment never sends. They have no "unlimited" value: more than one request per millisecond
+makes every limited write fail (below), and the nearest setting still asks the store on every
+write (a row lock in the database, a script call in Valkey). `RateLimitTurnedOffTest` writes
+past the budget through a kernel wired this way and finds no `rate_limit` row.
+
+The two that count run the same `RateLimiterContractTestCase` against their real store, and share
+the arithmetic through `RateLimitPolicy`. The HTTP tests run the default; dev runs Valkey.
 
 ## Not Symfony's rate limiter: its policies read the wall clock
 
