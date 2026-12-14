@@ -186,12 +186,13 @@ choice on the same grounds.
   addon developers and *"not intended nor designed for public frontend use"*, so headless is out.
   Merchants describe the ceiling as *"zlatá klec"* — a golden cage.
 
-**What Shoptet gets right, and the core should do too:** per-(addon × project) leaky-bucket rate
-limiting with cost-proportional drops and a **live budget header on every response**; a `423 Locked`
-idempotency guard; webhooks that are **metadata-only by default** with an honest at-least-once,
-no-ordering contract; declared-and-approved capability scopes per addon; and a dated breaking-change
-changelog. That list is a better specification for our own API conventions than anything in the
-survey documents.
+**Conventions Shoptet's API shows, worth weighing for our own:** per-(addon × project) leaky-bucket
+rate limiting with cost-proportional drops and a **live budget header on every response**; a
+`423 Locked` idempotency guard; webhooks that are **metadata-only by default** with an honest
+at-least-once, no-ordering contract; declared-and-approved capability scopes per addon; and a dated
+breaking-change changelog. That list is a better specification for our own API conventions than
+anything in the survey documents; where the core has since decided its own version, that decision
+wins (the rate limit counts per account, by GCRA: [rate-limit.md](implementation/rate-limit.md)).
 
 ## Evidence gaps and corrections
 
@@ -343,7 +344,7 @@ A Shoptet Customer Care Consultant, replying publicly to a 3.0/5 review (vybrat-
 No API changes planned, because that would mean changing the whole business model. **Withholding the
 API *is* the add-on marketplace.** [single source, but vendor on record, verified verbatim]
 
-This is worth knowing for the migration conversation: the limitation the shop experiences is not an
+This is worth knowing when weighing a closed platform: the limitation the shop experiences is not an
 oversight awaiting a roadmap item.
 
 ## Add-on stacking is what makes merchants leave
@@ -681,10 +682,11 @@ is not. Selection gates the operation.
 
 ### The honest negative: there is no wave of merchant complaint
 
-Stated plainly because it affects how the migration is argued. The research could **not** substantiate
-a body of merchant complaint specifically about bulk editing. The main webtrh thread on Shoptet
-raises customisation cost, closed source and slow feature development — nothing on bulk editing. One
-substantive negative review names paid filtering. The Facebook group remains unreachable.
+Stated plainly because it affects how the case for a better bulk editor is argued. The research
+could **not** substantiate a body of merchant complaint specifically about bulk editing. The main
+webtrh thread on Shoptet raises customisation cost, closed source and slow feature development —
+nothing on bulk editing. One substantive negative review names paid filtering. The Facebook group
+remains unreachable.
 
 **The case for a better bulk editor is strong on documented capability, not on documented anger.**
 Shoptet's own docs establish that price, stock and categories require a round-trip; a competitor's

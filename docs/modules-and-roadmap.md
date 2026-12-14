@@ -180,8 +180,8 @@ into modules that never emitted them is precisely the mistake this ordering exis
    plugins only" makes the trust problem go away but **not** the runtime-activation requirement.
 3. **Product detail pages were never audited.** Variants and gift sets are asserted but unverified,
    and both are Phase 1 work.
-4. **Payment gateway decision.** Which gateway the first shop uses affects checkout design and is
-   the shop owner's decision, best raised early.
+4. **Payment gateway decision.** Which gateway the core supports first affects checkout design,
+   and is best settled early.
 
 ## Immediate next actions
 

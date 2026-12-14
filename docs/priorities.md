@@ -12,9 +12,11 @@ Two goals were in tension and only one can set the order:
 - **Parity with a rich platform first** — the have-to tier *is* the MVP, because a core missing
   what a shop of this kind relies on cannot run one.
 
-**Decided (2026-08-04): smallest working shop.** Parity is deliberately far off. The consequence
-is that the have-to tier from the audit — faceted search especially — is *not* the MVP, and that
-is intentional rather than an oversight.
+**Decided (2026-08-04): smallest working shop.** Parity is deliberately far off. *(Reworded
+2026-12-14: the rejected option was first stated as the shortest path to moving the audited shop
+off Shoptet. The project no longer has that goal, and the choice reads the same for any shop of
+this kind.)* The consequence is that the have-to tier from the audit — faceted search especially —
+is *not* the MVP, and that is intentional rather than an oversight.
 
 **Also decided: no order model in step 1.** Orders are handled outside the system (phone, e-mail,
 paper) until the catalogue is real. See "What this costs us" below — this one has a bill attached,
@@ -39,9 +41,9 @@ Split by what selling a single article actually requires:
 
 **Taxonomy and search are a scaling response, not a foundation.** With twenty products a flat list
 works. The audit made faceting look urgent because the shop has hundreds of SKUs across three
-axes — that is a *migration* requirement, and migration is not what this order optimises for.
+axes — that is a *parity* requirement, and parity is not what this order optimises for.
 (Since 2026-12-06 categories are P2: still no foundation, but placed with the real shop rather than
-with the migration. Facets stay P3. See "Reordered 2026-12-06: categories earlier, performance in
+with parity. Facets stay P3. See "Reordered 2026-12-06: categories earlier, performance in
 its own tier" below.)
 
 ## Priority tiers
@@ -276,7 +278,7 @@ failed** — the widely-quoted "30–50% use search" figure is vendor-sourced
 
 - **Categories moved P3 → P2** (item 17), by the project owner's decision. They are still no
   foundation (see "The foundation stone is Product, not Catalogue"), but they come with the real
-  shop rather than with the migration. Facets stay in P3 (item 18) and build on the same terms.
+  shop rather than with parity. Facets stay in P3 (item 18) and build on the same terms.
 - **A new P4 holds performance work that adds no feature**, and the old "later" tier became P5.
   OpenSearch as a facet engine went there first, because the same day PostgreSQL was chosen to
   serve facets with exact counts ([data-sources.md](data-sources.md)), so a second engine only

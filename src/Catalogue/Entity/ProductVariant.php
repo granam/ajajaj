@@ -18,11 +18,11 @@ use Symfony\Component\Validator\Constraints as Assert;
  * not a mutable column here. A warehouse adjustment and an order-driven change must travel
  * the same path, or one of them orphans the other (docs/priorities.md).
  *
- * What is here is `available`, a merchant-set flag answering only "may this be sold" — the
- * P0 scope, and the same single boolean Shoptet exposes (docs/shoptet-audit.md). It is
- * read through Ajajaj\Stock, never directly: when the ledger lands, the flag stops being the
- * answer and the resolver starts summing entries, with no caller changed. Nothing may treat
- * it as a count, because it is not one.
+ * What is here is `available`, a merchant-set flag answering only "may this be sold" — the P0
+ * scope, and the same single boolean the audited storefront exposes (docs/shoptet-audit.md).
+ * It is read through Ajajaj\Stock, never directly: when the ledger lands, the flag stops being
+ * the answer and the resolver starts summing entries, with no caller changed. Nothing may
+ * treat it as a count, because it is not one.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product_variant')]
