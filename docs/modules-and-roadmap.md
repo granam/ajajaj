@@ -86,7 +86,7 @@ why they come first below regardless of which features are most urgent.
 
 ## Tiers
 
-Carried from the audit series. **Have-to = the shop cannot leave Shoptet without it.**
+Carried from the audit series. **Have-to = a shop of this kind cannot run without it.**
 
 ### Have-to (confirmed)
 
@@ -130,8 +130,8 @@ programme · advanced merchandising rules · A/B testing.
 ## Build order
 
 > **Superseded as the working order by [priorities.md](priorities.md).** The phases below order
-> modules by *dependency*, which is what you want if the goal is the shortest path to replacing
-> Shoptet. The decision taken 2026-08-04 was the other one — smallest working shop first — and that
+> modules by *dependency*, which is what you want if the goal is parity with a rich platform
+> first. The decision taken 2026-08-04 was the other one — smallest working shop first — and that
 > splits Catalogue apart: Product is P0, while taxonomy and search drop to P3. (Since 2026-12-06
 > taxonomy is P2 and faceted search P3; P4, the performance tier, holds OpenSearch as a facet engine
 > and HTTP caching and compression; text search has no tier yet.) The module boundaries and the
@@ -180,8 +180,8 @@ into modules that never emitted them is precisely the mistake this ordering exis
    plugins only" makes the trust problem go away but **not** the runtime-activation requirement.
 3. **Product detail pages were never audited.** Variants and gift sets are asserted but unverified,
    and both are Phase 1 work.
-4. **Payment gateway decision.** Whether the shop keeps its payment gateway affects checkout design
-   and is a customer decision, best raised early.
+4. **Payment gateway decision.** Which gateway the first shop uses affects checkout design and is
+   the shop owner's decision, best raised early.
 
 ## Immediate next actions
 

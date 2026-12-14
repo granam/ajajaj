@@ -157,8 +157,8 @@ order**, bypassing the resolver entirely. That is the finding — not "add a quo
 `PriceContext`" but "an order line's price may originate outside the pricing module, and the model
 must say so."
 
-**Why this matters here specifically, and now.** Velkoobchod is confirmed live on the shop being
-replaced (`shop-addons.md`), so B2B is a migration requirement rather than a future
+**Why this matters here specifically, and now.** Velkoobchod is confirmed live on the audited
+shop (`shop-addons.md`), so B2B is a have-to requirement rather than a future
 ambition. Group price lists *are* a resolver concern and fit the seam perfectly. Negotiated
 per-customer prices are not, and the two are easy to conflate while B2B is still a single word on
 a roadmap.

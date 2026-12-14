@@ -4,26 +4,28 @@ A new e-shop core, built from scratch.
 
 ## Why
 
-A Czech cosmetics e-shop currently runs on Shoptet. Shoptet is a hosted,
-closed platform: what it does, it does adequately, but everything it does not do is unreachable.
-We cannot extend the domain model, we cannot own the data layer, we cannot deploy our own logic,
-and we cannot grow the shop past the ceiling the platform sets.
+Hosted platforms such as Shoptet show how much a rich e-commerce environment covers: a catalogue
+with variants and parameters, B2B price lists, promotions, comparison-shopping feeds, carriers,
+invoicing and accounting handover, transactional and marketing e-mail, and a marketplace of add-ons
+for the rest. They also show where a closed platform stops: a shop on one cannot extend the domain
+model, own the data layer, deploy its own logic, or grow past the ceiling the platform sets.
 
-This project replaces that core. The first goal is a full migration of that shop off Shoptet
-onto software we control. The second goal — deliberately kept in view from day one, but never at
-the expense of the first — is that the result is a *generic* e-shop core, not a single shop that
-happens to be bespoke.
+ajajaj is a *generic* e-shop core that the shop controls. Shoptet's surface serves as a reference
+for what a complete environment offers, not as a list to copy: each module has to earn its place
+by a need a real shop has, and is designed on its own terms.
 
-Those two goals conflict often. The rule when they do: **the shop wins, but the shop-specific
-part goes into a plugin.** A feature that only this shop needs must not become a shop-specific
-branch inside the core. That constraint is the whole reason for the plugin architecture below.
+Generic does not mean abstract. The design is tested against a real shop (below), and when what
+that shop needs conflicts with a generic core, the rule is: **the need is met, but the
+shop-specific part goes into a plugin.** A feature that only one shop needs must not become a
+shop-specific branch inside the core. That constraint is the whole reason for the plugin
+architecture below.
 
-## The shop we must replace
+## The catalogue it is designed against
 
-Design decisions are anchored in a real catalogue, not an abstract one. The shop sells
-cosmetics: several hundred SKUs across skincare (cleansers, toners, essences,
-serums, masks, eye creams, moisturisers, sunscreens, ampoules), body and hair care, decorative
-cosmetics, fragrances, gift sets and supplements.
+Design decisions are anchored in a real catalogue, not an abstract one: a Czech cosmetics e-shop,
+running on Shoptet today. It sells cosmetics: several hundred SKUs across skincare (cleansers,
+toners, essences, serums, masks, eye creams, moisturisers, sunscreens, ampoules), body and hair
+care, decorative cosmetics, fragrances, gift sets and supplements.
 
 What that catalogue demands of the core:
 
@@ -43,9 +45,9 @@ What that catalogue demands of the core:
 - **Customer reviews.**
 - **Editorial content** — bestseller lists, new arrivals, curated selections.
 
-Anything the current shop does that the new core cannot do is a migration blocker. Before we cut
-over, that list must be empty. Building that list precisely — clicking through the live shop and
-its admin, not guessing — is the first task of the project.
+Anything a shop like this relies on that the core cannot do is a gap in the core. Finding those
+gaps precisely — clicking through the live shop and the Shoptet features it uses, not guessing — was
+the first task of the project ([docs/shoptet-audit.md](docs/shoptet-audit.md)).
 
 ## Markets
 
@@ -335,16 +337,16 @@ the fix is to add the extension point, not to special-case the core.
 
 The feature list is to be built carefully and explicitly, in three tiers:
 
-- **Have-to** — the migration blockers. The shop cannot leave Shoptet without these.
+- **Have-to** — what a shop of this kind cannot run without.
 - **Should-have** — expected of any serious e-shop; their absence is felt quickly.
 - **Nice-to-have** — real value, but they wait.
 
 That list does not exist yet and this README does not invent it. It will be assembled from:
 
-1. **An audit of the live shop and its Shoptet admin** — the authoritative source for "have-to".
-   Every feature in use, including the unglamorous ones (invoicing, feeds, EET/receipts, exports,
-   accounting handover, Heureka/Zboží/Google Shopping, package tracking, e-mail templates), gets
-   written down.
+1. **An audit of the live shop and the Shoptet features it uses** — the main source for "have-to",
+   with Shoptet as the example of a rich environment. Every feature in use, including the
+   unglamorous ones (invoicing, feeds, EET/receipts, exports, accounting handover,
+   Heureka/Zboží/Google Shopping, package tracking, e-mail templates), gets written down.
 2. **Sylius**, as the reference for how an extensible PHP e-shop core is structured — its domain
    model, its plugin approach, and equally where it hurts.
 3. **A deliberate survey of e-shop platforms neither of us has used.** We know Shoptet and Sylius
@@ -361,13 +363,13 @@ Those sources now exist in [docs/](docs/).
 decomposition and the tiered feature list;
 **[docs/priorities.md](docs/priorities.md)** sets the working build order.
 
-The order optimises for the **smallest working shop**, not the shortest path off Shoptet. So the
-foundation is a *product* — not a catalogue, and certainly not faceted search: a customer only
-needs to know the shop sells a thing. Taxonomy and search are a response to scale, and land later
-even though the audit calls them migration blockers. Orders live outside the system until the
-catalogue is real.
+The order optimises for the **smallest working shop**, not for matching a rich platform feature for
+feature first. So the foundation is a *product* — not a catalogue, and certainly not faceted search:
+a customer only needs to know the shop sells a thing. Taxonomy and search are a response to scale,
+and land later even though the audit puts them in the have-to tier. Orders live outside the system
+until the catalogue is real.
 
-Read that document with its caveat intact: the **Shoptet admin has not been audited**, so the
+Read that document with its caveat intact: the **shop's admin side has not been audited**, so the
 have-to tier is a lower bound and will grow. The module boundaries and phase ordering are a
 proposal to argue with, not a settled scope.
 
@@ -385,7 +387,7 @@ since 7.4**, and `runtime/frankenphp-symfony` has no Symfony 8 release, so it mu
 How to build on it is in [documentation/](documentation/index.md); why it is built this way is in
 [docs/](docs/). What comes next is on the [project board](https://github.com/orgs/granam/projects/1).
 
-For pulling data out of the current shop, the Shoptet REST API has two traps, verified against
-the API: historical purchase prices are not recoverable (only the current one is stored), and
-quantity discounts appear as a `priceRatio` coefficient rather than a discount line. Both matter
-for any migration or reconciliation.
+For importing a catalogue from Shoptet, its REST API has two traps, verified against the API:
+historical purchase prices are not recoverable (only the current one is stored), and quantity
+discounts appear as a `priceRatio` coefficient rather than a discount line. Both matter for any
+import or reconciliation.

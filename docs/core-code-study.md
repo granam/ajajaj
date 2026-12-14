@@ -390,8 +390,9 @@ for. For `estimate`, prefer PostgreSQL `EXPLAIN (FORMAT JSON)` row estimates or 
 >
 > Two supporting observations, neither of them measured user behaviour:
 >
-> - **The incumbent publishes exact totals at every catalogue size** — a three-digit "… položek celkem" on one category,
->   and a small non-round number on a sibling, so it is a real total rather than a page tally.
+> - **Shoptet publishes exact totals at every catalogue size** — a three-digit "… položek celkem"
+>   on one category, and a small non-round number on a sibling, so it is a real total rather than a
+>   page tally.
 >   For a Shoptet-shaped shop, exact is the convention a merchant will expect.
 > - **Cursor paging makes the total *more* useful, not less.** Users were observed reading the
 >   pagination link count as a proxy for result-set size; removing numbered pages removes that

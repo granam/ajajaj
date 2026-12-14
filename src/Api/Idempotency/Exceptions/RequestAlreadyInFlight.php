@@ -17,8 +17,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * is stored yet, so a store that only remembered *finished* requests would let both through
  * and create twice — the precise failure the header exists to prevent.
  *
- * `423 Locked` rather than `409 Conflict`, from docs/priorities.md, which adopted it from the
- * incumbent's operational contract. The two say different things to a client: a conflict is
+ * `423 Locked` rather than `409 Conflict`, from docs/priorities.md, which found it in
+ * Shoptet's operational contract. The two say different things to a client: a conflict is
  * about the request, and retrying it unchanged would be pointless, while a lock is about the
  * moment, and retrying the identical request shortly is exactly the right move. Answering 409
  * here would tell a client to give up on a request that is about to succeed.

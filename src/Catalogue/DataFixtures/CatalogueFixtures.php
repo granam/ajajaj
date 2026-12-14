@@ -12,7 +12,7 @@ use Doctrine\Persistence\ObjectManager;
 use Psr\Clock\ClockInterface;
 
 /**
- * Development catalogue, shaped like the shop we must replace rather than like generic
+ * Development catalogue, shaped like the real shop the design is tested against, not like generic
  * demo data: Czech names, CZK prices in minor units, product codes in the shop's own
  * numeric style, and one deliberately half-translated product so the locale-fallback
  * path is exercised by simply opening the API.

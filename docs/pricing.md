@@ -6,8 +6,8 @@ currency, per customer group, per validity window — and later per country. Tha
 part of the model, and putting it inside the most stable part (the product) is how cores end up with
 a price column they cannot remove.
 
-The audit established that three of those dimensions are **already live** on the shop we must
-replace, not speculative:
+The audit established that three of those dimensions are **already live** on the audited
+shop, not speculative:
 
 | Dimension | Evidence |
 |---|---|

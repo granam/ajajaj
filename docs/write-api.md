@@ -9,10 +9,10 @@ decision collides with one already taken for imports and the collision is silent
 
 ## The collision
 
-`docs/priorities.md` commits to three-state partial-update semantics, copied from Shoptet:
-**`absent` ≠ `empty` ≠ `explicit clear`**. An omitted column preserves the value, a
-present-but-empty column clears it. That was reasoned about for CSV imports, where a column is
-either in the file or not.
+`docs/priorities.md` commits to three-state partial-update semantics, the rule Shoptet also
+documents for imports: **`absent` ≠ `empty` ≠ `explicit clear`**. An omitted column preserves the
+value, a present-but-empty column clears it. That was reasoned about for CSV imports, where a column
+is either in the file or not.
 
 **PUT contradicts it.** PUT is full replacement, so an omitted field means "unset it" — the
 opposite of the import rule. Offering both gives one product two write paths whose omission

@@ -31,9 +31,9 @@ upgrades strand people on old versions, or that an admin screen is loathed by th
 forty times a day. Those only show up in complaints.
 
 The merchant question is the one most directly load-bearing for us. `shoptet-audit.md` establishes
-what the shop *uses*; it does not establish what the shop finds painful, or what would make a
-migration feel like an upgrade rather than a lateral move. **"Why merchants leave a platform" names
-the features whose absence is fatal** — which is exactly the have-to tier, arrived at from the
+what the shop *uses*; it does not establish what the shop finds painful, or what would make a move
+onto a new core feel like an upgrade rather than a lateral move. **"Why merchants leave a platform"
+names the features whose absence is fatal** — which is exactly the have-to tier, arrived at from the
 opposite direction.
 
 The shopper question is the one where opinion is worst and research is best. Faceted browsing is our
@@ -186,8 +186,8 @@ choice on the same grounds.
   addon developers and *"not intended nor designed for public frontend use"*, so headless is out.
   Merchants describe the ceiling as *"zlatá klec"* — a golden cage.
 
-**What Shoptet gets right and we should steal:** per-(addon × project) leaky-bucket rate limiting
-with cost-proportional drops and a **live budget header on every response**; a `423 Locked`
+**What Shoptet gets right, and the core should do too:** per-(addon × project) leaky-bucket rate
+limiting with cost-proportional drops and a **live budget header on every response**; a `423 Locked`
 idempotency guard; webhooks that are **metadata-only by default** with an honest at-least-once,
 no-ordering contract; declared-and-approved capability scopes per addon; and a dated breaking-change
 changelog. That list is a better specification for our own API conventions than anything in the
@@ -635,7 +635,7 @@ gap rather than a grumble — and Upgates, the platform he moved to, bulk-edits 
 directly from the product list with relative operators (`*1.30` for +30%), marketed literally as
 *"bez zbytečných kliků"* [vendor documentation, both sides].
 
-### Correction: Shoptet's import semantics are correct, and we should copy them
+### Correction: Shoptet's import semantics are correct
 
 This is the one I had wrong. Shoptet documents exactly the three-state behaviour that
 `priorities.md` argues for, in plain language [vendor documentation]:
@@ -645,7 +645,7 @@ This is the one I had wrong. Shoptet documents exactly the three-state behaviour
 
 Omitted column → preserved. Present-but-empty → cleared. **Shoptet gets right what WooCommerce gets
 wrong**, and my earlier framing — that every platform in this study loses data the same way — was too
-broad. The universal claim holds for the open-source cores examined; the incumbent is the
+broad. The universal claim holds for the open-source cores examined; Shoptet is the
 counter-example.
 
 The residual footgun is human, not technical: exports emit every column, so an accidentally-blanked
@@ -686,9 +686,10 @@ a body of merchant complaint specifically about bulk editing. The main webtrh th
 raises customisation cost, closed source and slow feature development — nothing on bulk editing. One
 substantive negative review names paid filtering. The Facebook group remains unreachable.
 
-**The migration case is strong on documented capability, not on documented anger.** Shoptet's own docs
-establish that price, stock and categories require a round-trip; a competitor's docs establish that
-they need not. That is a better argument than a chorus, and it is the one we have.
+**The case for a better bulk editor is strong on documented capability, not on documented anger.**
+Shoptet's own docs establish that price, stock and categories require a round-trip; a competitor's
+docs establish that they need not. That is a better argument than a chorus, and it is the one we
+have.
 
 ## Czech-specific gaps
 
@@ -742,7 +743,7 @@ same filters available. See the change below.
 
 **Hit counts: the research could not verify a benchmarked Baymard finding.** The often-quoted
 "highest-impact improvement" line appears only on a marketing page. Recorded as sensible but weakly
-evidenced — our justification for live counts rests on the incumbent shop demonstrably having them,
+evidenced — our justification for live counts rests on the audited shop demonstrably having them,
 not on this. The firm engineering consequence stands independently: **counts must be recomputed
 against currently-applied filters**, because a count leading to a zero-result page is worse than no
 count.

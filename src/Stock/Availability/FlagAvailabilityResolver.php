@@ -9,9 +9,9 @@ use Ajajaj\Catalogue\Entity\ProductVariant;
 /**
  * P0 stock: a merchant-set flag, and nothing else.
  *
- * That is what the incumbent exposes today — a single "Na skladě" checkbox, no level and no
- * range (docs/shoptet-audit.md) — so it is not a shortcut past what a shop needs, it is
- * parity with what the shop currently has. Real quantities, reservations, multi-warehouse and
+ * That is what Shoptet exposes — a single "Na skladě" checkbox, no level and no range
+ * (docs/shoptet-audit.md) — so it is not a shortcut past what a shop needs, it is what a shop
+ * of this kind runs on today. Real quantities, reservations, multi-warehouse and
  * closeout rules arrive as a *different implementation of AvailabilityResolver* reading the
  * ledger, not as changes here or to the interface.
  *

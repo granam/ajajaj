@@ -9,10 +9,10 @@ almost necessary, and what waits** — ordered so that the smallest useful thing
 Two goals were in tension and only one can set the order:
 
 - **Smallest working shop** — build the least that is usable, learn from it, widen from there.
-- **Shortest path to replacing Shoptet** — the have-to tier *is* the MVP, because a core that
-  cannot do what the shop does today cannot replace Shoptet.
+- **Parity with a rich platform first** — the have-to tier *is* the MVP, because a core missing
+  what a shop of this kind relies on cannot run one.
 
-**Decided (2026-08-04): smallest working shop.** Cutover is deliberately far off. The consequence
+**Decided (2026-08-04): smallest working shop.** Parity is deliberately far off. The consequence
 is that the have-to tier from the audit — faceted search especially — is *not* the MVP, and that
 is intentional rather than an oversight.
 
@@ -100,16 +100,15 @@ Three mechanisms this forces into the write path from the start, all cheap now a
   management when the cell is present but blank**, so the safest-looking import (export, edit one
   column, re-import) is the one that breaks the shop.
 
-  **But Shoptet gets this right, and we should simply copy it.** Its documentation states the
-  behaviour plainly: an omitted column preserves the value, a present-but-empty column clears it.
-  Matching the incumbent here is table stakes rather than a differentiator — the win is elsewhere,
-  below.
+  **Shoptet documents the same rule**, which shows it is what merchants already expect: an omitted
+  column preserves the value, a present-but-empty column clears it. Getting this right is table
+  stakes rather than a differentiator — the win is elsewhere, below.
 - **The match key is part of the contract, not an implementation detail.** Medusa matches updates by
   product ID only, so a handle-keyed file silently creates duplicates; Spree matches by slug and
   documents that editing the slug creates a duplicate record; **Shoptet matches by product code and
   silently creates a new product when a row does not match** — a typo becomes a duplicate.
 
-  This is where the import can genuinely beat the incumbent, and it is cheap: explicit
+  This is where an import can genuinely do better than all of them, and it is cheap: explicit
   **`update-only` / `upsert` / `create-only`** modes, plus a **dry-run diff** reporting *"N update,
   M create, K unmatched"* before anything commits. It removes the main reason merchants fear imports
   — and on Shoptet, importing is the *only* way to change price, stock or categories in bulk.
@@ -117,7 +116,7 @@ Three mechanisms this forces into the write path from the start, all cheap now a
 **The differentiator, stated plainly.** Shoptet's in-admin bulk edit covers **delete, visibility and
 flags — nothing else**. Price, stock and categories require the export/Excel/import round-trip. Those
 are the daily-churn fields for a several-hundred-SKU shop, which is why a merchant left over exactly
-this. A replacement wins by **making the product list itself the editing surface**: multi-select with
+this. A core wins here by **making the product list itself the editing surface**: multi-select with
 inline edit of price, stock, category, visibility and flags, and **relative operators** (`+10%`,
 `×1.2`, `set to`) rather than absolute values only. The competitor he moved to already does this.
 
@@ -133,14 +132,14 @@ and the admin.
 **And one addition to P0 item 3, because it is a schema decision:** stock should be an **append-only
 ledger**, not a mutable quantity. The documented corruption — a warehouse adjustment orphaning a
 delta because integrations model only order-driven changes — stops being possible when both paths are
-the same path. It also makes stock history answerable, which the Shoptet audit shows the incumbent
+the same path. It also makes stock history answerable, which the Shoptet audit shows Shoptet
 cannot do for purchase prices.
 
-### Operational API conventions, from Shoptet
+### Operational API conventions
 
-The incumbent's API is gated and closed, but its *operational* contract is the best-specified thing
-found in the whole study ([what-people-say.md](what-people-say.md)), and it is cheap to adopt now and
-painful to add once clients exist:
+Shoptet's API is gated and closed, but its *operational* contract is the best-specified example
+found in the whole study ([what-people-say.md](what-people-say.md)), and conventions like these are
+cheap to adopt now and painful to add once clients exist:
 
 - **A live rate-budget header on every response**, with cost-proportional accounting — so a client
   can see how much budget a call consumed rather than discovering a limit by hitting it.
@@ -177,10 +176,10 @@ category.
 | 16 | **Transactional e-mail** — order confirmation is not optional once orders exist |
 | 17 | **Categories** — the three-axis taxonomy, browsable; its terms become facets in item 18. Moved from P3 on 2026-12-06; source `shoptet-audit.md` |
 
-### P3 — needed to replace Shoptet
+### P3 — needed for a complete shop
 
 The audit's have-to tier that the MVP ordering deliberately defers. **None of this is optional for
-cutover** — it is postponed, not dropped.
+a complete shop** — it is postponed, not dropped.
 
 | # | Thing | Source |
 |---|---|---|

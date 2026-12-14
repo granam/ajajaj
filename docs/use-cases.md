@@ -283,7 +283,7 @@ more than a dense small one.
 that one `User` holds credentials while `AdminUser` and `Customer` are separate profiles. B2B needs
 an **organisation** that several Customers belong to, owning the address book, order history and
 price-list membership — Sylius puts exactly this in its paid B2B tier [search, sylius.com]. Since
-Velkoobchod is confirmed live on the shop we must replace (`shop-addons.md`), this is a real
+Velkoobchod is confirmed live on the audited shop (`shop-addons.md`), this is a real
 requirement rather than a speculative one, and it lands on a settled decision.
 
 **Case 41 is a scoping decision the availability filter did not have to make.** CLAUDE.md settles

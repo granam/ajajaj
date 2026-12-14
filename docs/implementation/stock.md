@@ -7,7 +7,7 @@ Moved out of [CLAUDE.md](../../CLAUDE.md), which keeps the short form of these r
 
 `Ajajaj\Stock` answers one question — **can this be sold** — through `AvailabilityResolver`,
 and deliberately cannot answer "how many". P0 is `FlagAvailabilityResolver`, reading a
-merchant-set `available` boolean on the variant. That is parity with the incumbent, whose
+merchant-set `available` boolean on the variant. That is what the audited shop has too: its
 storefront exposes a single "Na skladě" checkbox and no level at all
 ([docs/shoptet-audit.md](../shoptet-audit.md)).
 

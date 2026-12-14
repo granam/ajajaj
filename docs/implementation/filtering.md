@@ -62,15 +62,15 @@ rule is about fields a resolver owns.
 **Price filters carry a range, not a bucket.** The tempting simplification — offer "under
 500 Kč / 500–1000 / over 1000" and dodge the range vocabulary entirely — is refused on
 evidence, not taste. Baymard's position is that *"users should be able to define their own
-price ranges"*, and the incumbent already does: its storefront posts free-form
+price ranges"*, and Shoptet already does: its storefront posts free-form
 `priceMin`/`priceMax` and contains no bucket markup at all, while rendering every *other*
 filter on the same page as counted checkboxes. It renders discrete options as checkboxes
 when it wants them, and deliberately does not for price.
 
 Two consequences for whoever builds this. The bounds are **derived per result set**, not
-fixed globally — the incumbent exposes a different min/max per category (face creams,
-fragrances and cleansers each span their own range, several-fold apart), so a global ladder would be wrong
-almost everywhere. And a slider alone cannot express a boundary: Baymard's testing found
+fixed globally — Shoptet exposes a different min/max per category (face creams, fragrances
+and cleansers each span their own range, several-fold apart), so a global ladder would be
+wrong almost everywhere. And a slider alone cannot express a boundary: Baymard's testing found
 handles *"overly sensitive"* with subjects needing repeated attempts, so a continuous
 control must always be accompanied by min/max text inputs. That is a storefront concern, but
 it decides the API's shape — the endpoint has to accept an arbitrary pair, so `Criteria`
