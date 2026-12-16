@@ -17,7 +17,7 @@ response computed for an admin being served to a visitor.
 
 **The viewer is a value carried through the context, never a service.** Under worker mode a
 service that could answer "who is the current user" holds one request's identity into the next
-one. `ViewerResolver` builds it once per request; nothing else may be asked.
+one. `ViewerResolver` builds it for the request; nothing else may be asked.
 
 **`PipelineCacheKey` is published, and nothing consumes it.** There is no response cache —
 `docs/determinism-and-activation.md` still lists where one would live as open — so the key

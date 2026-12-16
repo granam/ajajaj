@@ -18,9 +18,9 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
  * (docs/auth.md).
  *
  * The flattening walks assignments once and produces a {@see Viewer} that answers every later
- * check from memory. It is *not* cached across requests: a per-session cache is the documented
- * next step, and doing it in a resident kernel without a request-scoped store is how one
- * customer's entitlements answer another customer's request.
+ * check from memory. It is *not* cached across requests, by decision (docs/auth.md): kept on
+ * this service, in a resident kernel, one customer's entitlements would answer another
+ * customer's request.
  *
  * A token with no user, or a user this application does not recognise, yields the anonymous
  * viewer rather than throwing. Refusal is the endpoint's decision — an anonymous viewer simply
@@ -74,8 +74,7 @@ readonly class TokenStorageViewerResolver implements ViewerResolver
      *
      * Walking `$user->getRoleAssignments()` is correct and costs one query for the collection
      * plus one per assignment to load its role — negligible at one role, and on the hot path of
-     * every authorized request. Since {@see Viewer} criticises Spree and Saleor for a cost that
-     * scales with how much a user is allowed to do, this should not have the same shape.
+     * every authorized request.
      *
      * @return list<RoleAssignment>
      */

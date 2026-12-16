@@ -233,10 +233,10 @@ orders every migration by *filename* across all groups, using the group dependen
 break ties between identical names (`Engine\OrderResolver::sortFiles`). A basic-data file
 timestamped before the table it fills runs first and dies on `relation "role" does not exist`.
 
-**Nothing caches the flattened permission set yet.** `TokenStorageViewerResolver` walks the
-role assignments per request, deliberately: under worker mode a set cached on a resident
-service is the next request's identity, answered with the previous request's entitlements and
-raising no error. The per-session cache is a separate change with its own store.
+**Nothing caches the flattened permission set, by decision** ([auth.md](../auth.md)).
+`TokenStorageViewerResolver` reads the role assignments per request: under worker mode a set
+cached on a resident service is the next request's identity, answered with the previous
+request's entitlements and raising no error.
 
 **Negotiation answers before authorization, and the firewall sits between them.** On
 `kernel.request`: `ContentNegotiationListener` at 30, Symfony's firewall at 8,

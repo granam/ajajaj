@@ -18,9 +18,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * The permission set is flattened once, where the viewer is built, rather than walked per
  * check: a role's permissions are a database round trip, and a page checking several
- * permissions would otherwise pay it several times. Spree rebuilds every granted set's rules
- * on every request and Saleor memoizes per instance only; both pay a cost that scales with
- * how much a user is allowed to do (docs/auth.md).
+ * permissions would otherwise pay it several times.
  *
  * **Anonymous is a viewer, not the absence of one.** Every read carries one, so a cache key
  * varies by viewer always rather than only when authenticated — see {@see cacheKeyPart()}.
