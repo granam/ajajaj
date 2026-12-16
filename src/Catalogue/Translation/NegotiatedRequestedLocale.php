@@ -34,9 +34,9 @@ readonly class NegotiatedRequestedLocale implements RequestedLocale
      * So the tag is narrowed to its base language ourselves, longest first, and a miss is
      * a miss: the shop default is a decision, not the first row of a table.
      *
-     * A `q=0` tag is skipped rather than ranked last, which is the same reading `Accept`
-     * already gets here — `getLanguages()` keeps such an entry in its list, so `pl;q=0`
-     * would otherwise be answered in the one language the client said it would not take.
+     * A `q=0` tag is a refusal, the same reading `Accept` already gets here. `getLanguages()`
+     * leaves it out, but narrowing could still reach it: `pl-PL, pl;q=0` would be answered in
+     * the one language the client said it would not take.
      */
     public function of(?Request $request): string
     {

@@ -51,14 +51,15 @@ the shop default is a decision, not a table row. Persist the default **last** in
 seeds locales, so a reintroduction of first-row-fallback cannot pass the tests by coincidence
 the way the first version of this did. Not every existing seeder does.
 
-**`q=0` is skipped rather than ranked last**, the same reading `Accept` already gets, since
-`getLanguages()` keeps such an entry in its list and would otherwise answer in the one language
-the client refused. The rejected tags have to be read back *through* `getLanguages()` rather
-than off the raw header, because Symfony canonicalises on the way through and a comparison
-against the raw spelling misses whatever it rewrote — `de_AT;q=0` arrives as `de-AT`,
-`de-AT-1996;q=0` loses its variant subtag, a grandfathered `i-cherokee;q=0` loses its prefix.
-Each is a rejection that then matches nothing, so the refused language is served: the failure
-the whole check exists to prevent, reached through the check itself.
+**`q=0` is a refusal, and narrowing must respect it**, the same reading `Accept` already gets.
+`getLanguages()` leaves such an entry out in Symfony 7.4.27 (7.4.24 still ranked it last), but
+that alone is not enough: `pl-PL, pl;q=0` narrows to the one language the client refused. The
+rejected tags have to be read back *through* `getLanguages()` rather than off the raw header,
+because Symfony canonicalises on the way through and a comparison against the raw spelling misses
+whatever it rewrote — `de_AT;q=0` arrives as `de-AT`, `de-AT-1996;q=0` loses its variant subtag,
+a grandfathered `i-cherokee;q=0` loses its prefix. Each is a rejection that then matches nothing,
+so the refused language is served as soon as another tag leads to it (`de-AT-1901, de_AT;q=0`):
+the failure the whole check exists to prevent, reached through the check itself.
 
 **A cache key must fold the spellings it accepts, not merely admit them.** Widening
 `PipelineCacheKey`'s shaping to take a hyphen made `de-AT`, `de_AT` and `DE-at` three keys for
