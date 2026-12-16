@@ -133,7 +133,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      *
      * This is *not* where authorization lives. Symfony's `is_granted()` takes an attribute
      * string and has no permission or scope concept, so everything this project decides sits
-     * on top of it in a voter — and an endpoint names a permission, never a role
+     * on top of it, in PermissionListener — and an endpoint names a permission, never a role
      * (docs/auth.md). Returning the application's real roles here would publish a second
      * vocabulary that looks authoritative and is not: someone would write
      * `is_granted('ROLE_ADMIN')`, and that is the outcome docs/auth.md describes and this

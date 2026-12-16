@@ -82,8 +82,8 @@ grow beyond that.
 
 - **The key is the viewer's user id** ([authorization.md](authorization.md)), so one account is
   limited however many tokens or containers it uses. Resolving the viewer repeats the indexed
-  query authorization already ran, once per limited request, until the deferred per-session
-  permission cache makes it free.
+  query authorization already ran, once per limited request; caching it was decided against
+  ([auth.md](../auth.md)).
 - **An operation opts in** with `RateLimited::KEY` in `extraProperties`, as it does for
   idempotency. `EveryWriteIsRateLimitedTest` fails when an operation with an unsafe method does
   not say `true` or `false`, so a new write endpoint cannot ship unlimited by forgetting it; a

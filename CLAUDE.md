@@ -466,8 +466,8 @@ Full text: [permissions.md](docs/implementation/permissions.md), and [docs/auth.
   `credentials-rejected`, and nothing sent to `/auth/token*` is echoed into a problem.
 - The first admin is `ajajaj:admin:create`; the `super-admin` role is a `basic-data` migration.
   Never put a credential in a migration.
-- The flattened permission set is not cached; on a resident service it would be the next request's
-  identity.
+- The flattened permission set is not cached, by decision ([docs/auth.md](docs/auth.md)); on a
+  resident service it would be the next request's identity.
 - `kernel.request` order: negotiation, then firewall, then authorization, so an unserveable `Accept`
   with no credential is a 406. The authorization and idempotency listeners have **hand-written
   priorities**, an exception to relative ordering. **Do not replace one with `after: firewall`:**
@@ -494,7 +494,7 @@ Full text: [locale.md](docs/implementation/locale.md)
 
 ## The pipeline knows who is asking, and the cache key says so
 
-- `PipelineContext` takes a **required** `Viewer`: a value built once per request by
+- `PipelineContext` takes a **required** `Viewer`: a value built per request by
   `ViewerResolver`, never a "current user" service. The context holds the pipeline's **only
   per-request state**; hooks and the runner keep none.
 - `PipelineCacheKey` is a published contract that **nothing consumes yet**. Keep its properties: the

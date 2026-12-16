@@ -104,16 +104,33 @@ missing-privilege bug.
 
 Role templates are server-side data here.
 
-### Roles are resolved server-side, per session — never read from the token
+### Roles are resolved server-side, per request — never read from the token
 
 Medusa reads roles from the JWT's `app_metadata.roles`, so **revoking a role does nothing
 until the token expires**. Vendure keeps a server-side session with a session cache:
 revocable *and* fast.
 
-We take Vendure's shape. The flattened permission set is computed once per session and
-cached, not rebuilt per request — Spree rebuilds every granted permission set's rules on
-every request, and Saleor's `effective_permissions` memoizes per instance only, so both pay
-per-request cost that scales with how much a user is allowed to do.
+We keep the revocability and leave out the cache. The flattened permission set is read from
+the database whenever the viewer is resolved, so a revoked role is refused on the next request.
+
+This document first asked for Vendure's per-session cache. That was dropped on 2026-12-16:
+
+- **There is no session.** The firewall is stateless, and the access token names the user and
+  nothing more.
+- **It would save little.** Resolving the viewer is one query however many roles the account
+  holds. An authorized product write runs it twice, for authorization and for the rate limit,
+  and an authenticated product listing once; an anonymous read never runs it.
+- **It would put the revocation at risk.** Every change to a role or an assignment would have
+  to clear the cached sets it affects (in every container, if the store is per container), or a
+  revoked role would keep working until the entry expired, which is the fault this section
+  finds in Medusa.
+- **A default may need only PHP and an SQL server** ([cheap-hosting.md](cheap-hosting.md)). A
+  cache in the database would replace one query with another, and one on the filesystem would be
+  per container, where clearing one leaves the others. A faster shared store could only be
+  opt-in.
+
+Reopen this with a measurement that shows the query matters. `ViewerResolver` is the seam: a
+deployment that wants a cache decorates it.
 
 ### Scope is designed in now, implemented later
 
@@ -142,11 +159,12 @@ names a permission; which roles hold it is data.
 ## How a check looks
 
 ```php
-#[RequiresPermission(Permission::CatalogueProductWrite)]
+extraProperties: [RequiresPermission::KEY => 'catalogue.product:write'],
 ```
 
-One voter translates a permission into the session's flattened set and, when a subject is
-given, its scope. Endpoints do not mention roles, and adding a role is a database row.
+`PermissionListener` checks that permission against the viewer's flattened set; the viewer
+carries its scopes, but nothing checks them yet. Endpoints do not mention roles, and adding a
+role is a database row.
 
 ## Enforcement beyond the boundary
 
@@ -188,9 +206,9 @@ recorded here so it is a known gap rather than a surprise.
 ## Mechanism
 
 Symfony's authorization model is **roles-only**: `is_granted()` takes an attribute string,
-and there is no native permission or scope concept. Everything above sits on top via a
-voter. There is no built-in JWT either — `LexikJWTAuthenticationBundle` remains the standard
-and is what that booking application uses.
+and there is no native permission or scope concept. Everything above sits on top, in
+`PermissionListener`. There is no built-in JWT either — `LexikJWTAuthenticationBundle` remains
+the standard and is what that booking application uses.
 
 Token lifetimes, per the two cores that publish them: Shopware `PT10M` access / `P1W`
 refresh, Saleor 5 minutes / 30 days. A short access token with a refresh flow is the
@@ -292,9 +310,8 @@ cannot, which is precisely why it would go unnoticed until they could. The same 
 Filters are sorted and multi-select facet values are sorted, because naming them in another
 order asks the same question; **sorting is not**, because sort order is the answer's order.
 
-### Still open
+### Nothing keeps the permission set between requests
 
-The flattened permission set is rebuilt per request. A per-session cache is what this document
-asks for and is deliberately not here: under worker mode, a set cached on a resident service is
-the next request's identity, answered with the previous request's entitlements and raising no
-error. It needs a request- or session-scoped store, which is a change with its own reasoning.
+Under worker mode, a set kept on a resident service is the next request's identity, answered
+with the previous request's entitlements and raising no error. Why there is no cache in a store
+of its own either: [above](#roles-are-resolved-server-side-per-request--never-read-from-the-token).
