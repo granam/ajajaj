@@ -6,8 +6,8 @@ framework:
     session: true
 
     # Nobody is trusted unless the deployment names its proxy: a trusted X-Forwarded-For
-    # is the client IP a per-IP limit keys on. Never REMOTE_ADDR: it is read once, when
-    # the worker boots, so it trusts whoever sent that worker's first request.
+    # is the client IP a per-IP limit keys on. Never REMOTE_ADDR: it trusts whoever
+    # connects, so any client that reaches the app directly could choose its own IP.
     trusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%'
     trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
 

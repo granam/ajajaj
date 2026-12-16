@@ -103,8 +103,7 @@ class NegotiatedRequestedLocaleTest extends TestCase
         // is what the narrowing must not undo.
         yield 'an exact regional match beats narrowing' => ['de-AT,de;q=0.9', 'de-AT'];
 
-        // RFC 9110 §12.5.4 makes q=0 a rejection, not the weakest preference — and
-        // getLanguages() keeps such an entry in its list, merely ranked last.
+        // RFC 9110 §12.5.4 makes q=0 a rejection, not the weakest preference.
         yield 'a rejected language is not served' => ['pl;q=0', self::DEFAULT_LOCALE];
         yield 'a rejected language yields to the next' => ['pl;q=0, sk', 'sk'];
 
@@ -115,12 +114,14 @@ class NegotiatedRequestedLocaleTest extends TestCase
         // A rejection stops that tag narrowing, but not the next alternative.
         yield 'a rejected region does not block a later base language' => ['de-AT;q=0, de', 'de'];
 
-        // Symfony canonicalises a tag on the way through, so a rejection compared against
-        // the raw header text misses whatever it rewrote — and the language the client
-        // refused is then the one it is served. Each of these is rewritten differently:
-        // the separator, a dropped variant subtag, a dropped grandfathered prefix.
-        yield 'an underscored rejection still rejects' => ['de_AT;q=0', self::DEFAULT_LOCALE];
-        yield 'a rejection with a variant subtag still rejects' => ['de-AT-1996;q=0', self::DEFAULT_LOCALE];
+        // Symfony leaves a rejected tag out of its list, so a rejection is tested only when
+        // another tag leads to it.
+        yield 'a tag does not narrow to a rejected base language' => ['pl-PL, pl;q=0', self::DEFAULT_LOCALE];
+
+        // Symfony rewrites both tags to de_AT, so a rejection compared in its raw spelling
+        // would match nothing: the first differs in the separator, the second in the variant.
+        yield 'an underscored rejection still rejects' => ['de-AT-1901, de_AT;q=0', self::DEFAULT_LOCALE];
+        yield 'a rejection with a variant subtag still rejects' => ['de-AT-1901, de-AT-1996;q=0', self::DEFAULT_LOCALE];
     }
 
     #[Test]

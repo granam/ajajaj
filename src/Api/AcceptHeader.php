@@ -23,8 +23,8 @@ class AcceptHeader
 {
     /**
      * A range excluded with `q=0` — "not this one", which is a rejection and not a ranking.
-     * Matched on the range rather than on the sorted output because Symfony's parser keeps
-     * `q=0` entries in the list, merely last, which is exactly the reading that is wrong.
+     * Symfony leaves such a range out of its list without saying which one it was, and a
+     * wildcard or a narrowed language tag must still not reach it.
      */
     private const string EXPLICITLY_REJECTED_PATTERN = '#^\s*(?<type>[^;\s]+)\s*;.*\bq\s*=\s*0(?:\.0{0,3})?\s*(?:;|$)#i';
 
@@ -76,18 +76,17 @@ class AcceptHeader
      * The language tags `Accept-Language` rejected outright, each as `getLanguages()` would
      * spell it.
      *
-     * `Request::getLanguages()` keeps a `q=0` entry in its list, merely ranked last — the
-     * same reading that was wrong for `Accept`, and wrong here for the same reason: a client
-     * writing `pl;q=0` has said it will *not* take Polish, so answering in Polish serves it
-     * something it refused.
+     * `Request::getLanguages()` leaves a `q=0` entry out, which is not enough for a caller that
+     * narrows a tag: in `pl-PL, pl;q=0` the client refused plain Polish, and `pl-PL` narrows
+     * to it.
      *
      * The rejected tags are read back out of `getLanguages()` rather than off the raw header,
      * because Symfony canonicalises on the way through and a caller comparing against the raw
      * spelling misses whatever it rewrote: `de_AT;q=0` arrives as `de-AT`, `de-AT-1996;q=0`
      * loses its variant subtag, and a grandfathered `i-cherokee;q=0` loses its prefix — each
-     * a rejection that then matches nothing and is served. So the header is parsed only to
-     * learn *which* ranges carry `q=0`, and the tags themselves come from the same place the
-     * caller's do.
+     * a rejection that then matches nothing, and is served once another tag leads to it. So the
+     * header is parsed only to learn *which* ranges carry `q=0`, and the tags themselves come
+     * from the same place the caller's do.
      *
      * @return array<string, true> keyed by the hyphenated, lower-cased tag
      */

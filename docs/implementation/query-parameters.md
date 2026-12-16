@@ -111,9 +111,7 @@ spells; the two are still two problems.
 
 The comparison runs only when parsing the raw string gives exactly the query bag. A request
 duplicated with a query of its own keeps its parent's `QUERY_STRING`, and comparing the two would
-refuse input nobody sent. **The test client is such a request for a URI with an HTML entity in it**
-(`&amp;`): `Request::create()` decodes entities for the query bag only, so a functional test must
-not use one to exercise this check. With `display_errors` off, as in production, `parse_str()`
+refuse input nobody sent. With `display_errors` off, as in production, `parse_str()`
 warns about every key nested too deep (with it on, as in the dev container, it does not), so the
 class parses with that warning silenced, adding none of its own. It cannot prevent API Platform's
 `RequestParser`, which parses the query unsilenced first: with a debug error handler and
