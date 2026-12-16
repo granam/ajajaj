@@ -258,6 +258,26 @@ class WriteEndpointsRequirePermissionTest extends WorkerModeWebTestCase
     }
 
     /**
+     * The kernel stays resident between requests, so permissions kept on a service would
+     * answer the next caller.
+     */
+    #[Test]
+    public function each_request_is_judged_by_its_own_account(): void
+    {
+        $writer = AuthenticatedClient::holding($this->client, ['catalogue.product:write'], 'writer@example.test');
+        $reader = AuthenticatedClient::holding($this->client, ['catalogue.product:read'], 'reader@example.test');
+
+        $this->patch('1560', ['price' => 50000], $writer);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+        $this->patch('1560', ['price' => 51000], $reader);
+        self::assertSame(403, $this->client->getResponse()->getStatusCode(), 'the reader got the writer\'s permissions');
+
+        $this->patch('1560', ['price' => 52000], $writer);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode(), 'the writer got the reader\'s permissions');
+    }
+
+    /**
      * The claim that makes this design better than reading roles out of the token: revoking
      * access takes effect on the next request, not when a credential expires.
      *
